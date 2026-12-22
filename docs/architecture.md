@@ -27,7 +27,8 @@ flowchart LR
     TRK -->|write log| DB
     SCH[APScheduler] --> DIG[Digest service]
     DB --> DIG
-    DIG --> FILES[/Digest files/]
+    DIG -->|digests, run log| DB
+    API --> DIG
 ```
 
 Everything runs on one machine as a modular monolith: one backend process (including the
@@ -54,9 +55,11 @@ scheduler) and one UI process.
 | Retrieval | `app/retrieval.py` | Read-only full-text search over eligible records | **Implemented** |
 | Questions | `app/qa.py` | Ask the model, verify every citation | **Implemented**, live quality not measured |
 | Chat | `app/chat.py` | Consent per channel, exclude DMs, store signals only | **Implemented** |
-| Signals | `app/signals.py` | Batches, model calls, complete and valid classes | **Implemented**, live quality not measured |
+| Signals | `app/signals.py` | Batches, model calls, complete and valid classes | **Implemented**, one incomplete live run |
 | Prompt files | `app/prompts.py` | Load a prompt with its version | **Implemented** |
-| Digest | `app/digest.py` | Scheduled per-channel digest | Planned |
+| Digest rules | `app/digest.py` | Select, rank and word approved records | **Implemented** |
+| Digest service | `app/digest_runs.py` | Make a digest once, store, list and render it | **Implemented** |
+| Scheduler | `app/scheduler.py` | Daily job for every channel | **Implemented** |
 
 ## Planned end-to-end flow
 
@@ -72,7 +75,7 @@ scheduler) and one UI process.
 5. **Review.** A human approves, edits or rejects. Edits create a new revision.
 6. **Execute.** The tracker service revalidates the approval and writes once through the adapter.
 7. **Ask.** Questions run against FTS5. Every claim cites a source; no support means "not found".
-8. **Digest.** The scheduler builds a per-channel file from approved items only.
+8. **Digest.** The scheduler makes one digest per channel from approved items only. It can be downloaded as a file.
 
 ## Backend approval boundary (implemented)
 
@@ -211,9 +214,9 @@ to stored evidence.
 
 For extraction it also holds runs, model calls, proposals, revisions and evidence; for review and execution, reviews,
 execution jobs, write attempts and the mock tracker's items; for questions, the search index; for chat, the consented
-channels and the messages that are signals.
+channels and the messages that are signals; for digests, the digests, their items and a log of all runs.
 
-**Migrations.** `PRAGMA user_version` holds the schema version, now 6. `MIGRATIONS` in `app/db.py` lists one script per
+**Migrations.** `PRAGMA user_version` holds the schema version, now 7. `MIGRATIONS` in `app/db.py` lists one script per
 version. A new database runs all of them and an older one only those it lacks, so both end up the same. All
 steps share one transaction: after an error, the file is as it was before.
 
@@ -226,6 +229,8 @@ What the database itself guarantees for proposals:
 - Reviews and write attempts cannot be changed or deleted.
 - Original model output, evidence, revisions and finished runs cannot be changed or deleted.
 - The same finding cannot be stored twice, and a source can have only one running extraction.
+- A channel has one digest per local day and slot. Every item in it needs evidence, a source with consent and an
+  approval of its current revision by the cutoff. Digests and their log cannot be changed or deleted.
 
 ### How extraction works (implemented)
 
@@ -303,7 +308,7 @@ has changed, the export is a conflict. Messages that were noise are unknown, so 
 **What is kept from the model.** A valid answer holds only numbers, classes and confidences and is stored for audit. An
 answer in the wrong form is not stored, because it could repeat the text of a noise message.
 
-**For the digest (Phase 8).** An approved signal has its class, channel and sent time in indexed tables, so a day's
+**For the digest.** An approved signal has its class, channel and sent time in indexed tables, so a day's
 approved signals of a channel can be selected without reading the export again.
 
 **Complexity**, for *n* messages in *b* batches: validation uses dictionaries and takes O(n), sorting O(n log n), and
@@ -396,15 +401,73 @@ terms and sorts the matches: O(m log m). This is not constant: *m* grows with th
 word can match a large part of it. Loading the at most 22 results and checking the citations is bounded. The model
 call takes by far the longest.
 
-## Scheduling
+## How digests are made (implemented)
 
-- **Scheduling:** APScheduler 3.x inside the backend process, firing at `DIGEST_TIME` in
-  `APP_TIMEZONE`. A clock override lets the job be demonstrated at any time.
+A digest covers one channel and one local day, up to a cutoff. `app/digest.py` decides what is in it, `app/digest_runs.py`
+stores it, and `app/scheduler.py` decides when it is made. No model is involved.
+
+### What is eligible
+
+All conditions are part of one SQL query, so no later code can forget one:
+
+1. The source has consent, and so has every stored channel of a chat export.
+2. The **current** revision is approved, and the review has the hash of exactly this payload.
+3. The message was sent in this channel, or the meeting's metadata name this channel.
+4. The approval was given at the cutoff or before.
+5. The message was sent, or the meeting **ended**, between local midnight and the cutoff. Both limits are included.
+
+"Local" means `APP_TIMEZONE`. Times are compared as instants, so the UTC offset in which a time was written does not
+matter. A meeting past midnight belongs to the day it ends, and a meeting that is still going on is in no digest yet.
+
+### Sections and order
+
+| Section | Most | Records, in this order |
+|---|---|---|
+| Things that moved | 3 | Decisions from meetings and chat; then agreed actions, nearest due date first |
+| Needs attention | 2 | Blockers and high risks; medium risks; other risks; requests from chat |
+| To decide | 1 | Open questions from chat |
+
+Within a rank, what was said first comes first, and the ID breaks ties, so the same records always give the same digest.
+
+- **One quote, one item.** If two records rest on overlapping words, only one is shown. The sections choose in the order
+  attention, decide, moved.
+- **No padding.** A short digest says that it is short, and records that did not fit are counted.
+- **No claim that work is done.** Lines start with "Decided" or "Agreed", because no source proves completion.
+- **Citations.** Each item is checked against its stored source again and shows all its quotes. If a record was changed
+  outside the application, no digest is made at all, because an incomplete one would look complete.
+
+### Schedule and idempotency
+
+APScheduler's `BackgroundScheduler` runs in the API process. FastAPI's lifespan starts and stops it. Its one job fires at
+`DIGEST_TIME` in `APP_TIMEZONE` and makes the digest of every known channel. A failing channel is logged and does not
+stop the others. A job that starts late, for example after the computer slept, still uses the time at which it was due.
+
+`POST /digests` calls the same function with the current time or with `run_at`, the clock override. A time in the future
+or without an offset is refused.
+
+A digest is identified by channel, local date and slot. The slot is the local time with its UTC offset, such as
+`18:00:00+05:30`, so it is one instant even when the clocks change. Looking for an existing digest, selecting and
+storing happen in one write transaction, and the key is unique. Of two processes that run at the same moment, one makes
+the digest and the other returns it. `digest_runs` records every attempt as `created`, `duplicate` or `failed`.
+
+| Request | Result |
+|---|---|
+| `POST /digests` with `channel_id` and optional `run_at` | 201 new, 200 existing, 404 unknown channel, 422 unusable time, 409 a record was changed, 403 no consent |
+| `GET /digests`, `GET /digest-runs` | Pages, newest first |
+| `GET /digests/{digest_id}`, `.../markdown` | 200, 404, or 403 if a cited source has no consent any more |
+
+In the Markdown file, special characters of source text are escaped and line breaks removed, so a message cannot add a
+heading, a link or an item.
+
+**Complexity**, for *a* approved records and *k* eligible ones: the query looks at every approved record once with indexed
+lookups, and sorting takes O(k log k). At most six items are loaded in full, each compared with at most five others.
+With *c* channels, the daily job takes O(c × a), which is fine for one team's records. An index over event times would be
+the next step for more.
 
 ## Evaluation contract
 
 > The rules were fixed here before any extraction existed. `evaluation/run_eval.py` measures extraction, chat, retrieval
-> and answers (`--suite`); digest metrics follow with Phase 8.
+> and answers and digests (`--suite`).
 
 The reference is `data/golden.json`: 14 actions, 3 decisions, 2 risks, 6 questions, 20 chat labels, negative
 cases and one digest. Only tests and evaluation may read it. Seeding, ingestion, extraction and retrieval never
@@ -492,8 +555,9 @@ such as fabricated quotes are printed with the number of predictions checked, be
 | `chat` | Real | Quality of the classes, evidence kept, direct-message leakage |
 | `retrieval` | None | What the search finds if every eligible message is kept, noise included. Not a measurement of M9 |
 | `qa` | Real | Chat classification and answers together. Evidence lost as noise counts as a failure |
+| `digest` | None | Whether the digest rules hold for given records. The golden labels stand in for what the models would find |
 
-Only a scripted stand-in has run in place of the model for chat so far, so M9 has no quality result yet.
+The only live chat run stopped after one of two batches, so M9 has no complete quality result yet.
 
 ### Digest check
 
@@ -510,6 +574,9 @@ and approved actions. Neither means the work is finished, so a line must say "de
 
 `sparse_case` replays the quieter `harbor-delivery` channel with one approved item and one that is still
 pending. The digest must be shorter, leave out the pending item and invent nothing.
+
+A third replay approves **only the ineligible records**: another channel, another day or after the cutoff. The digest must
+then be empty and count nothing as left out. Noise and direct messages have no stored record that could be approved.
 
 ### Reserved regression cases
 

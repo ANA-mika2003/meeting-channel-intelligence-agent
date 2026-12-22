@@ -218,6 +218,24 @@ questions would prove nothing.
 distinguishes source IDs from message IDs. So distinct source IDs are ranked. *Trade-off:* with three sources in the
 sample data the target is nearly always met, which is why the stricter figures are reported next to it.
 
+**D54. The digest uses fixed rules, not a model.** Every line can be explained and repeated, and nothing can be invented.
+*Trade-off:* lines repeat the wording of the record, and chat messages can sound abrupt.
+
+**D55. Approval must come before the cutoff.** A digest shows what was known and approved at its time. *Trade-off:*
+replaying a past day shows nothing that was approved later, not even in a demonstration with old sample data.
+
+**D56. One digest per channel, day and slot, and it never changes.** Repeating a run is safe, also in two processes at
+once. *Trade-off:* a late approval appears only in a digest with a later time.
+
+**D57. The scheduler runs inside the API process.** No second service has to be started, and the unique key in the
+database prevents duplicates even if two processes run. *Trade-off:* without a running backend there is no digest.
+
+**D58. The digest file is made on request from the stored digest.** The database is the only copy that counts, so a file
+cannot be out of step with it. *Alternative:* writing files into a folder, which adds paths and cleaning up.
+
+**D59. The same matter from a meeting and from chat stays two items.** Only overlapping quotes count as the same.
+Recognizing the same matter in other words would need a model or guessing.
+
 ## Interpretations of ambiguous requirements
 
 | # | Ambiguity | Interpretation |
@@ -230,7 +248,7 @@ sample data the target is nearly always met, which is why the stricter figures a
 | A6 | Approver identity is required, but authentication is out of scope | A self-declared approver name is recorded for audit |
 | A7 | A source can lack consent and also be malformed | Consent is checked first, so nothing is parsed without it |
 | A8 | A deferral can itself be called a decision ("we decided to defer") | Approving the deferred proposal is always wrong. An explicit "postponed" record is reported separately, because a strict reading of the brief would keep it out of the decision log too |
-| A9 | The brief does not define which messages belong to a day's digest | Same local calendar day in the channel's timezone, up to the run time. Messages sent after the run need a rule in Phase 8 |
+| A9 | The brief does not define which messages belong to a day's digest | Same local calendar day in `APP_TIMEZONE`, up to the run time. What comes after the run is in no scheduled digest, because the next one starts at midnight. A manual digest with a later time shows it |
 | A10 | Consent could apply to a chat export or to each channel | Both must be `true`. Direct messages are excluded even then |
 
 ## Assumptions
@@ -284,8 +302,18 @@ sample data the target is nearly always met, which is why the stricter figures a
 - **Chat audit:** the stored model answers show the numbers of noise messages, but not their ID, author or text.
 - A message that was noise in one export is classified again if a later export contains it, and may get another class.
 - Review and tracker writes were tested with scripted extraction results, not yet with proposals from the live model.
+- **Digest gaps:** messages and approvals after `DIGEST_TIME` are not carried over to the next day, and slots missed while
+  the backend was not running are not made up. Both need a manual digest.
+- **Digest snapshot:** a stored digest does not change if an item is edited or rejected later.
+- **Digest order:** the rules were written while the two golden cases were known, so they are not tested on unseen days.
+- **Clock changes:** if `DIGEST_TIME` lies in the hour that is skipped in spring, APScheduler decides whether the job runs
+  that day. The default time zone has no clock changes.
+- **Two incomplete live runs:** extraction processed 2 of 7 parts and chat classification 1 of 2 batches, because the
+  model was often overloaded (HTTP 503 or a timeout).
 
 ## Unresolved
 
+- With the sample data, approvals made during a demonstration are later than 9 December, so a replayed digest is empty.
+  The owner has to decide how the demonstration should handle this.
 - Consent withdrawn after ingestion is not handled: stored sources cannot be deleted yet.
 - The golden labels need the owner's review.

@@ -4,9 +4,10 @@ Turns meeting transcripts and chat exports into traceable records. The agent is 
 actions, decisions and risks with verbatim evidence, hold them for human approval, write approved
 actions to a mock tracker, answer questions with citations and produce scheduled digests.
 
-**Current status: Phase 7 implemented. Meetings and chat exports can be ingested (M1, M2), and proposals can be reviewed
-and written to a mock tracker through the API (M6, M7). Extraction (M3 to M5), question answering (M8) and chat
-classification (M9) are implemented, but the quality of the model's answers has not been measured yet.** The adapter
+**Current status: Phase 8 implemented. Meetings and chat exports can be ingested (M1, M2), proposals can be reviewed and
+written to a mock tracker through the API (M6, M7), and a scheduler makes daily digests of approved records (M10).
+Extraction (M3 to M5), question answering (M8) and chat classification (M9) are implemented, but the quality of the
+model's answers is not established: two live runs stayed incomplete because the free model was overloaded.** The adapter
 passed a [live connection check](evaluation/results/llm_smoke_2026-12-22.md) on 2026-12-22, after an earlier attempt
 timed out while the model was overloaded.
 
@@ -16,14 +17,14 @@ timed out while the model was overloaded.
 |---|---|---|---|---|
 | M1 | Ingest and normalize a source | MUST | Done | Upload or seed command; text transcripts with JSON metadata only (no audio, VTT or JSON transcripts) |
 | M2 | Consent gate | MUST | Done | For meetings and chat exports, there also for each channel |
-| M3 | Extract action items | MUST | In progress | Implemented, quality not measured yet |
-| M4 | Extract decisions | MUST | In progress | Implemented, quality not measured yet |
-| M5 | Extract risks and blockers | SHOULD | In progress | Implemented, quality not measured yet |
+| M3 | Extract action items | MUST | In progress | Implemented. The only live run covered 2 of 7 transcript parts, so quality is not established |
+| M4 | Extract decisions | MUST | In progress | Implemented. Same incomplete run |
+| M5 | Extract risks and blockers | SHOULD | In progress | Implemented. Same incomplete run |
 | M6 | Review and approval queue | MUST | Done | API only, the interface follows in Phase 9. Reviewer names are self-declared |
 | M7 | Write approved items to a tracker | MUST | Done | Actions only, to a local mock |
-| M8 | Cross-source question answering | MUST | Partial | Search measured on meetings and chat: correct source in the top three for 4 of 5 questions, target 5. Live answers not measured |
-| M9 | Classify chat-channel signals | SHOULD | Partial | Implemented through API and command. Precision not measured yet |
-| M10 | Scheduled end-of-day digest | SHOULD | Not built | Planned |
+| M8 | Cross-source question answering | MUST | Partial | Search measured: correct source ID in the top three for 5 of 5 questions, but only 3 sources exist. Live answers not measured |
+| M9 | Classify chat-channel signals | SHOULD | Partial | Implemented through API and command. The only live run classified 37 of 92 messages, so precision is not established |
+| M10 | Scheduled end-of-day digest | SHOULD | Done | Through the API and as a Markdown file; the interface follows in Phase 9 |
 | M11 | Structured outcome record | SHOULD | Not built | Excluded from scope |
 | M12 | Follow-up message draft | COULD | Not built | Excluded from scope |
 | M13 | Per-person digest | COULD | Not built | Excluded from scope |
@@ -32,9 +33,9 @@ The reasons for the exclusions are in [docs/decisions.md](docs/decisions.md).
 
 ## Technology
 
-Python 3.12, uv, FastAPI, Uvicorn, Pydantic v2, the Google Gen AI SDK, python-dotenv, pytest and Ruff
-are installed. SQLite comes with Python, and `tzdata` supplies the time zone database that
-Windows lacks. Streamlit, APScheduler and HTTPX are planned and will be added when first used.
+Python 3.12, uv, FastAPI, Uvicorn, Pydantic v2, the Google Gen AI SDK, APScheduler 3.x, python-dotenv, pytest
+and Ruff are installed. SQLite comes with Python, and `tzdata` supplies the time zone database that
+Windows lacks. Streamlit and HTTPX are planned and will be added when first used.
 
 ## Setup
 
@@ -67,7 +68,7 @@ uv run python -m app.main
 ```
 
 Then open <http://127.0.0.1:8000/health> or the API documentation at <http://127.0.0.1:8000/docs>. The
-health endpoint reports only that the API process is running.
+health endpoint reports only that the API process is running. The scheduler for the daily digest runs inside this process.
 
 ## Model configuration
 
@@ -160,6 +161,29 @@ curl -X POST http://127.0.0.1:8000/qa/query -H "Content-Type: application/json" 
 
 How this works is described in [docs/architecture.md](docs/architecture.md#how-questions-are-answered-implemented).
 
+## Daily digest
+
+While the backend runs, it makes one digest per channel every day at `DIGEST_TIME` in `APP_TIMEZONE` (default 18:00,
+Asia/Kolkata). The same digest can be made by hand, also for a time in the past:
+
+```bash
+curl -X POST http://127.0.0.1:8000/digests -H "Content-Type: application/json" \
+  -d '{"channel_id": "meridian-rollout", "run_at": "2026-12-09T18:00:00+05:30"}'
+
+curl http://127.0.0.1:8000/digests/1/markdown
+```
+
+- A digest shows at most **3 things that moved, 2 that need attention and 1 to decide**, all from approved records and
+  each with its sources. If there are fewer, it says so. Nothing is made up, and no model is involved.
+- It covers one local day up to `run_at`: what was said **and approved** by then. **Approvals given today do not appear in
+  a digest for 9 December.** With the sample data, the command above therefore gives an empty digest.
+- The same channel, day and time always give the stored digest (status 200 instead of 201). Later approvals do not change
+  it. Use a later time for a newer digest.
+- A digest that was due while the backend was not running is not made up for automatically.
+- Nothing is posted anywhere.
+
+The rules are in [docs/architecture.md](docs/architecture.md#how-digests-are-made-implemented).
+
 ## API
 
 | Method and path | Purpose |
@@ -181,13 +205,18 @@ How this works is described in [docs/architecture.md](docs/architecture.md#how-q
 | `GET /tracker/items` | See the items in the tracker |
 | `GET /tracker/write-attempts` | See every write attempt, including refused, failed and repeated ones |
 | `POST /qa/query` | Ask a question and get an answer with verified citations |
+| `POST /digests` | Make the digest of a channel now or as of `run_at`, or get the one that exists |
+| `GET /digests` | List digests, optionally of one `channel_id` |
+| `GET /digests/{digest_id}` | See a digest with the evidence of every item |
+| `GET /digests/{digest_id}/markdown` | Download a digest as a Markdown file |
+| `GET /digest-runs` | See every scheduled and manual run, including duplicates and failures |
 
 ```bash
 curl -F "metadata=@meeting.json" -F "transcript=@meeting.txt" http://127.0.0.1:8000/sources/meetings
 ```
 
 In Windows PowerShell, type `curl.exe` instead of `curl`. Listings return `next_cursor`: pass it as `after` (or
-`before` for the two attempt lists) to get the next page. The file format, outcomes and status codes are in
+`before` for attempts, digests and digest runs) to get the next page. The file format, outcomes and status codes are in
 [docs/architecture.md](docs/architecture.md#how-meeting-ingestion-works-implemented).
 
 ## Sample data
@@ -224,13 +253,14 @@ This processes both valid sample meetings with the real model in a separate data
 with the golden labels and writes a report to `evaluation/results/`. If the model is unavailable for some parts, the
 command prints how to continue without repeating the finished ones. `uv run pytest` never calls the model.
 
-The search can be measured without a key or quota:
+The search and the digest can be measured without a key or quota:
 
 ```bash
 uv run python -m evaluation.run_eval --name my-run --suite retrieval
+uv run python -m evaluation.run_eval --name my-run --suite digest
 ```
 
-Two more suites use the real model. **They have not been run yet.**
+Two more suites use the real model. `chat` has one incomplete run, and **`qa` has not been run yet.**
 
 | Command option | Measures | Model calls |
 |---|---|---|
@@ -240,13 +270,15 @@ Two more suites use the real model. **They have not been run yet.**
 Provider errors can add up to two repeated requests per call. Give `qa` the `--database` of a finished chat run, and
 the chat is not classified again.
 
-Results so far, for the search only:
+Results so far:
 
-- [With chat](evaluation/results/retrieval_with_chat.md): all 8 required passages are among the best 20, also for the
-  three questions that need several sources. The correct source is in the top three for **4 of 5 questions, so the
-  target of 5 is missed**. In the fifth, two chat messages about the same matter rank before the expected meeting. No
-  classifier was involved: every message was kept, noise included.
-- [Meetings only](evaluation/results/retrieval_baseline.md), measured before chat existed.
+| Report | Outcome |
+|---|---|
+| [Extraction](evaluation/results/extraction_baseline.md) | **Incomplete:** 2 of 7 transcript parts were processed, 3 of 14 actions found. The report marks single figures as reached, but with this coverage no target counts as met |
+| [Chat classification](evaluation/results/chat_baseline.md) | **Incomplete:** 1 of 2 batches, because 3 of 4 requests failed. The 10 labelled messages in it have the right class, the other 10 have none. No target counts as met |
+| [Search with chat](evaluation/results/retrieval_with_chat.md) | Correct source ID in the top three for 5 of 5 questions, which is easy with only three sources. Counting single messages it is 4 of 5. All 8 required passages are among the best 20. Every message was kept, noise included |
+| [Search in meetings only](evaluation/results/retrieval_baseline.md) | Measured before chat existed |
+| [Digest](evaluation/results/digest_baseline.md) | All targets met in both golden cases, with **simulated** proposals and approvals. It shows that the digest rules work, not that the models find the records |
 
 ## Test and lint
 
