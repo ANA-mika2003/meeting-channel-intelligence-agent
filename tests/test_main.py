@@ -40,6 +40,10 @@ def test_openapi_documents_only_implemented_endpoints(client: TestClient) -> Non
         "/tracker/items": {"get"},
         "/tracker/write-attempts": {"get"},
         "/qa/query": {"post"},
+        "/digests": {"get", "post"},
+        "/digests/{digest_id}": {"get"},
+        "/digests/{digest_id}/markdown": {"get"},
+        "/digest-runs": {"get"},
     }
     assert client.get("/docs").status_code == 200
 

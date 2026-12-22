@@ -1,11 +1,19 @@
 """Pydantic models for domain records and API payloads."""
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Annotated, Any, Literal, Self
 from zoneinfo import ZoneInfo
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 MAX_MEETING_SECONDS = 12 * 60 * 60
 UNSPECIFIED = "UNSPECIFIED"
@@ -752,3 +760,65 @@ class DigestContent(BaseModel):
     needs_attention: list[DigestItem]
     to_decide: list[DigestItem]
     left_out: dict[str, int]
+
+
+def _parse_iso_time(value: object) -> object:
+    """Accept only ISO 8601 text. FastAPI has already parsed the JSON, so strict mode would refuse
+    text, and Pydantic's normal mode would also accept a number of seconds."""
+    if isinstance(value, str):
+        try:
+            return datetime.fromisoformat(value)
+        except ValueError:
+            raise ValueError("must be an ISO 8601 time with an offset") from None
+    return value
+
+
+class DigestRequest(StrictModel):
+    """``run_at`` replaces the clock, for example to repeat a past day. It must have an offset."""
+
+    channel_id: Identifier
+    run_at: Annotated[AwareDatetime | None, BeforeValidator(_parse_iso_time)] = Field(
+        default=None, ge=datetime(2000, 1, 1, tzinfo=UTC)
+    )
+
+
+class DigestSummary(BaseModel):
+    """A stored digest without its items. It covers the time from ``starts_at`` to ``cutoff``."""
+
+    digest_id: int
+    channel_id: str
+    channel_name: str
+    local_date: str
+    slot: str
+    timezone: str
+    starts_at: str
+    cutoff: str
+    started_by: Literal["schedule", "manual"]
+    created_at: str
+
+
+class Digest(DigestSummary):
+    """A digest as it was when it was made. ``notes`` say where it has fewer items than usual."""
+
+    content: DigestContent
+    notes: list[str]
+
+
+class DigestOutcome(StrEnum):
+    CREATED = "created"
+    DUPLICATE = "duplicate"  # this channel, day and slot already had a digest
+    FAILED = "failed"
+
+
+class DigestRun(BaseModel):
+    """One row of the log of digest runs."""
+
+    run_id: int
+    ran_at: str
+    started_by: Literal["schedule", "manual"]
+    channel_id: str
+    local_date: str
+    slot: str
+    outcome: DigestOutcome
+    reason: str
+    digest_id: int | None

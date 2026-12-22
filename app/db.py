@@ -467,9 +467,82 @@ CREATE VIEW approved_records AS
     WHERE p.status = 'approved';
 """
 
+SCHEMA_7 = """
+-- One digest per channel, local day and slot. A slot is a local time with its UTC offset, such as
+-- 18:00:00+05:30, so that together with the day it names one instant, whatever the time zone is
+-- called and also on a day when the clocks change.
+CREATE TABLE digests (
+    digest_id     INTEGER PRIMARY KEY,
+    channel_id    TEXT NOT NULL,
+    channel_name  TEXT NOT NULL,
+    local_date    TEXT NOT NULL,
+    slot          TEXT NOT NULL,
+    timezone      TEXT NOT NULL,
+    starts_at     TEXT NOT NULL,
+    cutoff        TEXT NOT NULL,
+    started_by    TEXT NOT NULL CHECK (started_by IN ('schedule', 'manual')),
+    created_at    TEXT NOT NULL,
+    left_out_json TEXT NOT NULL,
+    UNIQUE (channel_id, local_date, slot)
+) STRICT;
+
+-- item_json is the line as it was shown, with its evidence.
+CREATE TABLE digest_items (
+    digest_id   INTEGER NOT NULL REFERENCES digests (digest_id),
+    section     TEXT NOT NULL CHECK (section IN ('moved', 'needs_attention', 'to_decide')),
+    position    INTEGER NOT NULL CHECK (position BETWEEN 1 AND
+        CASE section WHEN 'moved' THEN 3 WHEN 'needs_attention' THEN 2 ELSE 1 END),
+    proposal_id INTEGER NOT NULL,
+    revision    INTEGER NOT NULL,
+    item_json   TEXT NOT NULL
+        CHECK (coalesce(json_array_length(item_json, '$.evidence'), 0) > 0),
+    PRIMARY KEY (digest_id, section, position),
+    UNIQUE (digest_id, proposal_id),
+    FOREIGN KEY (proposal_id, revision) REFERENCES proposal_revisions (proposal_id, revision)
+) STRICT;
+
+-- One row per attempt, whatever came of it. The reason never contains source content.
+CREATE TABLE digest_runs (
+    run_id     INTEGER PRIMARY KEY,
+    ran_at     TEXT NOT NULL,
+    started_by TEXT NOT NULL CHECK (started_by IN ('schedule', 'manual')),
+    channel_id TEXT NOT NULL,
+    local_date TEXT NOT NULL,
+    slot       TEXT NOT NULL,
+    outcome    TEXT NOT NULL CHECK (outcome IN ('created', 'duplicate', 'failed')),
+    reason     TEXT NOT NULL,
+    digest_id  INTEGER REFERENCES digests (digest_id),
+    CHECK ((outcome = 'failed') = (digest_id IS NULL))
+) STRICT;
+
+CREATE TRIGGER digest_items_need_an_approval BEFORE INSERT ON digest_items
+    WHEN NOT EXISTS (
+        SELECT 1 FROM proposals AS p
+        JOIN sources AS s ON s.source_id = p.source_id AND s.consent = 1
+        JOIN reviews AS v ON v.proposal_id = p.proposal_id AND v.revision = p.current_revision
+        JOIN digests AS d ON d.digest_id = NEW.digest_id
+        WHERE p.proposal_id = NEW.proposal_id AND p.current_revision = NEW.revision
+          AND p.status = 'approved' AND v.decision = 'approved'
+          AND unixepoch(v.decided_at, 'subsec') <= unixepoch(d.cutoff, 'subsec')
+    )
+    BEGIN SELECT RAISE(ABORT, 'a digest can only show what was approved by its cutoff'); END;
+CREATE TRIGGER digests_no_update BEFORE UPDATE ON digests
+    BEGIN SELECT RAISE(ABORT, 'digests cannot be changed'); END;
+CREATE TRIGGER digests_no_delete BEFORE DELETE ON digests
+    BEGIN SELECT RAISE(ABORT, 'digests cannot be deleted'); END;
+CREATE TRIGGER digest_items_no_update BEFORE UPDATE ON digest_items
+    BEGIN SELECT RAISE(ABORT, 'digests cannot be changed'); END;
+CREATE TRIGGER digest_items_no_delete BEFORE DELETE ON digest_items
+    BEGIN SELECT RAISE(ABORT, 'digests cannot be deleted'); END;
+CREATE TRIGGER digest_runs_no_update BEFORE UPDATE ON digest_runs
+    BEGIN SELECT RAISE(ABORT, 'the digest log cannot be changed'); END;
+CREATE TRIGGER digest_runs_no_delete BEFORE DELETE ON digest_runs
+    BEGIN SELECT RAISE(ABORT, 'the digest log cannot be deleted'); END;
+"""
+
 # Each entry brings a database to the given version. New databases run all of them, so a migrated
 # database and a new one always have the same schema.
-MIGRATIONS = ((3, SCHEMA_3), (4, SCHEMA_4), (5, SCHEMA_5), (6, SCHEMA_6))
+MIGRATIONS = ((3, SCHEMA_3), (4, SCHEMA_4), (5, SCHEMA_5), (6, SCHEMA_6), (7, SCHEMA_7))
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 

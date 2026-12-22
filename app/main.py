@@ -8,18 +8,23 @@ from typing import Annotated, Literal
 import uvicorn
 from fastapi import FastAPI, HTTPException, Path, Query, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel
 
-from app import __version__, approval, chat, ingestion, proposals, qa, tracker
+from app import __version__, approval, chat, digest_runs, ingestion, proposals, qa, tracker
 from app.adapters import LLMClient, StreamSource, create_llm_client
 from app.config import ConfigurationError, Settings, load_settings
 from app.db import initialize_database
+from app.scheduler import create_scheduler
 from app.schemas import (
     AnswerStatus,
     ApprovalRequest,
     ApprovalResult,
     ChatUploadResult,
+    Digest,
+    DigestRequest,
+    DigestRun,
+    DigestSummary,
     EditRequest,
     ExtractionRun,
     Identifier,
@@ -71,10 +76,16 @@ REVIEW_ERRORS = {
     409: "The proposal is not in the state that the request assumes",
 }
 
+DIGEST_ERRORS = {
+    403: "A cited source has no valid consent",
+    404: "Nothing is stored under this ID",
+}
+
 PageLimit = Annotated[int, Query(ge=1, le=200)]
 RowCursor = Annotated[int, Query(ge=0, le=ingestion.MAX_ROW_ID)]
 NewestFirstCursor = Annotated[int, Query(ge=1, le=ingestion.MAX_ROW_ID)]
 ProposalId = Annotated[int, Path(ge=1, le=ingestion.MAX_ROW_ID)]
+DigestId = Annotated[int, Path(ge=1, le=ingestion.MAX_ROW_ID)]
 
 
 class HealthResponse(BaseModel):
@@ -117,13 +128,13 @@ async def hide_rejected_input(request: Request, error: RequestValidationError) -
 
 
 async def explain_refused_review(_: Request, error: proposals.ProcessingError) -> JSONResponse:
-    """Answer a refused review or execution. These messages never contain source content."""
+    """Answer a refused review, execution or digest. These messages never contain source content."""
     status = 409
-    if isinstance(error, approval.ProposalNotFoundError):
+    if isinstance(error, approval.ProposalNotFoundError | digest_runs.ChannelNotFoundError):
         status = 404
     elif isinstance(error, proposals.ConsentMissingError):
         status = 403
-    elif isinstance(error, approval.InvalidChangeError):
+    elif isinstance(error, approval.InvalidChangeError | digest_runs.InvalidRunTimeError):
         status = 422
     return JSONResponse({"detail": str(error)}, status)
 
@@ -133,8 +144,8 @@ def create_app(settings: Settings | None = None, llm_client: LLMClient | None = 
 
     A factory rather than a module-level ``app`` keeps imports free of side effects, makes invalid
     configuration fail at startup, and lets tests pass their own settings. The database is created
-    when the server starts, not when the application is built. The model client is created when it
-    is first needed, so that everything else works without an API key.
+    and the scheduler runs when the server starts, not when the application is built. The model
+    client is created when it is first needed, so that everything else works without an API key.
     """
     settings = settings if settings is not None else load_settings()
     database_path = settings.database_path
@@ -147,7 +158,12 @@ def create_app(settings: Settings | None = None, llm_client: LLMClient | None = 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         initialize_database(database_path)
-        yield
+        scheduler = create_scheduler(settings)
+        scheduler.start()
+        try:
+            yield
+        finally:
+            scheduler.shutdown()  # waits for a job that is running
 
     app = FastAPI(
         title="Meeting & Channel Intelligence Agent", version=__version__, lifespan=lifespan
@@ -375,6 +391,74 @@ def create_app(settings: Settings | None = None, llm_client: LLMClient | None = 
         if result.status is AnswerStatus.FAILED:
             response.status_code = 502
         return result
+
+    @app.post(
+        "/digests",
+        tags=["digests"],
+        status_code=201,
+        responses={
+            200: {"model": Digest, "description": "This digest already existed"},
+            409: {"description": "A stored record was changed, so no digest was made"},
+            **{code: {"description": text} for code, text in DIGEST_ERRORS.items()},
+        },
+    )
+    def generate_digest(request: DigestRequest, response: Response) -> Digest:
+        """Make the digest of a channel now, or as of `run_at`, exactly as the scheduler does.
+
+        A digest covers one local day up to that time and contains only records approved by then.
+        For the same channel, day and time, the stored digest is returned unchanged.
+        """
+        digest, is_new = digest_runs.generate_digest(
+            database_path, settings, request.channel_id, request.run_at
+        )
+        if not is_new:
+            response.status_code = 200
+        return digest
+
+    @app.get("/digests", tags=["digests"])
+    def list_digests(
+        limit: PageLimit = 50,
+        before: NewestFirstCursor = ingestion.MAX_ROW_ID,
+        channel_id: Identifier | None = None,
+    ) -> Page[DigestSummary]:
+        """List stored digests, scheduled and manual, newest first."""
+        return digest_runs.list_digests(database_path, limit, before, channel_id)
+
+    def find_digest(digest_id: int) -> Digest:
+        digest = digest_runs.get_digest(database_path, digest_id)
+        if digest is None:
+            raise HTTPException(404, "No digest has this ID.")
+        return digest
+
+    digest_responses = {code: {"description": text} for code, text in DIGEST_ERRORS.items()}
+
+    @app.get("/digests/{digest_id}", tags=["digests"], responses=digest_responses)
+    def get_digest(digest_id: DigestId) -> Digest:
+        """Show a digest with the evidence of every item."""
+        return find_digest(digest_id)
+
+    @app.get(
+        "/digests/{digest_id}/markdown",
+        tags=["digests"],
+        response_class=PlainTextResponse,
+        responses=digest_responses,
+    )
+    def download_digest(digest_id: DigestId) -> PlainTextResponse:
+        """Download a digest as a Markdown file. Nothing is posted anywhere."""
+        digest = find_digest(digest_id)
+        name = f"digest-{digest.channel_id}-{digest.local_date}-{digest_id}.md"
+        return PlainTextResponse(
+            digest_runs.render_markdown(digest),
+            media_type="text/markdown",
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
+
+    @app.get("/digest-runs", tags=["digests"])
+    def list_digest_runs(
+        limit: PageLimit = 50, before: NewestFirstCursor = ingestion.MAX_ROW_ID
+    ) -> Page[DigestRun]:
+        """List every attempt to make a digest, including duplicates and failures, newest first."""
+        return digest_runs.list_runs(database_path, limit, before)
 
     return app
 
