@@ -1,0 +1,66 @@
+# Meeting & Channel Intelligence Agent
+
+Turns meeting transcripts and chat exports into traceable records. The agent is designed to extract
+actions, decisions and risks with verbatim evidence, hold them for human approval, write approved
+actions to a mock tracker, answer questions with citations and produce scheduled digests.
+
+**Current status: project tooling and documentation only. No capability is built yet.**
+
+## Capability status
+
+| ID | Capability | Priority | Status | Note |
+|---|---|---|---|---|
+| M1 | Ingest and normalize a source | MUST | Not built | Planned |
+| M2 | Consent gate | MUST | Not built | Planned |
+| M3 | Extract action items | MUST | Not built | Planned |
+| M4 | Extract decisions | MUST | Not built | Planned |
+| M5 | Extract risks and blockers | SHOULD | Not built | Planned |
+| M6 | Review and approval queue | MUST | Not built | Planned |
+| M7 | Write approved items to a tracker | MUST | Not built | Planned, against a local mock |
+| M8 | Cross-source question answering | MUST | Not built | Planned |
+| M9 | Classify chat-channel signals | SHOULD | Not built | Planned |
+| M10 | Scheduled end-of-day digest | SHOULD | Not built | Planned |
+| M11 | Structured outcome record | SHOULD | Not built | Excluded from scope |
+| M12 | Follow-up message draft | COULD | Not built | Excluded from scope |
+| M13 | Per-person digest | COULD | Not built | Excluded from scope |
+
+The reasons for the exclusions are in [docs/decisions.md](docs/decisions.md).
+
+## Technology
+
+Python 3.12, uv, FastAPI, Uvicorn, Pydantic v2, the Google Gen AI SDK, python-dotenv, pytest and Ruff
+are installed. SQLite comes with Python. Streamlit, APScheduler and HTTPX are planned and will be added
+when first used.
+
+## Setup
+
+Prerequisites: Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). uv provides
+Python 3.12 if it is missing.
+
+```bash
+uv sync --locked
+```
+
+## Lint
+
+```bash
+uv run ruff format --check .
+uv run ruff check .
+```
+
+## Planned final packaging
+
+The finished project will need three commands: `uv sync --locked` to install, `uv run python seed.py`
+to load sample data and `uv run python run.py` to start the backend and interface together.
+**`seed.py` and `run.py` do not exist yet.** No paid service will be required.
+
+## Documentation
+
+- [docs/architecture.md](docs/architecture.md): target design, roadmap and requirement traceability
+- [docs/decisions.md](docs/decisions.md): decisions, assumptions, limitations and open questions
+- [CLAUDE.md](CLAUDE.md): engineering rules given to the AI assistant
+
+## AI-assisted development
+
+This project is developed with Claude Code (Anthropic), which writes code, tests and documentation from
+the project owner's specifications. The owner sets the scope and architecture and reviews the result.

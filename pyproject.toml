@@ -1,0 +1,40 @@
+[project]
+name = "meeting-channel-intelligence-agent"
+version = "0.1.0"
+description = "Evidence-grounded extraction, human approval and cited Q&A over meetings and chat channels."
+readme = "README.md"
+requires-python = "==3.12.*"
+dependencies = [
+    "fastapi>=0.168.4",
+    "google-genai>=3.12.0",
+    "pydantic>=2.14.4",
+    "python-dotenv>=1.2.4",
+    "uvicorn>=0.58.0",
+]
+
+[tool.uv]
+# This is an application run from its source tree, not an installable library.
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--strict-markers --strict-config"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["reference"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, bugbear, pyupgrade, simplify, security, naming
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "S", "N"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"] # assert is how pytest expresses expectations
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]

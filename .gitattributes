@@ -1,0 +1,3 @@
+# Keep LF on every platform: evidence quotes are matched as literal substrings,
+# so a silent CRLF conversion of sample transcripts would break verification.
+* text=auto eol=lf
