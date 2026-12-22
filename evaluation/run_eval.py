@@ -16,6 +16,8 @@ does it. Predictions are read back from storage; nothing is mocked. The report i
 
 If the model was unavailable for some parts, repeat the command with ``--database`` and the printed
 path: finished parts are not sent again. With a complete database this only recalculates the scores.
+Without that option every run gets a new database. One that holds the records of the control cases,
+or simulated ones, is refused for the other suites, and the other way round.
 
 Exit codes: 0 measured completely, 1 incomplete or a digest target missed, 2 not executed.
 """
@@ -35,6 +37,7 @@ from app.ingestion import list_sources
 from app.proposals import list_proposals, list_runs, process_source
 from app.schemas import ExtractionRun, Proposal, RunStatus
 from evaluation.control import measure_control
+from evaluation.databases import find_conflict
 from evaluation.digest import measure_digest
 from evaluation.questions import measure_questions
 from evaluation.reporting import describe_code_and_labels
@@ -256,7 +259,9 @@ def main() -> int:
     parser.add_argument("--database", type=Path, help="continue with or rescore this database")
     options = parser.parse_args()
     now = datetime.now(UTC)
-    database = options.database or PROJECT_ROOT / f"var/evaluation/{now:%Y%m%d-%H%M%S}.db"
+    database = (
+        options.database or PROJECT_ROOT / f"var/evaluation/{now:%Y%m%d-%H%M%S}-{options.suite}.db"
+    )
     try:
         application_database = load_settings().database_path
     except ConfigurationError as error:
@@ -265,6 +270,10 @@ def main() -> int:
     if database.resolve() == application_database.resolve():
         # Several suites store simulated records, which must never mix with real ones.
         print("NOT EXECUTED: this is the database of the application. Name another one.")
+        return 2
+    if options.suite != "digest" and (conflict := find_conflict(database, options.suite)):
+        print(f"NOT EXECUTED: {database} cannot be used for this suite, because {conflict}.")
+        print("Name another database, or leave out --database to get a new one.")
         return 2
     if options.suite == "chat":
         return measure_chat(options.name, database, RESULTS_FOLDER)

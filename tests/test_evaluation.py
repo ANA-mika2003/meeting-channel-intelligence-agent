@@ -12,6 +12,7 @@ from app.config import load_settings
 from app.db import connect, initialize_database
 from app.schemas import ModelAnswer, Passage, QuestionResponse, RankedSource, SearchResult
 from evaluation import control, questions, rescore, run_eval, signals
+from evaluation.databases import find_conflict
 from evaluation.reporting import hash_annotations
 from evaluation.scoring import (
     Metric,
@@ -25,6 +26,7 @@ from evaluation.scoring import (
     score,
     shared_words,
 )
+from seed import MEETINGS_FOLDER, seed_meetings
 from tests.dataset import load_chat, load_golden, load_segments, messages_by_id
 from tests.fakes import FakeLLMClient, SortingClient
 from tests.test_extraction import ScriptedClient, answer
@@ -742,3 +744,80 @@ def test_extraction_can_continue_in_a_database_that_also_holds_a_chat(
     assert {run["source_id"][:4] for run in report["runs"]} == {"mtg-"}
     assert report["proposals"] == []
     assert report["usage"]["model_calls"] == len(extractor.prompts) == 7
+
+
+# --- One database, one kind of record -------------------------------------------------------------
+
+
+def refuse_model(*_: object) -> None:
+    raise AssertionError("a refused run must not use a model")
+
+
+@pytest.mark.parametrize("suite", ["extraction", "chat", "retrieval", "qa"])
+def test_the_database_of_a_control_run_is_refused_for_the_sample_data(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture, suite: str
+) -> None:
+    """The extraction suite used to crash here, and a search would find the control meetings."""
+    assert play_control(monkeypatch, tmp_path)[0] == 0
+    before = (tmp_path / "eval.db").read_bytes()
+    for module in (run_eval, questions, signals):
+        monkeypatch.setattr(module, "create_llm_client", refuse_model)
+
+    arguments = ["run_eval", "--name", "x", "--suite", suite, "--database"]
+    monkeypatch.setattr(sys, "argv", [*arguments, str(tmp_path / "eval.db")])
+
+    assert run_eval.main() == 2
+    assert "control-library-1" in capsys.readouterr().out
+    assert not (tmp_path / f"{suite}_x.json").exists()
+    assert (tmp_path / "eval.db").read_bytes() == before
+
+
+def test_a_control_run_is_refused_in_a_database_with_sample_data(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    seed_meetings(tmp_path / "eval.db", MEETINGS_FOLDER)
+
+    assert find_conflict(tmp_path / "eval.db", "control") is not None
+    assert find_conflict(tmp_path / "eval.db", "extraction") is None
+    assert find_conflict(tmp_path / "missing.db", "control") is None
+
+
+def test_simulated_records_are_never_scored_as_those_of_a_model(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    run_suite(monkeypatch, tmp_path, "retrieval", "search.db")
+    run_suite(monkeypatch, tmp_path, "digest", "digest.db")
+
+    for suite in ("extraction", "chat", "qa"):
+        for database in ("search.db", "digest.db"):
+            assert "simulated" in (find_conflict(tmp_path / database, suite) or "")
+    assert find_conflict(tmp_path / "search.db", "retrieval") is None, "it may be repeated"
+    assert find_conflict(tmp_path / "digest.db", "retrieval") is not None
+
+
+def test_a_file_that_is_no_database_is_refused(tmp_path: Path) -> None:
+    (tmp_path / "notes.txt").write_text("not a database, but longer than its header" * 9, "utf-8")
+
+    assert "not a database" in (find_conflict(tmp_path / "notes.txt", "extraction") or "")
+
+
+def test_an_interrupted_control_run_says_so_and_can_be_continued(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    class Overloaded:
+        def generate_structured(self, *_: object) -> None:
+            raise LLMProviderError("HTTP 503")
+
+    monkeypatch.setenv("GEMINI_API_KEY", "scripted-model-needs-no-key")
+    monkeypatch.setattr(control, "create_llm_client", lambda _: Overloaded())
+
+    code, report, text = run_suite(monkeypatch, tmp_path, "control")
+
+    assert (code, report["complete"]) == (1, False)
+    assert "**Incomplete:**" in text
+    assert not any(metric["met"] for metric in report["metrics"])
+    assert "Continue later with: --suite control" in capsys.readouterr().out
+
+    code, report, text = play_control(monkeypatch, tmp_path)
+    assert (code, report["complete"]) == (0, True)
+    assert "Incomplete" not in text

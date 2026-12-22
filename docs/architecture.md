@@ -604,6 +604,11 @@ such as fabricated quotes are printed with the number of predictions checked, be
 
 Extraction, chat and answers have one complete result each, [with Gemini 3.5 Flash Lite](../evaluation/results/flash_lite_run_2026-12-22.md).
 
+**One database, one kind of record.** Every run gets a new database unless `--database` names one to continue. Before
+anything is stored or sent, the command refuses a database that holds the sources of the other data set (sample data or control
+cases), and one with simulated records if the suite measures a real model (`evaluation/databases.py`). Suites on the same sample
+data may share a database, for example `chat` and then `qa`. The digest suite always needs a new one.
+
 ### Digest check
 
 This is a **historical replay**: the clock is set to 9 December 2026 at 18:00 for `meridian-rollout`. Two

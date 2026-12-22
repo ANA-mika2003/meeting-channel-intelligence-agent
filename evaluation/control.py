@@ -125,11 +125,13 @@ def measure_control(name: str, database: Path, results_folder: Path) -> int:
     metrics = score_control(expected, proposals, answers)
     if not complete:  # what was not answered could still break a target
         metrics = [m._replace(met=None) if m.met else m for m in metrics]
+    incomplete = ["**Incomplete:** the model did not answer everything, so no target is final."]
     report = {
         "title": "Independent control cases",
         "name": name,
         "complete": complete,
         "notes": [
+            *([] if complete else incomplete),
             f"Measured {datetime.now(UTC).isoformat(timespec='seconds')} on two invented meetings "
             "that are not part of the sample data. The expectations were written by the AI "
             "assistant before the run and are not reviewed by a person.",
@@ -153,4 +155,8 @@ def measure_control(name: str, database: Path, results_folder: Path) -> int:
         "answers": {q: a.model_dump(mode="json") for q, a in answers.items()},
     }
     write_report(report, results_folder / f"control_{name}")
+    if not complete:
+        print(
+            f"INCOMPLETE. Continue later with: --suite control --name {name} --database {database}"
+        )
     return 0 if complete else 1
