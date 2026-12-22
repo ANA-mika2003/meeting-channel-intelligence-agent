@@ -1,0 +1,950 @@
+{
+ "name": "helium",
+ "measured_at": "2026-12-22T14:24:10+00:00",
+ "complete": false,
+ "metrics": [
+  {
+   "name": "Action recall",
+   "value": "0.50 (7 of 14)",
+   "target": ">= 0.70",
+   "met": false
+  },
+  {
+   "name": "Action false positives",
+   "value": "0 of 7 predictions (0 duplicates)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Named-owner accuracy",
+   "value": "1.00 (6 of 6)",
+   "target": ">= 0.90",
+   "met": null
+  },
+  {
+   "name": "Ownerless actions found as UNSPECIFIED",
+   "value": "1 of 2",
+   "target": "2 of 2",
+   "met": false
+  },
+  {
+   "name": "Invented dates",
+   "value": "0 (of 5 dated actions)",
+   "target": "0",
+   "met": null
+  },
+  {
+   "name": "Date accuracy",
+   "value": "1.00 (5 of 5)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Open questions as expected",
+   "value": "1.00 (7 of 7)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Decision recall",
+   "value": "2 of 3",
+   "target": "3 of 3",
+   "met": false
+  },
+  {
+   "name": "Decision false positives",
+   "value": "0 of 2 predictions (0 duplicates)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Deferred proposal approved",
+   "value": "0 (of 9 actions and decisions)",
+   "target": "0",
+   "met": null
+  },
+  {
+   "name": "Other negative cases violated",
+   "value": "0 (of 10 predictions)",
+   "target": "0",
+   "met": null
+  },
+  {
+   "name": "Risk recall",
+   "value": "1 of 2",
+   "target": "2 of 2",
+   "met": false
+  },
+  {
+   "name": "Risk severity as expected",
+   "value": "1.00 (1 of 1)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Risk false positives",
+   "value": "0 of 1 predictions (0 duplicates)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Fabricated quotes in stored proposals",
+   "value": "0 (of 31 quotes)",
+   "target": "0",
+   "met": null
+  },
+  {
+   "name": "Invalid quotes in raw model output",
+   "value": "0 (of 47 quotes; 0 not in the source, 0 with a wrong segment)",
+   "target": "reported",
+   "met": null
+  }
+ ],
+ "setup": {
+  "model": [
+   "gemini/gemini-helium"
+  ],
+  "thinking_level": "low",
+  "prompt_version": [
+   "extraction-1 actions-1 decisions-1 risks-1 reconciliation-1"
+  ],
+  "prompt_sha256": [
+   "eef4f1ef96e607ea2ccd046c8d0cace0481cb1df37175b698cf21ea404d642b2"
+  ],
+  "dataset_version": 1,
+  "golden_sha256": "8eb939995a1cea2ed54f7f83fc3adae8fe2f8427b2fcbf6f715a99d9eb86208e",
+  "golden_human_reviewed": false,
+  "code": "538b8be",
+  "provider_requests": "11 (all retries included; shared hard limit 18, 13 used so far)",
+  "request_results": "200, 200, 200, 503, 200, 503, 200, 200, 503, 503, 503",
+  "model_named_in_answers": "gemini-helium",
+  "chunk_target_tokens": 1500,
+  "chunk_overlap_percent": 18,
+  "max_attempts": 3
+ },
+ "usage": {
+  "model_calls": 8,
+  "calls_without_usable_answer": 2,
+  "corrective_or_repeated_calls": 1,
+  "total_model_seconds": 174.4,
+  "median_call_seconds": 8.6,
+  "slowest_call_seconds": 70.6
+ },
+ "details": {
+  "Missed labels": [
+   "action-08: Send Hannah a revised pilot plan with the new date",
+   "action-09: Send Olu the list of addresses Harbor runs on",
+   "action-10: Submit the firewall request for the gate scanners",
+   "action-11: Send the complete depot user list",
+   "action-12: Record a short walkthrough video for the shift leads",
+   "action-13: Pick the shift leads for both depots",
+   "action-14: Have the driver instructions translated into Dutch and Polish",
+   "decision-03: The pilot goes live on Monday 11 January 2027 instead of 5 January",
+   "risk-02: The only approver for the scanner firewall rule goes on leave before it may be signed off"
+  ],
+  "Wrong values in matched items": [],
+  "Unmatched predictions (false positives)": [],
+  "Negative cases violated": [],
+  "Acceptable extra findings (borderline)": [],
+  "Verified findings that were not proposed": [
+   "deferred: decision \"Defer the reporting module until the pilot produces real data\" at 00:12:06 in mtg-2026-12-07-sprint-planning"
+  ]
+ },
+ "runs": [
+  {
+   "run_id": 1,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "status": "succeeded",
+   "started_at": "2026-12-22T14:24:11+00:00",
+   "finished_at": "2026-12-22T14:26:09+00:00",
+   "duration_ms": 117938,
+   "model": "gemini/gemini-helium",
+   "prompt_version": "extraction-1 actions-1 decisions-1 risks-1 reconciliation-1",
+   "prompt_sha256": "eef4f1ef96e607ea2ccd046c8d0cace0481cb1df37175b698cf21ea404d642b2",
+   "model_calls": 6,
+   "proposals": 10,
+   "chunks": [
+    {
+     "first_segment": 1,
+     "last_segment": 37,
+     "status": "completed",
+     "attempts": 2,
+     "problem": null,
+     "dropped": []
+    },
+    {
+     "first_segment": 30,
+     "last_segment": 69,
+     "status": "completed",
+     "attempts": 1,
+     "problem": null,
+     "dropped": []
+    },
+    {
+     "first_segment": 63,
+     "last_segment": 105,
+     "status": "completed",
+     "attempts": 1,
+     "problem": null,
+     "dropped": []
+    },
+    {
+     "first_segment": 99,
+     "last_segment": 108,
+     "status": "completed",
+     "attempts": 1,
+     "problem": null,
+     "dropped": []
+    }
+   ],
+   "problems": [],
+   "set_aside": [
+    {
+     "reason": "deferred",
+     "payload": {
+      "kind": "decision",
+      "description": "Defer the reporting module until the pilot produces real data",
+      "stated_by": "Priya Nair",
+      "rationale": "There is no real data to display until the pilot is running, so charts would only show test bookings.",
+      "alternatives": [
+       "Pull the reporting module into the current sprint",
+       "Build a small, simple version reusing existing chart components"
+      ],
+      "confidence": "high",
+      "open_questions": []
+     },
+     "evidence": [
+      {
+       "field": "evidence",
+       "segment_id": "mtg-2026-12-07-sprint-planning:00093",
+       "timestamp": "00:12:06",
+       "speaker": "Priya Nair",
+       "quote": "The reporting module stays parked until the pilot has given us some real numbers, and then we can have the conversation properly.",
+       "channel_id": null,
+       "message_id": null
+      },
+      {
+       "field": "rationale",
+       "segment_id": "mtg-2026-12-07-sprint-planning:00090",
+       "timestamp": "00:11:51",
+       "speaker": "Rohan Kulkarni",
+       "quote": "What would it show, though? There's no real data until the pilot's running.",
+       "channel_id": null,
+       "message_id": null
+      },
+      {
+       "field": "alternative",
+       "segment_id": "mtg-2026-12-07-sprint-planning:00086",
+       "timestamp": "00:11:18",
+       "speaker": "Samira Haddad",
+       "quote": "I think we should pull the reporting module into this sprint.",
+       "channel_id": null,
+       "message_id": null
+      },
+      {
+       "field": "alternative",
+       "segment_id": "mtg-2026-12-07-sprint-planning:00088",
+       "timestamp": "00:11:41",
+       "speaker": "Samira Haddad",
+       "quote": "See? A small version. Let's just do it.",
+       "channel_id": null,
+       "message_id": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "run_id": 2,
+   "source_id": "mtg-2026-12-09-client-status",
+   "status": "failed",
+   "started_at": "2026-12-22T14:26:09+00:00",
+   "finished_at": "2026-12-22T14:27:29+00:00",
+   "duration_ms": 80782,
+   "model": "gemini/gemini-helium",
+   "prompt_version": "extraction-1 actions-1 decisions-1 risks-1 reconciliation-1",
+   "prompt_sha256": "eef4f1ef96e607ea2ccd046c8d0cace0481cb1df37175b698cf21ea404d642b2",
+   "model_calls": 2,
+   "proposals": 0,
+   "chunks": [
+    {
+     "first_segment": 1,
+     "last_segment": 41,
+     "status": "failed",
+     "attempts": 1,
+     "problem": "Gemini request failed for model gemini-helium (HTTP 503): Error code: 503 - {'error': {'message': 'gemini-helium is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.', 'code': 'service_unavailable'}} [attempts: 3]",
+     "dropped": []
+    },
+    {
+     "first_segment": 35,
+     "last_segment": 75,
+     "status": "failed",
+     "attempts": 1,
+     "problem": "not sent: three requests in a row failed",
+     "dropped": []
+    },
+    {
+     "first_segment": 70,
+     "last_segment": 90,
+     "status": "not_attempted",
+     "attempts": 0,
+     "problem": "skipped after repeated provider failures",
+     "dropped": []
+    }
+   ],
+   "problems": [],
+   "set_aside": []
+  }
+ ],
+ "proposals": [
+  {
+   "proposal_id": 1,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "kind": "action",
+   "status": "pending",
+   "created_at": "2026-12-22T14:26:09+00:00",
+   "revision": 1,
+   "payload_sha256": "8fc7875f8dd471033b007eb60a985cf3a3c7f08cdda98f9a67b366ec9d425301",
+   "payload": {
+    "kind": "action",
+    "description": "Prepare the duplicate booking fix for review",
+    "owner": "Priyanka Rao",
+    "due_date": "2026-12-10",
+    "due_text": "by Thursday",
+    "speaker": "Priyanka Rao",
+    "confidence": "high",
+    "open_questions": []
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00018",
+     "timestamp": "00:02:49",
+     "speaker": "Priyanka Rao",
+     "quote": "I'll have the duplicate booking fix ready for review by Thursday.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "owner",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00018",
+     "timestamp": "00:02:49",
+     "speaker": "Priyanka Rao",
+     "quote": "I'll have the duplicate booking fix ready for review by Thursday.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "deadline",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00018",
+     "timestamp": "00:02:49",
+     "speaker": "Priyanka Rao",
+     "quote": "by Thursday",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  },
+  {
+   "proposal_id": 2,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "kind": "decision",
+   "status": "pending",
+   "created_at": "2026-12-22T14:26:09+00:00",
+   "revision": 1,
+   "payload_sha256": "5fd26e9492db3e6185b4fa9110354c2a9ef44892ec7eab9219c57302c1d022fc",
+   "payload": {
+    "kind": "decision",
+    "description": "Use thirty-minute slots at every depot",
+    "stated_by": "Priya Nair",
+    "rationale": "The dock crews need the changeover time between trucks.",
+    "alternatives": [
+     "Fifteen-minute slots",
+     "One-hour slots",
+     "Configurable slot length per depot"
+    ],
+    "confidence": "high",
+    "open_questions": []
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00032",
+     "timestamp": "00:04:31",
+     "speaker": "Priya Nair",
+     "quote": "Then we're going with thirty-minute slots at every depot, because the crews need the changeover time. That's settled.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "rationale",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00032",
+     "timestamp": "00:04:31",
+     "speaker": "Priya Nair",
+     "quote": "because the crews need the changeover time.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "alternative",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00024",
+     "timestamp": "00:03:32",
+     "speaker": "Samira Haddad",
+     "quote": "So the options are fifteen, thirty, or a full hour.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "alternative",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00024",
+     "timestamp": "00:03:32",
+     "speaker": "Samira Haddad",
+     "quote": "Marek's view from the depot side is that an hour wastes half the dock every morning.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "alternative",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00028",
+     "timestamp": "00:04:13",
+     "speaker": "Daniel Osei",
+     "quote": "Could it be configurable per depot?",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  },
+  {
+   "proposal_id": 3,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "kind": "action",
+   "status": "pending",
+   "created_at": "2026-12-22T14:26:09+00:00",
+   "revision": 1,
+   "payload_sha256": "7fb83ea8f4ae1b255ee3d1494bbbb2cb6277e68b7696f3a8414a4c2b1cda1885",
+   "payload": {
+    "kind": "action",
+    "description": "Send round the updated slot picker designs",
+    "owner": "Tomas Varga",
+    "due_date": "2026-12-09",
+    "due_text": "by Wednesday",
+    "speaker": "Samira Haddad",
+    "confidence": "high",
+    "open_questions": []
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00033",
+     "timestamp": "00:04:40",
+     "speaker": "Samira Haddad",
+     "quote": "He says he'll send round the updated slot picker designs by Wednesday.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "owner",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00033",
+     "timestamp": "00:04:40",
+     "speaker": "Samira Haddad",
+     "quote": "Tomas just messaged me. He says he'll send round the updated slot picker designs by Wednesday.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "deadline",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00033",
+     "timestamp": "00:04:40",
+     "speaker": "Samira Haddad",
+     "quote": "by Wednesday",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  },
+  {
+   "proposal_id": 4,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "kind": "action",
+   "status": "pending",
+   "created_at": "2026-12-22T14:26:09+00:00",
+   "revision": 1,
+   "payload_sha256": "b352e2cd0874fd5536edcfabb7bc48ef85f508253a667f26d49184452a6eb93f",
+   "payload": {
+    "kind": "action",
+    "description": "Put the depot filter behind the feature flag",
+    "owner": "Daniel Osei",
+    "due_date": "2026-12-18",
+    "due_text": "by the eighteenth",
+    "speaker": "Daniel Osei",
+    "confidence": "high",
+    "open_questions": []
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00038",
+     "timestamp": "00:05:11",
+     "speaker": "Daniel Osei",
+     "quote": "I'll have the depot filter behind the feature flag by the eighteenth",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "owner",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00038",
+     "timestamp": "00:05:11",
+     "speaker": "Daniel Osei",
+     "quote": "I'll have the depot filter behind the feature flag by the eighteenth",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "deadline",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00038",
+     "timestamp": "00:05:11",
+     "speaker": "Daniel Osei",
+     "quote": "by the eighteenth",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  },
+  {
+   "proposal_id": 5,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "kind": "decision",
+   "status": "pending",
+   "created_at": "2026-12-22T14:26:09+00:00",
+   "revision": 1,
+   "payload_sha256": "e25456bec927a68158ec8bccd36c1f175419f780ddb71e1860b4995c285a024e",
+   "payload": {
+    "kind": "decision",
+    "description": "Launch with Leeds and Rotterdam depots only, with the other nine following once those two are stable",
+    "stated_by": "Priya Nair",
+    "rationale": "To keep any rollout problems manageable",
+    "alternatives": [
+     "Launch all eleven depots on the same day",
+     "Run the old spreadsheet and Harbor side by side for a month"
+    ],
+    "confidence": "high",
+    "open_questions": []
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00050",
+     "timestamp": "00:06:43",
+     "speaker": "Priya Nair",
+     "quote": "We launch with Leeds and Rotterdam only, and the other nine follow once those two are stable.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "rationale",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00050",
+     "timestamp": "00:06:43",
+     "speaker": "Priya Nair",
+     "quote": "If it goes wrong, it goes wrong somewhere we can handle it.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "alternative",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00039",
+     "timestamp": "00:05:28",
+     "speaker": "Priya Nair",
+     "quote": "When this started, the plan was all eleven depots on the same day.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "alternative",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00043",
+     "timestamp": "00:06:00",
+     "speaker": "Samira Haddad",
+     "quote": "There was also the idea of running the old spreadsheet and Harbor side by side for a month.",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  },
+  {
+   "proposal_id": 6,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "kind": "risk",
+   "status": "pending",
+   "created_at": "2026-12-22T14:26:09+00:00",
+   "revision": 1,
+   "payload_sha256": "3fe882c94ce70ab69b187b0f3ae334d4986cb3521f70417c07ec30b3e6022763",
+   "payload": {
+    "kind": "risk",
+    "description": "Old bookings in the spreadsheet lack unique references and sometimes number plates, which could cause phantom bookings on day one if imported badly",
+    "affected_area": "Data migration and depot bookings",
+    "severity": "medium",
+    "severity_reason": "Importing badly would cause visible phantom bookings on day one, but it can be fixed with a couple of days of manual cleanup.",
+    "owner": "UNSPECIFIED",
+    "owner_named": false,
+    "speaker": "Rohan Kulkarni",
+    "confidence": "high",
+    "open_questions": [
+     {
+      "field": "owner",
+      "question": "Who will deal with this risk: Old bookings in the spreadsheet lack unique references and sometimes number plates, which could cause phantom bookings on day one if imported badly?"
+     }
+    ]
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00068",
+     "timestamp": "00:09:00",
+     "speaker": "Rohan Kulkarni",
+     "quote": "There's no unique reference in there. None. It's a number plate and a date, and sometimes the plate's missing. If we import that badly, the depots will see phantom bookings on day one.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "severity",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00068",
+     "timestamp": "00:09:00",
+     "speaker": "Rohan Kulkarni",
+     "quote": "It's fixable, it's a couple of days of cleaning up by hand, but it'd be embarrassing.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00068",
+     "timestamp": "00:09:00",
+     "speaker": "Rohan Kulkarni",
+     "quote": "If we import that badly, the depots will see phantom bookings on day one. It's fixable, it's a couple of days of cleaning up by hand, but it'd be embarrassing.",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  },
+  {
+   "proposal_id": 7,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "kind": "action",
+   "status": "pending",
+   "created_at": "2026-12-22T14:26:09+00:00",
+   "revision": 1,
+   "payload_sha256": "85027acf823161b514233940a7a9a0e9f711c05899dd0a07ef4f7f96ad3a8803",
+   "payload": {
+    "kind": "action",
+    "description": "Check the migration path for the old bookings records before touching production",
+    "owner": "UNSPECIFIED",
+    "due_date": "UNSPECIFIED",
+    "due_text": "before we touch production",
+    "speaker": "Priya Nair",
+    "confidence": "high",
+    "open_questions": [
+     {
+      "field": "owner",
+      "question": "Who will do this: Check the migration path for the old bookings records before touching production?"
+     },
+     {
+      "field": "due_date",
+      "question": "By what date: Check the migration path for the old bookings records before touching production? The source only says \"before we touch production\"."
+     }
+    ]
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00073",
+     "timestamp": "00:09:44",
+     "speaker": "Priya Nair",
+     "quote": "Then somebody needs to check the migration path for those old records before we touch production.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "deadline",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00073",
+     "timestamp": "00:09:44",
+     "speaker": "Priya Nair",
+     "quote": "before we touch production",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  },
+  {
+   "proposal_id": 8,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "kind": "action",
+   "status": "pending",
+   "created_at": "2026-12-22T14:26:09+00:00",
+   "revision": 1,
+   "payload_sha256": "63c7aff88a71e76e00d672c560bb61b1d0188389259715f5429e8238a64f2d02",
+   "payload": {
+    "kind": "action",
+    "description": "Give staging its own database with anonymised data",
+    "owner": "Rohan Kulkarni",
+    "due_date": "UNSPECIFIED",
+    "due_text": null,
+    "speaker": "Rohan Kulkarni",
+    "confidence": "high",
+    "open_questions": [
+     {
+      "field": "due_date",
+      "question": "By what date: Give staging its own database with anonymised data?"
+     }
+    ]
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00076",
+     "timestamp": "00:10:08",
+     "speaker": "Rohan Kulkarni",
+     "quote": "I'm going to give staging its own database, with anonymised data.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "owner",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00076",
+     "timestamp": "00:10:08",
+     "speaker": "Rohan Kulkarni",
+     "quote": "I'm going to give staging its own database, with anonymised data.",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  },
+  {
+   "proposal_id": 9,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "kind": "action",
+   "status": "pending",
+   "created_at": "2026-12-22T14:26:09+00:00",
+   "revision": 1,
+   "payload_sha256": "5ef842945d3502fd054e106793e6b03d57d7690372ade6a730036263c74c9d02",
+   "payload": {
+    "kind": "action",
+    "description": "Write a regression checklist for the booking flow",
+    "owner": "Mei Lin Tan",
+    "due_date": "2026-12-18",
+    "due_text": "by the end of next week",
+    "speaker": "Mei Lin Tan",
+    "confidence": "high",
+    "open_questions": []
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00081",
+     "timestamp": "00:10:45",
+     "speaker": "Mei Lin Tan",
+     "quote": "I'll write a proper regression checklist for the booking flow by the end of next week.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "owner",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00081",
+     "timestamp": "00:10:45",
+     "speaker": "Mei Lin Tan",
+     "quote": "I'll write a proper regression checklist for the booking flow by the end of next week.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "deadline",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00081",
+     "timestamp": "00:10:45",
+     "speaker": "Mei Lin Tan",
+     "quote": "by the end of next week",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  },
+  {
+   "proposal_id": 10,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "kind": "action",
+   "status": "pending",
+   "created_at": "2026-12-22T14:26:09+00:00",
+   "revision": 1,
+   "payload_sha256": "6580ce5acd8a6ab013d0c2261dad7f3def5060543fde2fa74dc4ff3da1b4cff5",
+   "payload": {
+    "kind": "action",
+    "description": "Email Hannah to ask for the depot user list",
+    "owner": "Priya Nair",
+    "due_date": "2026-12-07",
+    "due_text": "today",
+    "speaker": "Priya Nair",
+    "confidence": "high",
+    "open_questions": []
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00101",
+     "timestamp": "00:12:58",
+     "speaker": "Priya Nair",
+     "quote": "I'll email Hannah today and ask her for the depot user list.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "owner",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00101",
+     "timestamp": "00:12:58",
+     "speaker": "Priya Nair",
+     "quote": "Okay, that's me. I'll email Hannah today and ask her for the depot user list.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "deadline",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00101",
+     "timestamp": "00:12:58",
+     "speaker": "Priya Nair",
+     "quote": "today",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  }
+ ],
+ "calls": [
+  {
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "step": "extraction",
+   "first_segment": 1,
+   "last_segment": 37,
+   "attempt": 1,
+   "latency_ms": 8078,
+   "raw_output": "{\"actions\":[{\"description\":\"Prepare the duplicate booking fix for review\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":18,\"quote\":\"I'll have the duplicate booking fix ready for review by Thursday.\"},\"owner\":{\"segment\":18,\"quote\":\"I'll have the duplicate booking fix ready for review by Thursday.\",\"value\":\"Priyanka Rao\"},\"deadline\":{\"segment\":18,\"quote\":\"by Thursday\"},\"confidence\":\"high\"},{\"description\":\"Send round the updated slot picker designs\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":33,\"quote\":\"He says he'll send round the updated slot picker designs by Wednesday.\"},\"owner\":{\"segment\":33,\"quote\":\"He says he'll send round the updated slot picker designs by Wednesday.\",\"value\":\"Tomas Varga\"},\"deadline\":{\"segment\":33,\"quote\":\"by Wednesday\"},\"confidence\":\"high\"}],\"decisions\":[{\"description\":\"Use thirty-minute slots at every depot\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":32,\"quote\":\"Then we're going with thirty-minute slots at every depot, because the crews need the changeover time. That's settled.\"},\"rationale\":{\"segment\":32,\"quote\":\"because the crews need the changeover time.\",\"value\":\"The dock crews need the changeover time between trucks.\"},\"alternatives\":[{\"segment\":24,\"quote\":\"So the options are fifteen, thirty, or a full hour.\",\"value\":\"Fifteen-minute slots\"},{\"segment\":24,\"quote\":\"Marek's view from the depot side is that an hour wastes half the dock every morning.\",\"value\":\"One-hour slots\"},{\"segment\":28,\"quote\":\"Could it be configurable per depot?\",\"value\":\"Configurable slot length per depot\"}],\"confidence\":\"high\"}],\"risks\":[]}",
+   "problems_json": "[\"action \\\"Send round the updated slot picker designs\\\": owner: the quote neither names this person nor shows them taking the work on; quote words that do, or use null\"]",
+   "problems": [
+    "action \"Send round the updated slot picker designs\": owner: the quote neither names this person nor shows them taking the work on; quote words that do, or use null"
+   ]
+  },
+  {
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "step": "extraction",
+   "first_segment": 1,
+   "last_segment": 37,
+   "attempt": 2,
+   "latency_ms": 9172,
+   "raw_output": "{\"actions\":[{\"description\":\"Send round the updated slot picker designs\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":33,\"quote\":\"He says he'll send round the updated slot picker designs by Wednesday.\"},\"owner\":{\"segment\":33,\"quote\":\"Tomas just messaged me. He says he'll send round the updated slot picker designs by Wednesday.\",\"value\":\"Tomas Varga\"},\"deadline\":{\"segment\":33,\"quote\":\"by Wednesday\"},\"confidence\":\"high\"}],\"decisions\":[],\"risks\":[]}",
+   "problems_json": "[]",
+   "problems": []
+  },
+  {
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "step": "extraction",
+   "first_segment": 30,
+   "last_segment": 69,
+   "attempt": 1,
+   "latency_ms": 7672,
+   "raw_output": "{\"actions\":[{\"description\":\"Send round the updated slot picker designs\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":33,\"quote\":\"He says he'll send round the updated slot picker designs by Wednesday.\"},\"owner\":{\"segment\":33,\"quote\":\"Tomas just messaged me. He says he'll send round the updated slot picker designs by Wednesday.\",\"value\":\"Tomas Varga\"},\"deadline\":{\"segment\":33,\"quote\":\"by Wednesday\"},\"confidence\":\"high\"},{\"description\":\"Put the depot filter behind the feature flag\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":38,\"quote\":\"I'll have the depot filter behind the feature flag by the eighteenth\"},\"owner\":{\"segment\":38,\"quote\":\"I'll have the depot filter behind the feature flag by the eighteenth\",\"value\":\"Daniel Osei\"},\"deadline\":{\"segment\":38,\"quote\":\"by the eighteenth\"},\"confidence\":\"high\"}],\"decisions\":[{\"description\":\"Use thirty-minute slots at every depot\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":32,\"quote\":\"Then we're going with thirty-minute slots at every depot, because the crews need the changeover time. That's settled.\"},\"rationale\":{\"segment\":32,\"quote\":\"because the crews need the changeover time.\",\"value\":\"The crews need the changeover time\"},\"alternatives\":[],\"confidence\":\"high\"},{\"description\":\"Launch with Leeds and Rotterdam depots only, with the other nine following once those two are stable\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":50,\"quote\":\"We launch with Leeds and Rotterdam only, and the other nine follow once those two are stable.\"},\"rationale\":{\"segment\":50,\"quote\":\"If it goes wrong, it goes wrong somewhere we can handle it.\",\"value\":\"To keep any rollout problems manageable\"},\"alternatives\":[{\"segment\":39,\"quote\":\"When this started, the plan was all eleven depots on the same day.\",\"value\":\"Launch all eleven depots on the same day\"},{\"segment\":43,\"quote\":\"There was also the idea of running the old spreadsheet and Harbor side by side for a month.\",\"value\":\"Run the old spreadsheet and Harbor side by side for a month\"}],\"confidence\":\"high\"}],\"risks\":[{\"description\":\"Old bookings in the spreadsheet lack unique references and sometimes number plates, which could cause phantom bookings on day one if imported badly\",\"affected_area\":\"Data migration and depot bookings\",\"evidence\":{\"segment\":68,\"quote\":\"There's no unique reference in there. None. It's a number plate and a date, and sometimes the plate's missing. If we import that badly, the depots will see phantom bookings on day one.\"},\"severity\":\"medium\",\"severity_reason\":\"Importing badly would cause visible phantom bookings on day one, but it can be fixed with a couple of days of manual cleanup.\",\"severity_evidence\":{\"segment\":68,\"quote\":\"It's fixable, it's a couple of days of cleaning up by hand, but it'd be embarrassing.\"},\"owner\":null,\"confidence\":\"high\"}]}",
+   "problems_json": "[]",
+   "problems": []
+  },
+  {
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "step": "extraction",
+   "first_segment": 63,
+   "last_segment": 105,
+   "attempt": 1,
+   "latency_ms": 37500,
+   "raw_output": "{\"actions\":[{\"description\":\"Check the migration path for the old bookings records before touching production\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":73,\"quote\":\"Then somebody needs to check the migration path for those old records before we touch production.\"},\"owner\":null,\"deadline\":{\"segment\":73,\"quote\":\"before we touch production\"},\"confidence\":\"high\"},{\"description\":\"Give staging its own database with anonymised data\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":76,\"quote\":\"I'm going to give staging its own database, with anonymised data.\"},\"owner\":{\"segment\":76,\"quote\":\"I'm going to give staging its own database, with anonymised data.\",\"value\":\"Rohan Kulkarni\"},\"deadline\":null,\"confidence\":\"high\"},{\"description\":\"Write a regression checklist for the booking flow\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":81,\"quote\":\"I'll write a proper regression checklist for the booking flow by the end of next week.\"},\"owner\":{\"segment\":81,\"quote\":\"I'll write a proper regression checklist for the booking flow by the end of next week.\",\"value\":\"Mei Lin Tan\"},\"deadline\":{\"segment\":81,\"quote\":\"by the end of next week\"},\"confidence\":\"high\"},{\"description\":\"Email Hannah to ask for the depot user list\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":101,\"quote\":\"I'll email Hannah today and ask her for the depot user list.\"},\"owner\":{\"segment\":101,\"quote\":\"Okay, that's me. I'll email Hannah today and ask her for the depot user list.\",\"value\":\"Priya Nair\"},\"deadline\":{\"segment\":101,\"quote\":\"today\"},\"confidence\":\"high\"}],\"decisions\":[{\"description\":\"Defer the reporting module until the pilot produces real data\",\"standing\":\"deferred\",\"evidence\":{\"segment\":93,\"quote\":\"The reporting module stays parked until the pilot has given us some real numbers, and then we can have the conversation properly.\"},\"rationale\":{\"segment\":90,\"quote\":\"What would it show, though? There's no real data until the pilot's running.\",\"value\":\"There is no real data to display until the pilot is running, so charts would only show test bookings.\"},\"alternatives\":[{\"segment\":86,\"quote\":\"I think we should pull the reporting module into this sprint.\",\"value\":\"Pull the reporting module into the current sprint\"},{\"segment\":88,\"quote\":\"See? A small version. Let's just do it.\",\"value\":\"Build a small, simple version reusing existing chart components\"}],\"confidence\":\"high\"}],\"risks\":[{\"description\":\"Importing old bookings without unique references or number plates could create phantom bookings at depots on day one\",\"affected_area\":\"Data migration and depot operations\",\"evidence\":{\"segment\":68,\"quote\":\"If we import that badly, the depots will see phantom bookings on day one. It's fixable, it's a couple of days of cleaning up by hand, but it'd be embarrassing.\"},\"severity\":\"medium\",\"severity_reason\":\"It would cause embarrassing phantom bookings resembling a supposedly fixed bug, but it can be repaired with a couple of days of manual cleanup.\",\"severity_evidence\":{\"segment\":68,\"quote\":\"It's fixable, it's a couple of days of cleaning up by hand, but it'd be embarrassing.\"},\"owner\":null,\"confidence\":\"high\"}]}",
+   "problems_json": "[]",
+   "problems": []
+  },
+  {
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "step": "extraction",
+   "first_segment": 99,
+   "last_segment": 108,
+   "attempt": 1,
+   "latency_ms": 38594,
+   "raw_output": "{\"actions\":[{\"description\":\"Email Hannah to ask for the depot user list\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":101,\"quote\":\"I'll email Hannah today and ask her for the depot user list.\"},\"owner\":{\"segment\":101,\"quote\":\"Okay, that's me. I'll email Hannah today and ask her for the depot user list.\",\"value\":\"Priya Nair\"},\"deadline\":{\"segment\":101,\"quote\":\"today\"},\"confidence\":\"high\"}],\"decisions\":[],\"risks\":[]}",
+   "problems_json": "[]",
+   "problems": []
+  },
+  {
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "step": "reconciliation",
+   "first_segment": null,
+   "last_segment": null,
+   "attempt": 1,
+   "latency_ms": 2781,
+   "raw_output": "{\"links\":[]}",
+   "problems_json": "[]",
+   "problems": []
+  },
+  {
+   "source_id": "mtg-2026-12-09-client-status",
+   "run_id": 2,
+   "step": "extraction",
+   "first_segment": 1,
+   "last_segment": 41,
+   "attempt": 1,
+   "latency_ms": 70610,
+   "raw_output": null,
+   "problems_json": "[\"Gemini request failed for model gemini-helium (HTTP 503): Error code: 503 - {'error': {'message': 'gemini-helium is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.', 'code': 'service_unavailable'}} [attempts: 3]\"]",
+   "problems": [
+    "Gemini request failed for model gemini-helium (HTTP 503): Error code: 503 - {'error': {'message': 'gemini-helium is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.', 'code': 'service_unavailable'}} [attempts: 3]"
+   ]
+  },
+  {
+   "source_id": "mtg-2026-12-09-client-status",
+   "run_id": 2,
+   "step": "extraction",
+   "first_segment": 35,
+   "last_segment": 75,
+   "attempt": 1,
+   "latency_ms": 0,
+   "raw_output": null,
+   "problems_json": "[\"not sent: three requests in a row failed\"]",
+   "problems": [
+    "not sent: three requests in a row failed"
+   ]
+  }
+ ]
+}
