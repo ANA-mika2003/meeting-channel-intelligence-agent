@@ -34,6 +34,7 @@ from app.db import connect
 from app.ingestion import list_sources
 from app.proposals import list_proposals, list_runs, process_source
 from app.schemas import ExtractionRun, Proposal, RunStatus
+from evaluation.control import measure_control
 from evaluation.digest import measure_digest
 from evaluation.questions import measure_questions
 from evaluation.reporting import describe_code_and_labels
@@ -51,7 +52,7 @@ from evaluation.signals import measure_chat
 from seed import MEETINGS_FOLDER, seed_meetings
 from tests.dataset import load_golden, load_segments
 
-SUITES = ("extraction", "chat", "retrieval", "qa", "digest")
+SUITES = ("extraction", "chat", "retrieval", "qa", "digest", "control")
 RESULTS_FOLDER = PROJECT_ROOT / "evaluation" / "results"
 
 
@@ -267,6 +268,8 @@ def main() -> int:
         return 2
     if options.suite == "chat":
         return measure_chat(options.name, database, RESULTS_FOLDER)
+    if options.suite == "control":
+        return measure_control(options.name, database, RESULTS_FOLDER)
     if options.suite == "digest":
         return measure_digest(options.name, database, RESULTS_FOLDER)
     if options.suite != "extraction":

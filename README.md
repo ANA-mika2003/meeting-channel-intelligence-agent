@@ -303,12 +303,13 @@ If the scoring rules change, saved extraction reports can be scored again withou
 uv run python -m evaluation.rescore extraction_baseline extraction_helium
 ```
 
-Two more suites use the real model:
+Three more suites use the real model:
 
 | Command option | Measures | Model calls |
 |---|---|---|
 | `--suite chat` | Classification of the chat export against 20 labels | 2, at most 6 |
 | `--suite qa` | Answers to the 6 questions, over meetings and classified chat | 6, at most 12, plus those for the chat |
+| `--suite control` | A few invented cases outside the sample data, to detect overcorrection | 3, at most 7 |
 
 Provider errors can add up to two repeated requests per call. Give `qa` the `--database` of a finished chat run, and
 the chat is not classified again.

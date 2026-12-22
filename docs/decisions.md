@@ -290,6 +290,18 @@ without the model's link. When two findings about one risk are merged, the more 
 asked about the difference. Before, the first one counted, although a part of a meeting can end before the consequence is
 mentioned.
 
+**D70. An answer has to cite a source for every part of a claim.** "The rule was approved before X left" needs one source for the
+approval and one for the leave, but one verified citation used to be enough. The backend now looks for topic words of a claim
+that no cited passage contains. If another supplied passage has at least three of them, and at least half, the model gets the
+answer back once. If it is still half supported, no answer is shown, only the passages found. The prompt also asks to cite a
+later confirmation from another source, but no passage that is merely about the same subject. *Trade-off:* the rule compares
+words, so it misses other wording, and in rare cases it can withhold a right answer.
+
+**D71. Fixes are also checked on invented cases outside the sample data.** The mistakes behind D68 to D70 were found with the golden
+labels, so a better score there proves little. The suite `control` uses two short meetings about another subject, with the
+same kinds of difficulty and with traps for overcorrection: suggestions, finished work, a deferral, two similar actions,
+and a question that needs only one source. The cases were written before the first run by the same AI assistant as the fixes.
+
 ## Interpretations of ambiguous requirements
 
 | # | Ambiguity | Interpretation |
@@ -370,8 +382,8 @@ mentioned.
 - **Repeats:** if the comparison of findings fails, repeated proposals reach the reviewer, with a question (D69). Repeats in
   very different words get none. The comparison is not tried again later. A decision repeated in another
   meeting is always proposed again, because each source is processed by itself.
-- **Incomplete citations:** in that run, two of three cross-source answers cite only one of their two sources. A claim needs
-  one verified citation, and nothing checks that the citations cover every part of the claim.
+- **Incomplete citations:** in that run, two of three cross-source answers cited only one of their two sources. D70 describes the
+  check added since, which compares words and cannot judge meaning.
 
 - **Interface:** a session belongs to one browser tab. Reloading the page forgets the name, the answer to a question and
   the outcome of a request that is still running; the backend finishes that request all the same.

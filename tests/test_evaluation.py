@@ -7,11 +7,11 @@ from typing import Any
 
 import pytest
 
-from app.adapters import LLMProviderError
+from app.adapters import LLMProviderError, parse_structured_response
 from app.config import load_settings
 from app.db import connect, initialize_database
 from app.schemas import ModelAnswer, Passage, QuestionResponse, RankedSource, SearchResult
-from evaluation import questions, rescore, run_eval, signals
+from evaluation import control, questions, rescore, run_eval, signals
 from evaluation.reporting import hash_annotations
 from evaluation.scoring import (
     Metric,
@@ -630,6 +630,84 @@ def test_the_leak_check_finds_planted_direct_messages(tmp_path: Path) -> None:
         )
     leaks, metric = signals.find_leaks(path, [], exclusion)
     assert (leaks, metric.met) == (["dm-0002"], False)
+
+
+# --- Independent control cases --------------------------------------------------------------------
+
+
+def play_control(monkeypatch: pytest.MonkeyPatch, folder: Path, *extra: tuple[str, int]) -> Any:
+    """Run the control suite with right answers, plus ``extra`` actions quoting whole lines."""
+    lines = (control.CONTROL_FOLDER / "meetings/control-library-1.txt").read_text(encoding="utf-8")
+    texts = [line.split(": ", 1)[1] for line in lines.splitlines()]
+
+    def item(description: str, line: int, **more: Any) -> dict[str, Any]:
+        quoted = {"segment": line, "quote": texts[line - 1]}
+        return {"description": description, "evidence": quoted, "confidence": "high"} | more
+
+    open_work = {"standing": "confirmed", "owner": None, "deadline": None}
+    found = answer(
+        actions=[
+            item("Renew the fire certificate", 3, **open_work),
+            item("Destroy the old membership cards", 6, **open_work),
+            item("Order the shelves", 10, **open_work),
+            item("Order the lamps", 11, **open_work),
+            *(item(description, line, **open_work) for description, line in extra),
+        ],
+        decisions=[
+            item("Close on 15 February", 19, standing="confirmed", rationale=None, alternatives=[])
+        ],
+        risks=[
+            item(
+                "The books stay downstairs without a lift",
+                14,
+                affected_area="Move",
+                severity="high",
+                severity_reason="The opening is off",
+                severity_evidence={"segment": 14, "quote": texts[13]},
+                owner=None,
+            )
+        ],
+    )
+
+    class Player:
+        """Extracts from the script, and answers by quoting the lines that the questions need."""
+
+        def generate_structured(self, prompt: str, schema: type) -> Any:
+            if schema is not ModelAnswer:
+                return parse_structured_response(found, schema)
+            shown = [json.loads(x) for x in prompt.splitlines() if x.startswith('{"passage"')]
+            wanted = ["we close to", "I told all"] if "neighbours been" in prompt else ["the lamps"]
+            claims = [
+                {"text": p["text"], "citations": [{"passage": p["passage"], "quote": p["text"]}]}
+                for p in shown
+                if any(words in p["text"] for words in wanted)
+            ]
+            return schema.model_validate({"claims": claims})
+
+    monkeypatch.setenv("GEMINI_API_KEY", "scripted-model-needs-no-key")
+    monkeypatch.setattr(control, "create_llm_client", lambda _: Player())
+    return run_suite(monkeypatch, folder, "control")
+
+
+def test_right_answers_pass_every_control_case(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    code, report, _ = play_control(monkeypatch, tmp_path)
+
+    assert code == 0
+    assert {m["name"]: m["met"] for m in report["metrics"] if not m["met"]} == {}
+    assert len(report["metrics"]) == 7
+
+
+def test_control_cases_notice_a_suggestion_that_became_work(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, report, _ = play_control(monkeypatch, tmp_path, ("Plan a puppet show", 8))
+
+    failed = {m["name"]: m["value"] for m in report["metrics"] if not m["met"]}
+    assert failed == {
+        "Suggestions, deferrals and finished work proposed": "1 of 5 00:01:10 (suggestion)"
+    }
 
 
 @pytest.mark.parametrize("suite", run_eval.SUITES)

@@ -1,0 +1,15 @@
+{
+  "source_id": "control-library-1",
+  "source_type": "meeting",
+  "title": "Library move planning",
+  "started_at": "2027-02-01T10:00:00+05:30",
+  "timezone": "Asia/Kolkata",
+  "duration_seconds": 180,
+  "channel_id": "library-move",
+  "consent": true,
+  "participants": [
+    {"name": "Nora Lind", "role": "Library manager", "organization": "City library"},
+    {"name": "Sam Okoro", "role": "Facilities", "organization": "City library"},
+    {"name": "Ines Moreau", "role": "Volunteer coordinator", "organization": "City library"}
+  ]
+}

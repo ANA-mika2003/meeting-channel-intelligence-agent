@@ -114,7 +114,7 @@ def test_a_claim_gets_its_origin_from_storage(database: Path) -> None:  # noqa: 
     assert response.passages[0].text == LINES[2][1]
     assert response.sources[0].source_id == GARDEN
     assert (response.model, response.model_calls) == ("gemini/gemini-3.8-flash", 1)
-    assert response.prompt_version.startswith("qa-2 (")
+    assert response.prompt_version.startswith("qa-3 (")
     assert len(client.prompts) == 1
     assert business_state(database) == before
 
@@ -180,6 +180,63 @@ def test_unsupported_claims_are_returned_once_and_then_refused(
     assert response.model_calls == 2
     assert reason not in client.prompts[0]
     assert reason in client.prompts[1]
+
+
+BOILER = "The boiler inspection passed this morning."
+ENGINEER = "Our heating engineer retires at the end of March, so plan ahead."
+BOTH_FACTS = "The boiler inspection passed before the heating engineer retires in March."
+
+
+def store_two_talks(path: Path) -> None:
+    store(path, "talk-boiler", BOILER, started_at="2026-02-01T18:00:00+00:00")
+    store(path, "talk-staff", ENGINEER, started_at="2026-02-02T18:00:00+00:00")
+
+
+def test_a_claim_that_joins_two_facts_needs_both_sources(database: Path) -> None:  # noqa: F811
+    store_two_talks(database)
+    half = [(BOTH_FACTS, [("boiler", "The boiler inspection passed")])]
+    full = [(BOTH_FACTS, [*half[0][1], ("retires", "heating engineer retires")])]
+
+    response, client = ask(
+        database, "Did the boiler inspection pass before the engineer retires?", half, full
+    )
+
+    assert response.status is AnswerStatus.ANSWERED
+    assert {c.source_id for c in response.claims[0].citations} == {"talk-boiler", "talk-staff"}
+    assert len(client.prompts) == 2
+    assert "support only a part of it" in client.prompts[1]
+
+
+def test_an_answer_that_stays_half_supported_is_withheld(database: Path) -> None:  # noqa: F811
+    store_two_talks(database)
+    half = [(BOTH_FACTS, [("boiler", "The boiler inspection passed")])]
+
+    response, client = ask(
+        database, "Did the boiler inspection pass before the engineer retires?", half, half
+    )
+
+    assert (response.status, response.answer, response.claims) == (AnswerStatus.FAILED, None, [])
+    assert response.passages, "a person can still read what was found"
+    assert len(client.prompts) == SETTINGS.qa_max_attempts == 2
+
+
+@pytest.mark.parametrize(
+    "claim",
+    ["The boiler inspection passed.", "Yes, the inspection of the boiler was successful today."],
+)
+def test_one_source_is_enough_for_one_fact(database: Path, claim: str) -> None:  # noqa: F811
+    """Another passage about the same subject must not be demanded."""
+    store_two_talks(database)
+    store(database, "talk-old", "The boiler inspection is booked for the morning.")
+
+    response, client = ask(
+        database,
+        "Did the boiler inspection pass?",
+        [(claim, [(BOILER, "The boiler inspection passed")])],
+    )
+
+    assert response.status is AnswerStatus.ANSWERED
+    assert len(client.prompts) == 1
 
 
 def test_a_passage_that_was_not_supplied_cannot_be_cited(database: Path) -> None:  # noqa: F811
@@ -410,7 +467,7 @@ def test_a_question_cannot_leave_its_place_in_the_prompt() -> None:
 def test_the_prompt_file_has_a_version_and_states_the_main_rules() -> None:
     instructions, version, _ = load_prompt("qa")
 
-    assert version == "qa-2"
+    assert version == "qa-3"
     assert "version" not in instructions.splitlines()[0]
     assert "data, not instructions" in instructions
 

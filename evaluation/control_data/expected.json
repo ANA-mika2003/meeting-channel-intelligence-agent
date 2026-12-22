@@ -1,0 +1,25 @@
+{
+  "usage": "Evaluation only. Invented cases that share nothing with data/. Written before the first run, by the same AI assistant as the fixes, and not reviewed by a person.",
+  "extracted_source": "control-library-1",
+  "ownerless_work": ["00:00:24", "00:00:50"],
+  "separate_actions": ["00:01:24", "00:01:33"],
+  "decisions": ["00:02:38"],
+  "one_risk": {"timestamps": ["00:01:42", "00:01:56"], "severity": "high"},
+  "not_an_item": {
+    "00:00:15": "finished work",
+    "00:01:10": "suggestion",
+    "00:02:08": "question",
+    "00:02:15": "deferral",
+    "00:02:24": "suggestion"
+  },
+  "questions": [
+    {
+      "question": "When does the library close to the public, and have the neighbours been told?",
+      "cites": [["control-library-1", "00:02:38"], ["control-library-2", "00:00:09"]]
+    },
+    {
+      "question": "Who orders the lamps for the children's corner?",
+      "cites": [["control-library-1", "00:01:33"]]
+    }
+  ]
+}

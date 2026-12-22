@@ -597,6 +597,7 @@ such as fabricated quotes are printed with the number of predictions checked, be
 | `chat` | Real | Quality of the classes, evidence kept, direct-message leakage |
 | `retrieval` | None | What the search finds if every eligible message is kept, noise included. Not a measurement of M9 |
 | `qa` | Real | Chat classification and answers together. Evidence lost as noise counts as a failure |
+| `control` | Real | Whether the fixes for ownerless work, repeats and citations also work on invented cases outside the sample data |
 | `digest` | None | Whether the digest rules hold for given records. The golden labels stand in for what the models would find |
 
 Extraction, chat and answers have one complete result each, [with Gemini 3.5 Flash Lite](../evaluation/results/flash_lite_run_2026-12-22.md).

@@ -34,6 +34,7 @@ from app.schemas import (
 NOT_FOUND = "Not found in the available sources."
 MAX_CLAIMS = 10
 MAX_CITATIONS = 5
+MIN_UNSUPPORTED_WORDS = 3  # fewer words without a source are usually just another way to say it
 
 # A claim that cites a quote saying that something was put off must not hide that. These are simple
 # English word rules, not an understanding of the text.
@@ -183,6 +184,12 @@ def verify_answer(
                 f"- Claim {number}: passage {ignored} says that this was put off later. Take that "
                 "into account."
             )
+        if partner := _find_missing_source(claim, citations, passages):
+            problems.append(
+                f"- Claim {number}: the cited passages support only a part of it. Passage "
+                f"{partner} seems to be about the rest. Cite it too if it supports the claim; "
+                "otherwise claim only what the quotes show."
+            )
         claims.append(Claim(text=" ".join(claim.text.split()), citations=citations))
     return claims, problems
 
@@ -229,6 +236,39 @@ def _verify_citation(
         approved_record=record,
         record_excerpt=excerpt,
     )
+
+
+def _find_missing_source(
+    claim: ModelClaim, citations: list[Citation], passages: dict[int, Passage]
+) -> int | None:
+    """Return an uncited passage that contains what the cited ones leave unsupported.
+
+    A claim such as "it was done before X left" needs a source for the work and one for the date.
+    This looks for topic words of the claim that no cited passage contains, and for one other
+    passage with at least half of them. It is a word rule: other wording for the same thing is not
+    noticed, which is why a few missing words are no reason to object.
+    """
+    if not citations:
+        return None  # already refused for another reason
+    cited = {citation.segment_id for citation in citations}
+    unsupported = content_words(claim.text)
+    for passage in passages.values():
+        if passage.segment_id in cited:
+            unsupported -= _topic_of(passage)
+    needed = max(MIN_UNSUPPORTED_WORDS, len(unsupported) / 2)
+    found = {
+        number: len(unsupported & _topic_of(passage))
+        for number, passage in passages.items()
+        if passage.segment_id not in cited
+    }
+    best = max(found, key=found.__getitem__, default=None)
+    return best if best is not None and found[best] >= needed else None
+
+
+def _topic_of(passage: Passage) -> set[str]:
+    record = passage.approved_record
+    values = " ".join(record.values.values()) if record else ""
+    return content_words(f"{passage.text} {values}")
 
 
 def _find_ignored_deferral(
