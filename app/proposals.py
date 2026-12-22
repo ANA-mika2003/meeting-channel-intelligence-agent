@@ -1,4 +1,4 @@
-"""Processing a stored source into pending proposals, and reading them back.
+"""Processing a stored source into pending proposals, and reading proposals back.
 
 This module owns the database side of extraction: it claims a run, revalidates consent, stores the
 outcome in one transaction and makes sure that nothing is proposed twice. No connection is open
@@ -33,6 +33,7 @@ from app.schemas import (
     Payload,
     Proposal,
     ProposalDetail,
+    ProposalStatus,
     RunStatus,
     Segment,
     SetAsideFinding,
@@ -52,7 +53,7 @@ class SourceNotFoundError(ProcessingError):
 
 
 class ConsentMissingError(ProcessingError):
-    """The stored source has no valid consent, so nothing may be sent to a model."""
+    """The stored source has no valid consent, so nothing derived from it may be used."""
 
 
 class AlreadyRunningError(ProcessingError):
@@ -161,12 +162,12 @@ def _claim_run(
     """
     now = time.time()
     with connect(database_path) as connection, transaction(connection):
-        source = _require_consent_row(connection, source_id)
+        source = require_consent(connection, source_id)
         connection.execute(
             "UPDATE extraction_runs SET status = 'failed', finished_at = ?,"
             " problems_json = '[\"interrupted before it finished\"]'"
             " WHERE source_id = ? AND status = 'running' AND expires_at < ?",
-            (_now(), source_id, now),
+            (utc_now(), source_id, now),
         )
         runs = connection.execute(
             "SELECT run_id, status, chunks_json FROM extraction_runs WHERE source_id = ?"
@@ -191,7 +192,7 @@ def _claim_run(
             " VALUES (?, ?, ?, ?, ?, ?)",
             (
                 source_id,
-                _now(),
+                utc_now(),
                 now + settings.extraction_deadline_seconds + EXPIRY_MARGIN_SECONDS,
                 settings.model_id,
                 prompt_version,
@@ -204,17 +205,22 @@ def _claim_run(
 def _require_consent(database_path: Path, source_id: str) -> None:
     """Read consent from storage again. Called before every single model call."""
     with connect(database_path) as connection:
-        _require_consent_row(connection, source_id)
+        require_consent(connection, source_id)
 
 
-def _require_consent_row(connection: sqlite3.Connection, source_id: str) -> sqlite3.Row:
+def require_consent(connection: sqlite3.Connection, source_id: str) -> sqlite3.Row:
+    """Return the source, after checking its consent in the caller's connection.
+
+    Raises:
+        SourceNotFoundError, ConsentMissingError
+    """
     source = connection.execute(
         "SELECT * FROM sources WHERE source_id = ?", (source_id,)
     ).fetchone()
     if source is None:
         raise SourceNotFoundError("No stored source has this ID.")
     if source["consent"] != 1:
-        raise ConsentMissingError("consent is not true, so nothing was sent to the model")
+        raise ConsentMissingError("the source has no valid consent, so nothing was done")
     return source
 
 
@@ -233,7 +239,7 @@ def _finish_run(
             "INSERT INTO model_calls (run_id, step, first_segment, last_segment, attempt,"
             " latency_ms, raw_output, problems_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                (claim.run_id, *call._replace(problems=_to_json(call.problems)))
+                (claim.run_id, *call._replace(problems=canonical_json(call.problems)))
                 for call in session.calls
             ),
         )
@@ -249,11 +255,11 @@ def _finish_run(
             " chunks_json = ?, problems_json = ?, set_aside_json = ? WHERE run_id = ?",
             (
                 status.value,
-                _now(),
+                utc_now(),
                 round((time.monotonic() - started) * 1000),
-                _to_json([chunk.model_dump() for chunk in extraction.chunks]),
-                _to_json(problems),
-                _to_json([_set_aside(r, c).model_dump() for r, c in extraction.set_aside]),
+                canonical_json([chunk.model_dump() for chunk in extraction.chunks]),
+                canonical_json(problems),
+                canonical_json([_set_aside(r, c).model_dump() for r, c in extraction.set_aside]),
                 claim.run_id,
             ),
         )
@@ -270,7 +276,7 @@ def _insert_proposal(connection: sqlite3.Connection, claim: _Claim, candidate: C
         sorted(content_words(payload.description)),
         getattr(payload, "owner", None),
     ]
-    created_at = _now()
+    created_at = utc_now()
     cursor = connection.execute(
         "INSERT INTO proposals (source_id, run_id, kind, identity_sha256, original_json,"
         " created_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -278,15 +284,17 @@ def _insert_proposal(connection: sqlite3.Connection, claim: _Claim, candidate: C
             claim.source["source_id"],
             claim.run_id,
             payload.kind,
-            _sha256(_to_json(identity)),
-            _to_json(candidate.originals),
+            sha256_text(canonical_json(identity)),
+            canonical_json(candidate.originals),
             created_at,
         ),
     )
-    payload_json = _to_json(payload.model_dump())
+    payload_json = canonical_json(payload.model_dump())
     connection.execute(
-        "INSERT INTO proposal_revisions VALUES (?, 1, ?, ?, ?)",
-        (cursor.lastrowid, payload_json, _sha256(payload_json), created_at),
+        "INSERT INTO proposal_revisions"
+        " (proposal_id, revision, payload_json, payload_sha256, created_at)"
+        " VALUES (?, 1, ?, ?, ?)",
+        (cursor.lastrowid, payload_json, sha256_text(payload_json), created_at),
     )
     connection.executemany(
         "INSERT INTO proposal_evidence VALUES (?, ?, ?, ?, ?)",
@@ -320,16 +328,18 @@ def _set_aside(reason: str, candidate: Candidate) -> SetAsideFinding:
     )
 
 
-def _to_json(value: Any) -> str:
+def canonical_json(value: Any) -> str:
     """One fixed form, so that equal values always have the same hash."""
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
-def _sha256(text: str) -> str:
+def sha256_text(text: str) -> str:
+    """Return the SHA-256 hash of a text as hexadecimal digits."""
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def _now() -> str:
+def utc_now() -> str:
+    """Return the current time as stored in the database."""
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
@@ -367,44 +377,82 @@ def _load_run(connection: sqlite3.Connection, run_id: int) -> ExtractionRun:
 
 
 def list_proposals(
-    database_path: Path, limit: int, after: int = 0, source_id: str | None = None
+    database_path: Path,
+    limit: int,
+    after: int = 0,
+    source_id: str | None = None,
+    status: ProposalStatus | None = None,
 ) -> Page[Proposal]:
     """Return proposals in the order in which they were stored, with their evidence.
 
     Uses two queries for a whole page, whatever its size.
     """
     with connect(database_path) as connection:
-        found = _load_proposals(connection, limit + 1, after, source_id)
+        found = _load_proposals(connection, limit + 1, after, source_id, status)
     items = [Proposal.model_validate(row) for row in found[:limit]]
     return Page(items=items, next_cursor=items[-1].proposal_id if len(found) > limit else None)
 
 
 def get_proposal(database_path: Path, proposal_id: int) -> ProposalDetail | None:
-    """Return one proposal with the model's original output, or None if it does not exist."""
+    """Return one proposal with its origin and history, or None if it does not exist."""
     with connect(database_path) as connection:
-        found = _load_proposals(connection, 1, proposal_id - 1)
-        if not found or found[0]["proposal_id"] != proposal_id:
-            return None
-        run = connection.execute(
-            "SELECT model, prompt_version FROM extraction_runs WHERE run_id = ?",
-            (found[0]["run_id"],),
-        ).fetchone()
-    original = json.loads(found[0]["original_json"])
-    return ProposalDetail.model_validate(found[0] | dict(run) | {"original_output": original})
+        return load_proposal(connection, proposal_id)
+
+
+def load_proposal(connection: sqlite3.Connection, proposal_id: int) -> ProposalDetail | None:
+    """Like :func:`get_proposal`, inside the caller's connection and transaction."""
+    found = _load_proposals(connection, 1, proposal_id - 1)
+    if not found or found[0]["proposal_id"] != proposal_id:
+        return None
+    run = connection.execute(
+        "SELECT model, prompt_version FROM extraction_runs WHERE run_id = ?", (found[0]["run_id"],)
+    ).fetchone()
+    revisions = connection.execute(
+        "SELECT * FROM proposal_revisions WHERE proposal_id = ? ORDER BY revision", (proposal_id,)
+    ).fetchall()
+    reviews = connection.execute(
+        "SELECT * FROM reviews WHERE proposal_id = ? ORDER BY review_id", (proposal_id,)
+    ).fetchall()
+    return ProposalDetail.model_validate(
+        found[0]
+        | dict(run)
+        | {
+            "original_output": json.loads(found[0]["original_json"]),
+            "revisions": [
+                dict(row)
+                | {
+                    "payload": PAYLOAD.validate_json(row["payload_json"]),
+                    "corrections": json.loads(row["corrections_json"]),
+                }
+                for row in revisions
+            ],
+            "reviews": [dict(row) for row in reviews],
+        }
+    )
 
 
 def _load_proposals(
-    connection: sqlite3.Connection, limit: int, after: int = 0, source_id: str | None = None
+    connection: sqlite3.Connection,
+    limit: int,
+    after: int = 0,
+    source_id: str | None = None,
+    status: ProposalStatus | None = None,
 ) -> list[dict[str, Any]]:
-    """Load proposals with their current revision and evidence."""
+    """Load proposals with their current revision, execution status and evidence."""
     condition = "" if source_id is None else " AND p.source_id = :source_id"
+    condition += "" if status is None else " AND p.status = :status"
     rows = connection.execute(
-        "SELECT p.*, r.revision, r.payload_json, r.payload_sha256"  # noqa: S608 (fixed text only)
-        " FROM proposals p JOIN proposal_revisions r ON r.proposal_id = p.proposal_id"
-        "  AND r.revision = (SELECT max(revision) FROM proposal_revisions"
-        "                     WHERE proposal_id = p.proposal_id)"
+        "SELECT p.*, current.payload_json, current.payload_sha256,"  # noqa: S608 (fixed text only)
+        " first.payload_json AS first_payload_json, job.status AS execution_status"
+        " FROM proposals AS p"
+        " JOIN proposal_revisions AS current"
+        "  ON current.proposal_id = p.proposal_id AND current.revision = p.current_revision"
+        " JOIN proposal_revisions AS first"
+        "  ON first.proposal_id = p.proposal_id AND first.revision = 1"
+        " LEFT JOIN execution_jobs AS job"
+        "  ON job.proposal_id = p.proposal_id AND job.status <> 'cancelled'"
         f" WHERE p.proposal_id > :after{condition} ORDER BY p.proposal_id LIMIT :limit",
-        {"after": after, "source_id": source_id, "limit": limit},
+        {"after": after, "source_id": source_id, "status": status, "limit": limit},
     ).fetchall()
     evidence: dict[int, list[dict[str, Any]]] = defaultdict(list)
     for item in connection.execute(
@@ -418,22 +466,37 @@ def _load_proposals(
     return [
         dict(row)
         | {
+            "revision": row["current_revision"],
             "payload": PAYLOAD.validate_json(row["payload_json"]),
+            "human_corrected_fields": _differing_fields(
+                row["first_payload_json"], row["payload_json"]
+            ),
             "evidence": evidence[row["proposal_id"]],
         }
         for row in rows
     ]
 
 
+def _differing_fields(first_json: str, current_json: str) -> list[str]:
+    """Name the values that no longer are what was derived from the source."""
+    if first_json == current_json:
+        return []
+    first, current = json.loads(first_json), json.loads(current_json)
+    return [name for name in first if name != "open_questions" and first[name] != current[name]]
+
+
 def _load_stored_candidates(
     connection: sqlite3.Connection, source_id: str, segments: Sequence[Segment]
 ) -> list[Candidate]:
-    """Return earlier proposals in the form used for recognizing repeats."""
+    """Return earlier proposals in the form used for recognizing repeats.
+
+    Repeats are compared with what the source says, so human corrections play no part here.
+    """
     by_id = {segment.segment_id: segment for segment in segments}
     return [
         Candidate.stored(
             proposal["proposal_id"],
-            proposal["payload"],
+            PAYLOAD.validate_json(proposal["first_payload_json"]),
             [(e["field"], by_id[e["segment_id"]], e["quote"]) for e in proposal["evidence"]],
         )
         for proposal in _load_proposals(connection, ingestion.MAX_ROW_ID, 0, source_id)

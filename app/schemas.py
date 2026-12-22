@@ -1,6 +1,6 @@
 """Pydantic models for domain records and API payloads."""
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Annotated, Any, Literal, Self
 from zoneinfo import ZoneInfo
@@ -310,24 +310,191 @@ class MeetingUploadResult(IngestionResult):
     extraction_problem: str | None = None
 
 
+class ProposalStatus(StrEnum):
+    """The human decision about the current revision. Execution has its own status."""
+
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
 class Proposal(BaseModel):
-    """A pending proposal with its current values and the evidence for them."""
+    """A proposal with its current values and the evidence for the original ones."""
 
     proposal_id: int
     source_id: str
     run_id: int
     kind: str
-    status: str
+    status: ProposalStatus
     created_at: str
     revision: int
     payload_sha256: str
     payload: Payload
+    human_corrected_fields: list[str]  # values that differ from what the source supports
+    execution_status: Literal["queued", "failed", "succeeded"] | None
     evidence: list[EvidenceRecord]
 
 
+class Correction(BaseModel):
+    """One value changed by a person."""
+
+    field: str
+    before: Any
+    after: Any
+
+
+class Revision(BaseModel):
+    """One version of the payload. ``author`` is null for the model's own revision 1."""
+
+    revision: int
+    author: str | None
+    reason: str | None
+    corrections: list[Correction]
+    payload: Payload
+    payload_sha256: str
+    created_at: str
+
+
+class Review(BaseModel):
+    """One human decision about one exact revision."""
+
+    revision: int
+    payload_sha256: str
+    decision: Literal["approved", "rejected"]
+    reviewer: str
+    reason: str | None
+    decided_at: str
+
+
 class ProposalDetail(Proposal):
-    """A proposal together with where it came from."""
+    """A proposal together with where it came from and everything people did to it."""
 
     model: str
     prompt_version: str
     original_output: list[dict[str, Any]]
+    revisions: list[Revision]
+    reviews: list[Review]
+
+
+# --- Human review. Reviewers may change these fields only. Everything derived from the source, such
+# --- as the speaker, the quoted deadline and the evidence, has no field here and stays as it is.
+
+# One line of visible text: control characters could fake extra lines in a tracker item.
+_VISIBLE = r"[^\s\p{Cc}\p{Zl}\p{Zp}]"
+_LINE = rf"^{_VISIBLE}([^\p{{Cc}}\p{{Zl}}\p{{Zp}}]*{_VISIBLE})?$"
+Line = Annotated[str, Field(pattern=_LINE, max_length=1000)]
+Name = Annotated[str, Field(pattern=_LINE, max_length=100)]
+Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+class ActionChanges(StrictModel):
+    description: Line = ""
+    owner: Name = ""
+    due_date: str = ""
+
+    @field_validator("due_date")
+    @classmethod
+    def _must_be_a_real_date(cls, value: str) -> str:
+        try:
+            valid = value == UNSPECIFIED or date.fromisoformat(value).isoformat() == value
+        except ValueError:
+            valid = False
+        if not valid:
+            raise ValueError("must be a date such as 2026-01-31, or UNSPECIFIED")
+        return value
+
+
+class DecisionChanges(StrictModel):
+    description: Line = ""
+    rationale: Line = ""
+    alternatives: list[Line] = Field(default=[], max_length=20)
+
+
+class RiskChanges(StrictModel):
+    description: Line = ""
+    affected_area: Line = ""
+    severity: Literal["low", "medium", "high", "UNSPECIFIED"] = UNSPECIFIED
+    severity_reason: Line = ""
+    owner: Name = ""
+
+
+class ReviewRequest(StrictModel):
+    """What every review operation needs. ``reviewer`` is self-declared, not authenticated."""
+
+    expected_revision: int = Field(ge=1)
+    reviewer: Name
+
+
+class EditRequest(ReviewRequest):
+    """``changes`` holds only the new values. Which fields are allowed depends on the kind."""
+
+    reason: Line
+    changes: dict[str, Any] = Field(
+        min_length=1,
+        description="Action: description, owner, due_date. Decision: description, rationale, "
+        "alternatives. Risk: description, affected_area, severity, severity_reason, owner.",
+    )
+
+
+class ApprovalRequest(ReviewRequest):
+    """Names the exact payload that the reviewer saw."""
+
+    payload_sha256: Sha256
+    reason: Line | None = None
+
+
+class RejectionRequest(ReviewRequest):
+    payload_sha256: Sha256
+    reason: Line
+
+
+# --- Tracker -------------------------------------------------------------------------------------
+
+
+class NewTrackerItem(StrictModel):
+    """What this application writes to a tracker. No assignee or date means that none is known."""
+
+    title: str
+    description: str
+    assignee: str | None
+    due_date: str | None
+
+
+class TrackerItem(BaseModel):
+    """An item as the tracker returns it. Only the ID, title and status can be relied on."""
+
+    item_id: str
+    title: str
+    status: str
+    description: str | None = None
+    assignee: str | None = None
+    due_date: str | None = None
+    created_at: str | None = None
+
+
+class WriteOutcome(StrEnum):
+    """Result of one attempt to write to the tracker."""
+
+    CREATED = "created"
+    DEDUPLICATED = "deduplicated"  # the item already existed; nothing was written
+    BLOCKED = "blocked"  # a safety check refused; the tracker was not called
+    FAILED = "failed"  # the tracker did not accept the item; safe to repeat
+
+
+class WriteAttempt(BaseModel):
+    """One row of the write log."""
+
+    attempt_id: int
+    attempted_at: str
+    proposal_id: int
+    job_id: int | None
+    outcome: WriteOutcome
+    reason: str
+    tracker_item_id: str | None
+
+
+class ApprovalResult(BaseModel):
+    """An approval is valid whatever ``execution`` says. Only actions are executed."""
+
+    proposal: ProposalDetail
+    execution: WriteAttempt | None

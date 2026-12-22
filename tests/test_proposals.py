@@ -310,10 +310,10 @@ def test_the_database_refuses_a_quote_that_is_not_in_the_segment(database: Path)
         "DELETE FROM proposals",
         "DELETE FROM model_calls",
         "DELETE FROM extraction_runs",
-        "INSERT INTO proposals SELECT 99, source_id, run_id, kind, 'approved', 'x',"
-        " original_json, created_at FROM proposals",
-        "INSERT INTO proposals SELECT 99, source_id, run_id, kind, status, identity_sha256,"
-        " original_json, created_at FROM proposals",
+        "INSERT INTO proposals SELECT 99, source_id, run_id, kind, 'x', original_json, created_at,"
+        " 'approved', 1 FROM proposals",
+        "INSERT INTO proposals SELECT 99, source_id, run_id, kind, identity_sha256, original_json,"
+        " created_at, status, 1 FROM proposals",
     ],
 )
 def test_stored_results_cannot_be_changed_deleted_approved_or_repeated(
@@ -429,13 +429,20 @@ def test_without_a_key_sources_are_stored_and_extraction_says_why(tmp_path: Path
     assert "GEMINI_API_KEY" in response.json()["detail"]
 
 
-def test_proposals_are_read_only_and_parameters_are_checked(client: TestClient) -> None:
+def test_there_is_no_way_to_create_or_delete_proposals_and_parameters_are_checked(
+    client: TestClient,
+) -> None:
     upload(client)
 
-    for method in ("POST", "PUT", "PATCH", "DELETE"):
+    for method in ("POST", "PUT", "DELETE"):
         for path in ("/proposals", "/proposals/1"):
             assert client.request(method, path).status_code == 405
     assert client.get("/proposals/99").status_code == 404
     assert client.get("/sources/unknown-01/extraction").status_code == 404
-    for path in ("/proposals/0", "/proposals?limit=0", "/proposals?source_id=a%20b"):
+    for path in (
+        "/proposals/0",
+        "/proposals?limit=0",
+        "/proposals?source_id=a%20b",
+        "/proposals?status=done",
+    ):
         assert client.get(path).status_code == 422

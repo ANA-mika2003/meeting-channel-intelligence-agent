@@ -9,12 +9,10 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-SCHEMA_VERSION = 3
-
 # The rules that matter most are repeated here, so that no code path can bypass them: a source needs
 # consent to exist, a quote must be in its segment, a proposal is pending, and neither stored
 # evidence nor original model output can be changed or deleted.
-SCHEMA = """
+SCHEMA_3 = """
 CREATE TABLE sources (
     source_id         TEXT PRIMARY KEY,
     source_type       TEXT NOT NULL CHECK (source_type = 'meeting'),
@@ -164,6 +162,158 @@ CREATE TRIGGER evidence_no_delete BEFORE DELETE ON proposal_evidence
     BEGIN SELECT RAISE(ABORT, 'evidence cannot be deleted'); END;
 """
 
+# Version 4 adds human review and tracker execution. It keeps every stored row and every protection
+# of evidence and model output. Only the review state of a proposal may change, and only in the
+# steps that the triggers below allow.
+SCHEMA_4 = """
+-- The old column accepted nothing but 'pending'. Replacing it leaves all other data alone.
+DROP TRIGGER proposals_no_update;
+ALTER TABLE proposals DROP COLUMN status;
+ALTER TABLE proposals ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'approved', 'rejected'));
+ALTER TABLE proposals ADD COLUMN current_revision INTEGER NOT NULL DEFAULT 1
+    CHECK (current_revision > 0);
+CREATE INDEX proposals_by_status ON proposals (status, proposal_id);
+
+-- Revision 1 comes from the model. Every later one names the person who made it and why.
+ALTER TABLE proposal_revisions ADD COLUMN author TEXT
+    CHECK ((revision = 1) = (author IS NULL));
+ALTER TABLE proposal_revisions ADD COLUMN reason TEXT
+    CHECK ((revision = 1) = (reason IS NULL));
+ALTER TABLE proposal_revisions ADD COLUMN corrections_json TEXT NOT NULL DEFAULT '[]';
+
+-- One human decision about one exact revision. An approval stops being valid when a newer revision
+-- exists, so it never has to be changed or deleted.
+CREATE TABLE reviews (
+    review_id      INTEGER PRIMARY KEY,
+    proposal_id    INTEGER NOT NULL,
+    revision       INTEGER NOT NULL,
+    payload_sha256 TEXT NOT NULL,
+    decision       TEXT NOT NULL CHECK (decision IN ('approved', 'rejected')),
+    reviewer       TEXT NOT NULL CHECK (trim(reviewer) <> ''),
+    reason         TEXT CHECK (decision = 'approved' OR reason IS NOT NULL),
+    decided_at     TEXT NOT NULL,
+    UNIQUE (proposal_id, revision, decision),
+    FOREIGN KEY (proposal_id, revision) REFERENCES proposal_revisions (proposal_id, revision)
+) STRICT;
+
+-- The durable request to write one approved action to the tracker. The approval fixes the revision
+-- and the payload hash. The item ID belongs to an external system, so it is not a foreign key.
+CREATE TABLE execution_jobs (
+    job_id          INTEGER PRIMARY KEY,
+    proposal_id     INTEGER NOT NULL REFERENCES proposals (proposal_id),
+    review_id       INTEGER NOT NULL UNIQUE REFERENCES reviews (review_id),
+    status          TEXT NOT NULL DEFAULT 'queued'
+                    CHECK (status IN ('queued', 'failed', 'succeeded', 'cancelled')),
+    tracker_item_id TEXT,
+    created_at      TEXT NOT NULL,
+    updated_at      TEXT NOT NULL,
+    CHECK ((status = 'succeeded') = (tracker_item_id IS NOT NULL))
+) STRICT;
+CREATE UNIQUE INDEX one_valid_job_per_proposal
+    ON execution_jobs (proposal_id) WHERE status <> 'cancelled';
+CREATE INDEX open_jobs ON execution_jobs (job_id) WHERE status IN ('queued', 'failed');
+
+-- Every attempt to write to the tracker, whatever came of it. An attempt for a proposal that does
+-- not exist is recorded too, so proposal_id is not a foreign key.
+CREATE TABLE write_attempts (
+    attempt_id      INTEGER PRIMARY KEY,
+    attempted_at    TEXT NOT NULL,
+    proposal_id     INTEGER NOT NULL,
+    job_id          INTEGER REFERENCES execution_jobs (job_id),
+    outcome         TEXT NOT NULL
+                    CHECK (outcome IN ('created', 'deduplicated', 'blocked', 'failed')),
+    reason          TEXT NOT NULL,
+    tracker_item_id TEXT
+) STRICT;
+CREATE INDEX attempts_by_proposal ON write_attempts (proposal_id, attempt_id);
+
+-- The local stand-in for an external tracker. Only MockTracker uses this table. Real trackers
+-- contain items without assignee, date or description, so those columns may be empty.
+CREATE TABLE mock_tracker_items (
+    item_number     INTEGER PRIMARY KEY,
+    idempotency_key TEXT UNIQUE,
+    title           TEXT NOT NULL,
+    description     TEXT,
+    assignee        TEXT,
+    due_date        TEXT,
+    status          TEXT NOT NULL,
+    created_at      TEXT
+) STRICT;
+
+CREATE TRIGGER proposals_start_pending BEFORE INSERT ON proposals
+    WHEN NEW.status <> 'pending' OR NEW.current_revision <> 1
+    BEGIN SELECT RAISE(ABORT, 'a new proposal must be pending'); END;
+CREATE TRIGGER proposals_facts_no_update BEFORE UPDATE OF
+    proposal_id, source_id, run_id, kind, identity_sha256, original_json, created_at ON proposals
+    BEGIN SELECT RAISE(ABORT, 'proposals cannot be changed'); END;
+CREATE TRIGGER proposals_need_a_review BEFORE UPDATE OF status, current_revision ON proposals
+    WHEN NOT (
+        -- Either a new revision exists, which always needs a new review ...
+        (NEW.status = 'pending' AND OLD.status <> 'rejected'
+            AND NEW.current_revision = OLD.current_revision + 1
+            AND EXISTS (SELECT 1 FROM proposal_revisions
+                WHERE proposal_id = OLD.proposal_id AND revision = NEW.current_revision))
+        -- ... or a person has decided about the current one.
+        OR (NEW.current_revision = OLD.current_revision AND NEW.status <> OLD.status
+            AND OLD.status <> 'rejected'
+            AND EXISTS (SELECT 1 FROM reviews
+                WHERE proposal_id = OLD.proposal_id AND revision = OLD.current_revision
+                  AND decision = NEW.status))
+    )
+    BEGIN SELECT RAISE(ABORT, 'the status cannot be changed without a review'); END;
+CREATE TRIGGER proposals_with_a_job_no_update BEFORE UPDATE OF status, current_revision ON proposals
+    WHEN EXISTS (SELECT 1 FROM execution_jobs
+        WHERE proposal_id = OLD.proposal_id AND status <> 'cancelled')
+    BEGIN SELECT RAISE(ABORT, 'the execution job must be cancelled first'); END;
+
+CREATE TRIGGER revisions_in_order BEFORE INSERT ON proposal_revisions
+    WHEN NEW.revision > 1 AND NOT EXISTS (SELECT 1 FROM proposals
+        WHERE proposal_id = NEW.proposal_id AND current_revision = NEW.revision - 1
+          AND status <> 'rejected')
+    BEGIN SELECT RAISE(ABORT, 'a revision must follow the current one'); END;
+
+CREATE TRIGGER reviews_match_the_current_revision BEFORE INSERT ON reviews
+    WHEN NOT EXISTS (
+        SELECT 1 FROM proposals AS p JOIN proposal_revisions AS r
+            ON r.proposal_id = p.proposal_id AND r.revision = p.current_revision
+        WHERE p.proposal_id = NEW.proposal_id AND p.current_revision = NEW.revision
+          AND r.payload_sha256 = NEW.payload_sha256
+          AND (p.status = 'pending' OR (p.status = 'approved' AND NEW.decision = 'rejected'))
+    )
+    BEGIN SELECT RAISE(ABORT, 'a review must match the current revision'); END;
+CREATE TRIGGER reviews_no_update BEFORE UPDATE ON reviews
+    BEGIN SELECT RAISE(ABORT, 'reviews cannot be changed'); END;
+CREATE TRIGGER reviews_no_delete BEFORE DELETE ON reviews
+    BEGIN SELECT RAISE(ABORT, 'reviews cannot be deleted'); END;
+
+CREATE TRIGGER jobs_need_an_approval BEFORE INSERT ON execution_jobs
+    WHEN NEW.status <> 'queued' OR NOT EXISTS (
+        SELECT 1 FROM proposals AS p JOIN reviews AS v
+            ON v.proposal_id = p.proposal_id AND v.revision = p.current_revision
+        WHERE p.proposal_id = NEW.proposal_id AND v.review_id = NEW.review_id
+          AND p.kind = 'action' AND p.status = 'approved' AND v.decision = 'approved'
+    )
+    BEGIN SELECT RAISE(ABORT, 'only an approved action can be executed'); END;
+CREATE TRIGGER jobs_facts_no_update BEFORE UPDATE OF
+    job_id, proposal_id, review_id, created_at ON execution_jobs
+    BEGIN SELECT RAISE(ABORT, 'execution jobs cannot be redirected'); END;
+CREATE TRIGGER finished_jobs_no_update BEFORE UPDATE ON execution_jobs
+    WHEN OLD.status IN ('succeeded', 'cancelled')
+    BEGIN SELECT RAISE(ABORT, 'finished execution jobs cannot be changed'); END;
+CREATE TRIGGER jobs_no_delete BEFORE DELETE ON execution_jobs
+    BEGIN SELECT RAISE(ABORT, 'execution jobs cannot be deleted'); END;
+CREATE TRIGGER write_attempts_no_update BEFORE UPDATE ON write_attempts
+    BEGIN SELECT RAISE(ABORT, 'the write log cannot be changed'); END;
+CREATE TRIGGER write_attempts_no_delete BEFORE DELETE ON write_attempts
+    BEGIN SELECT RAISE(ABORT, 'the write log cannot be deleted'); END;
+"""
+
+# Each entry brings a database to the given version. New databases run all of them, so a migrated
+# database and a new one always have the same schema.
+MIGRATIONS = ((3, SCHEMA_3), (4, SCHEMA_4))
+SCHEMA_VERSION = MIGRATIONS[-1][0]
+
 
 @contextmanager
 def connect(database_path: Path) -> Iterator[sqlite3.Connection]:
@@ -190,31 +340,38 @@ def transaction(connection: sqlite3.Connection) -> Iterator[None]:
         yield
         connection.execute("COMMIT")
     except BaseException:
-        connection.execute("ROLLBACK")
+        if connection.in_transaction:  # SQLite itself rolls back after some errors
+            connection.execute("ROLLBACK")
         raise
 
 
 def initialize_database(database_path: Path) -> None:
-    """Create the database if needed. Safe to call repeatedly; existing data is kept.
+    """Create the database, or bring an older one up to date. Existing data is kept.
+
+    All steps run in one transaction: after an error, the file is exactly as it was before.
 
     Raises:
-        RuntimeError: the file was created by a different schema version.
+        RuntimeError: the file has a schema version that cannot be migrated.
     """
     database_path.parent.mkdir(parents=True, exist_ok=True)
     with connect(database_path) as connection, transaction(connection):
         version = connection.execute("PRAGMA user_version").fetchone()[0]
-        if version == SCHEMA_VERSION:
-            return
-        if version != 0:
+        if version != 0 and version not in dict(MIGRATIONS):
             raise RuntimeError(
                 f"The database has schema version {version}, but this application needs "
-                f"{SCHEMA_VERSION}. Move the file away and seed again."
+                f"{SCHEMA_VERSION} and cannot convert it. Move the file away and seed again."
             )
-        # executescript() would commit the open transaction, so run the statements one by one.
-        statement = ""
-        for line in SCHEMA.splitlines(keepends=True):
-            statement += line
-            if sqlite3.complete_statement(statement):
-                connection.execute(statement)
-                statement = ""
-        connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        for target, script in MIGRATIONS:
+            if target > version:
+                _run_script(connection, script)
+                connection.execute(f"PRAGMA user_version = {target}")
+
+
+def _run_script(connection: sqlite3.Connection, script: str) -> None:
+    """Run statements one by one, because executescript() would commit the open transaction."""
+    statement = ""
+    for line in script.splitlines(keepends=True):
+        statement += line
+        if sqlite3.complete_statement(statement):
+            connection.execute(statement)
+            statement = ""
