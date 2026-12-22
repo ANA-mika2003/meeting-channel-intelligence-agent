@@ -315,6 +315,19 @@ def test_an_approval_after_the_cutoff_is_too_late(
     assert bool(shown(build(database))) is counts
 
 
+def test_an_earlier_approval_of_the_same_wording_does_not_count(database: Path) -> None:
+    """Edited and changed back, a record looks as before, but its approval came too late."""
+    add_meeting(database)
+    approve_at(database, IN_TIME, COMPOST_ID)
+    edit_proposal(database, COMPOST_ID, edit(owner="Dan Hill"))
+    edit_proposal(database, COMPOST_ID, edit(2, owner="Bo Chen"))
+    first, *_, last = get_proposal(database, COMPOST_ID).revisions
+    assert first.payload == last.payload
+    approve_at(database, f"{DAY}T18:30:01+00:00", COMPOST_ID)
+
+    assert shown(build(database)) == []
+
+
 # --- Time and channel -----------------------------------------------------------------------------
 
 

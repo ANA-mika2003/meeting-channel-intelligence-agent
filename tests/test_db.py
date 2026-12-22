@@ -1,12 +1,15 @@
 import json
 import sqlite3
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
 from app import db
 from app.approval import approve
 from app.db import connect, initialize_database, transaction
+from app.digest_runs import generate_digest
 from app.ingestion import ingest_meeting
 from app.proposals import get_proposal, process_source
 from app.retrieval import search
@@ -281,3 +284,30 @@ def test_migration_makes_existing_records_searchable(
 
     assert garden.rows(old, query) == by_services
     assert search(old, "fence").passages[0].text
+
+
+def test_records_approved_before_the_digest_existed_can_be_in_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "phase_7.db"
+    metadata = garden.METADATA | {"channel_id": "beds"}
+    with monkeypatch.context() as patch:
+        patch.setattr(db, "MIGRATIONS", db.MIGRATIONS[:4])
+        patch.setattr(garden, "METADATA", metadata)
+        patch.setattr("app.approval.utc_now", lambda: "2026-03-04T18:20:00+00:00")
+        fill_with_proposals(path)
+        proposal = get_proposal(path, 1)
+        request = ApprovalRequest(
+            expected_revision=1, payload_sha256=proposal.payload_sha256, reviewer="Rae"
+        )
+        approve(path, 1, request)
+    before = contents(path)
+    assert "digests" not in before
+
+    initialize_database(path)
+
+    assert {table: values for table, values in contents(path).items() if table in before} == before
+    settings = garden.SETTINGS.model_copy(update={"app_timezone": ZoneInfo("Europe/London")})
+    run_at = datetime.fromisoformat("2026-03-04T18:30:00+00:00")
+    digest, _ = generate_digest(path, settings, "beds", run_at)
+    assert [item.proposal_id for item in digest.content.moved] == [1]

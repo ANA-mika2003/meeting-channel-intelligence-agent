@@ -4,9 +4,11 @@
     uv run python -m evaluation.run_eval --name baseline --suite retrieval    no model, no key
     uv run python -m evaluation.run_eval --name baseline --suite chat         real model
     uv run python -m evaluation.run_eval --name baseline --suite qa           real model
+    uv run python -m evaluation.run_eval --name baseline --suite digest       no model, no key
 
-The first command measures extraction. ``chat`` is in ``evaluation/signals.py``; the other two are
-in ``evaluation/questions.py``. With the database of a chat run, ``qa`` does not classify again.
+The first command measures extraction. ``chat`` is in ``evaluation/signals.py``, ``digest`` in
+``evaluation/digest.py``, and the other two are in ``evaluation/questions.py``. With the database of
+a chat run, ``qa`` does not classify again.
 
 The sample meetings are ingested into a separate database and processed exactly as the application
 does it. Predictions are read back from storage; nothing is mocked. The report is written to
@@ -15,7 +17,7 @@ does it. Predictions are read back from storage; nothing is mocked. The report i
 If the model was unavailable for some parts, repeat the command with ``--database`` and the printed
 path: finished parts are not sent again. With a complete database this only recalculates the scores.
 
-Exit codes: 0 measured completely, 1 incomplete, 2 not executed because of invalid configuration.
+Exit codes: 0 measured completely, 1 incomplete or a digest target missed, 2 not executed.
 """
 
 import argparse
@@ -32,6 +34,7 @@ from app.db import connect
 from app.ingestion import list_sources
 from app.proposals import list_proposals, list_runs, process_source
 from app.schemas import ExtractionRun, Proposal, RunStatus
+from evaluation.digest import measure_digest
 from evaluation.questions import measure_questions
 from evaluation.reporting import describe_code_and_labels
 from evaluation.scoring import (
@@ -46,7 +49,7 @@ from evaluation.signals import measure_chat
 from seed import MEETINGS_FOLDER, seed_meetings
 from tests.dataset import load_golden, load_segments
 
-SUITES = ("extraction", "chat", "retrieval", "qa")
+SUITES = ("extraction", "chat", "retrieval", "qa", "digest")
 RESULTS_FOLDER = PROJECT_ROOT / "evaluation" / "results"
 
 
@@ -264,6 +267,8 @@ def main() -> int:
     database = options.database or PROJECT_ROOT / f"var/evaluation/{now:%Y%m%d-%H%M%S}.db"
     if options.suite == "chat":
         return measure_chat(options.name, database, RESULTS_FOLDER)
+    if options.suite == "digest":
+        return measure_digest(options.name, database, RESULTS_FOLDER)
     if options.suite != "extraction":
         return measure_questions(options.name, options.suite, database, RESULTS_FOLDER)
     try:

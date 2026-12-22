@@ -15,7 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import digest_runs, scheduler
-from app.approval import IntegrityError, edit_proposal
+from app.approval import IntegrityError, edit_proposal, reject
 from app.config import Settings, load_settings
 from app.db import connect, initialize_database, transaction
 from app.digest import Window
@@ -30,13 +30,15 @@ from app.digest_runs import (
     render_markdown,
 )
 from app.main import create_app
+from app.proposals import get_proposal
 from app.schemas import DigestOutcome
-from tests.test_approval import edit, tamper
+from tests.test_approval import edit, rejection_of, tamper
 from tests.test_digest import (
     DAY,
     DECISION_ID,
     FENCE_ID,
     IN_TIME,
+    RISK_ID,
     add_meeting,
     add_messages,
     approve_at,
@@ -232,6 +234,7 @@ CITED = '{"evidence": [1]}'
     ("values", "message"),
     [
         (("moved", 1, 5, 1, CITED), "approved by its cutoff"),  # pending
+        (("needs_attention", 1, RISK_ID, 1, CITED), "approved by its cutoff"),  # then rejected
         (("moved", 1, FENCE_ID, 1, CITED), "approved by its cutoff"),  # edited, so not approved
         (("moved", 1, FENCE_ID, 2, CITED), "approved by its cutoff"),
         (("moved", 1, 6, 1, CITED), "approved by its cutoff"),  # approved after the cutoff
@@ -248,6 +251,7 @@ def test_the_database_refuses_items_that_do_not_belong_in_a_digest(
     add_messages(path, ("question", "Which seeds?"), ("question", "Which tools?"))
     approve_at(path, f"{DAY}T18:30:01+00:00", 6)
     edit_proposal(path, FENCE_ID, edit(owner="Ana Lima"))
+    reject(path, RISK_ID, rejection_of(get_proposal(path, RISK_ID)))
     generate_digest(path, settings, "beds", SLOT - timedelta(hours=2))  # an empty one, for its row
     insert = "INSERT INTO digests SELECT 2, channel_id, channel_name, local_date, 'x', timezone,"
     with connect(path) as connection:
@@ -259,6 +263,22 @@ def test_the_database_refuses_items_that_do_not_belong_in_a_digest(
         with pytest.raises(sqlite3.IntegrityError, match=message):
             connection.execute(item, values)
         connection.execute(item, ("moved", 1, DECISION_ID, 1, CITED))  # this one is fine
+
+
+def test_the_database_refuses_a_second_digest_for_a_slot(settings: Settings) -> None:
+    generate_digest(settings.database_path, settings, "beds", SLOT)
+    copy = (
+        "INSERT INTO digests (channel_id, channel_name, local_date, slot, timezone, starts_at,"
+        " cutoff, started_by, created_at, left_out_json) SELECT channel_id, channel_name,"
+        " local_date, slot, timezone, starts_at, cutoff, started_by, created_at, left_out_json"
+        " FROM digests"
+    )
+
+    with (
+        connect(settings.database_path) as connection,
+        pytest.raises(sqlite3.IntegrityError, match="UNIQUE"),
+    ):
+        connection.execute(copy)
 
 
 @pytest.mark.parametrize(
