@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
 
 from app import chat
 from app.adapters import LLMProviderError
@@ -36,6 +35,7 @@ from app.schemas import (
 )
 from app.signals import MAX_THREAD_STARTS, PRECEDING_MESSAGES, NumberedMessage, split_into_batches
 from app.tracker import ExecutionBlockedError, approve_and_execute, execute, list_items
+from tests.api_client import TestClient
 from tests.fakes import SortingClient, shown_messages
 from tests.test_approval import approval_of, edit, rejection_of, tamper
 from tests.test_chat import (

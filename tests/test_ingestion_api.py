@@ -6,12 +6,12 @@ from pathlib import Path
 
 import httpx2
 import pytest
-from fastapi.testclient import TestClient
 
 from app import ingestion
 from app.adapters import StreamSource
 from app.config import load_settings
 from app.main import MAX_UPLOAD_BYTES, create_app
+from tests.api_client import TestClient
 from tests.test_ingestion import GARDEN_TRANSCRIPT, make_metadata
 
 

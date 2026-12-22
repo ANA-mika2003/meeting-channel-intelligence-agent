@@ -40,6 +40,14 @@ def create_scheduler(settings: Settings) -> BackgroundScheduler:
     return scheduler
 
 
+def next_run(scheduler: BackgroundScheduler | None) -> datetime | None:
+    """Return when the daily job runs next, or None if the scheduler is not running."""
+    if scheduler is None or not scheduler.running:
+        return None
+    job = scheduler.get_job(JOB_ID)
+    return job.next_run_time if job else None
+
+
 def latest_slot(now: datetime, settings: Settings) -> datetime:
     """Return the last scheduled time that is not in the future.
 

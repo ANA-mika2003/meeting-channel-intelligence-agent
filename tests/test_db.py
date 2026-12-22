@@ -7,13 +7,13 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app import db
-from app.approval import approve
+from app.approval import approve, edit_proposal
 from app.db import connect, initialize_database, transaction
 from app.digest_runs import generate_digest
 from app.ingestion import ingest_meeting
 from app.proposals import get_proposal, process_source
 from app.retrieval import search
-from app.schemas import ApprovalRequest
+from app.schemas import ApprovalRequest, EditRequest
 from tests import test_proposals as garden
 
 SOURCE = {
@@ -311,3 +311,38 @@ def test_records_approved_before_the_digest_existed_can_be_in_one(
     run_at = datetime.fromisoformat("2026-03-04T18:30:00+00:00")
     digest, _ = generate_digest(path, settings, "beds", run_at)
     assert [item.proposal_id for item in digest.content.moved] == [1]
+
+
+def test_stored_digests_survive_the_migration_even_if_a_record_changed_since(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "phase_8.db"
+    with monkeypatch.context() as patch:
+        patch.setattr(db, "MIGRATIONS", db.MIGRATIONS[:5])
+        patch.setattr(garden, "METADATA", garden.METADATA | {"channel_id": "beds"})
+        patch.setattr("app.approval.utc_now", lambda: "2026-03-04T18:20:00+00:00")
+        # The older code had no journal of attempts, so approve without executing.
+        fill_with_proposals(path)
+        for proposal_id in (1, 2):
+            seen = get_proposal(path, proposal_id)
+            request = ApprovalRequest(
+                expected_revision=1, payload_sha256=seen.payload_sha256, reviewer="Rae"
+            )
+            approve(path, proposal_id, request)
+    settings = garden.SETTINGS.model_copy(update={"app_timezone": ZoneInfo("Europe/London")})
+    run_at = datetime.fromisoformat("2026-03-04T18:30:00+00:00")
+    digest, _ = generate_digest(path, settings, "beds", run_at)
+    assert digest.content.moved
+    edited = EditRequest(expected_revision=1, reviewer="Rae", reason="x", changes={"owner": "Bo"})
+    edit_proposal(path, 1, edited)
+    before = contents(path)
+
+    initialize_database(path)
+
+    after = contents(path)
+    assert {name: rows for name, rows in after.items() if name in before} == before
+    assert not [name for name in after if name.startswith("old_")]
+    with connect(path) as connection:
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+        with pytest.raises(sqlite3.IntegrityError, match="cannot be changed"):
+            connection.execute("UPDATE digests SET slot = 'x'")

@@ -8,9 +8,11 @@ dependencies = [
     "apscheduler>=3.11,<4",
     "fastapi>=0.168.4",
     "google-genai>=3.12.0",
+    "httpx>=0.29.0",
     "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
     "python-multipart>=0.0.37",
+    "streamlit>=1.69.0",
     "tzdata>=2026.6 ; sys_platform == 'win32'",
     "uvicorn>=0.58.0",
 ]

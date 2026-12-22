@@ -6,6 +6,8 @@ no new approval as long as the approved payload is unchanged.
 """
 
 import sqlite3
+from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
 from typing import NamedTuple
 
@@ -26,6 +28,8 @@ from app.schemas import (
     WriteAttempt,
     WriteOutcome,
 )
+
+LONGEST_WRITE_SECONDS = 60  # far more than a local write plus waiting for the database
 
 
 class ExecutionBlockedError(ProcessingError):
@@ -73,7 +77,8 @@ def execute(database_path: Path, proposal_id: int, settings: Settings) -> WriteA
 
     Checks, tracker write, job status and log entry share one write transaction. An edit or a
     second execution therefore happens completely before or completely after it. If anything goes
-    wrong, that transaction is rolled back and the attempt is logged in a new one.
+    wrong, that transaction is rolled back and the attempt is logged in a new one. A process that is
+    killed can do neither, so the start is noted before: see :func:`log_interrupted`.
 
     Returns the log entry: created, deduplicated or failed.
 
@@ -81,19 +86,27 @@ def execute(database_path: Path, proposal_id: int, settings: Settings) -> WriteA
         ExecutionBlockedError: a check refused the write. This is logged as well.
         ProposalNotFoundError: there is no such proposal. This is logged as well.
     """
+    log_interrupted(database_path)
+    with connect(database_path) as connection, transaction(connection):
+        open_id = connection.execute(
+            "INSERT INTO open_write_attempts (proposal_id, started_at) VALUES (?, ?)",
+            (proposal_id, utc_now()),
+        ).lastrowid
+    fail = partial(_log_after_rollback, database_path, proposal_id, open_id)
     try:
         with connect(database_path) as connection, transaction(connection):
-            return _execute(connection, proposal_id, settings)
+            attempt = _execute(connection, proposal_id, settings)
+            _close(connection, open_id)
+            return attempt
     except ProcessingError as error:
-        attempt = _log_after_rollback(database_path, proposal_id, WriteOutcome.BLOCKED, str(error))
+        attempt = fail(WriteOutcome.BLOCKED, str(error))
         if isinstance(error, approval.ProposalNotFoundError):
             raise
         raise ExecutionBlockedError(attempt) from None
     except TrackerError as error:
-        return _log_after_rollback(database_path, proposal_id, WriteOutcome.FAILED, str(error))
+        return fail(WriteOutcome.FAILED, str(error))
     except Exception as error:
-        reason = f"unexpected {type(error).__name__}"
-        _log_after_rollback(database_path, proposal_id, WriteOutcome.FAILED, reason)
+        fail(WriteOutcome.FAILED, f"unexpected {type(error).__name__}")
         raise
 
 
@@ -232,14 +245,49 @@ def _one_line(text: str) -> str:
 # --- Write log ------------------------------------------------------------------------------------
 
 
+def log_interrupted(database_path: Path) -> int:
+    """Log attempts of processes that were killed. Returns how many there were.
+
+    Another process may be working on a recent attempt, so only one that is older than any write
+    can take counts as interrupted. Its job stays open, and executing it again is safe.
+    """
+    limit = datetime.now(UTC) - timedelta(seconds=LONGEST_WRITE_SECONDS)
+    with connect(database_path) as connection, transaction(connection):
+        rows = connection.execute(
+            "SELECT o.*, j.job_id FROM open_write_attempts AS o LEFT JOIN execution_jobs AS j"
+            " ON j.proposal_id = o.proposal_id AND j.status <> 'cancelled'"
+            " WHERE unixepoch(o.started_at) < ? ORDER BY o.open_id",
+            (limit.timestamp(),),
+        ).fetchall()
+        for row in rows:
+            _log(
+                connection,
+                row["proposal_id"],
+                WriteOutcome.FAILED,
+                f"interrupted: the process stopped during the attempt of {row['started_at']}",
+                row["job_id"],
+            )
+            _close(connection, row["open_id"])
+    return len(rows)
+
+
+def _close(connection: sqlite3.Connection, open_id: int | None) -> None:
+    connection.execute("DELETE FROM open_write_attempts WHERE open_id = ?", (open_id,))
+
+
 def _log_after_rollback(
-    database_path: Path, proposal_id: int, outcome: WriteOutcome, reason: str
+    database_path: Path,
+    proposal_id: int,
+    open_id: int | None,
+    outcome: WriteOutcome,
+    reason: str,
 ) -> WriteAttempt:
     """Record an attempt whose own transaction was rolled back.
 
     The job may have been cancelled in the meantime, so only one that is still open is marked.
     """
     with connect(database_path) as connection, transaction(connection):
+        _close(connection, open_id)
         job = connection.execute(
             "SELECT job_id FROM execution_jobs"
             " WHERE proposal_id = ? AND status IN ('queued', 'failed')",

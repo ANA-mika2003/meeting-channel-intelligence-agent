@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
 from app.adapters import LLMProviderError
@@ -22,6 +21,7 @@ from app.qa import NOT_FOUND, answer_question, build_prompt
 from app.retrieval import EvidenceChangedError
 from app.schemas import AnswerStatus, Basis, QuestionRequest, QuestionResponse
 from app.tracker import approve_and_execute
+from tests.api_client import TestClient
 from tests.fakes import FakeLLMClient
 from tests.test_approval import (
     DECISION_ID,

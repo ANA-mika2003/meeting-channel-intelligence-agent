@@ -5,6 +5,8 @@ These tests use the real services and the real mock tracker in a database file.
 
 import json
 import sqlite3
+import subprocess
+import sys
 import threading
 from collections import Counter
 from collections.abc import Callable, Iterator
@@ -12,12 +14,12 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
 import seed
 from app import tracker
 from app.adapters import MockTracker, TrackerError, TrackerWrite
 from app.approval import ProposalNotFoundError, ReviewConflictError, approve, edit_proposal, reject
+from app.config import PROJECT_ROOT
 from app.db import connect
 from app.main import create_app
 from app.proposals import ProcessingError, get_proposal, process_source
@@ -30,6 +32,7 @@ from app.tracker import (
     list_write_attempts,
     recover,
 )
+from tests.api_client import TestClient
 from tests.test_approval import (
     COMPOST_ID,
     DECISION_ID,
@@ -288,6 +291,59 @@ def test_a_crash_before_the_write_is_recovered_once(reviewable: Path) -> None:  
     assert [attempt.outcome for attempt in recovered] == ["created", "created"]
     assert recover(reviewable, SETTINGS, 10) == []
     assert item_count(reviewable) == 2
+
+
+KILLED_DURING_THE_WRITE = """
+import os, sys
+from pathlib import Path
+from app import tracker
+from app.adapters import MockTracker
+from tests.test_proposals import SETTINGS
+
+def die(*_):
+    os._exit(9)
+
+MockTracker.create_item = die
+tracker.execute(Path(sys.argv[1]), int(sys.argv[2]), SETTINGS)
+"""
+
+
+def test_an_attempt_of_a_killed_process_is_logged(
+    reviewable: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    approve_current(reviewable, FENCE_ID)
+    command = [sys.executable, "-c", KILLED_DURING_THE_WRITE, str(reviewable), str(FENCE_ID)]
+    assert subprocess.run(command, cwd=PROJECT_ROOT, check=False).returncode == 9  # noqa: S603
+    assert outcomes(reviewable) == [], "a killed process can log nothing itself"
+
+    assert tracker.log_interrupted(reviewable) == 0, "it could still be running elsewhere"
+    monkeypatch.setattr(tracker, "LONGEST_WRITE_SECONDS", -1)
+    assert tracker.log_interrupted(reviewable) == 1
+    assert tracker.log_interrupted(reviewable) == 0
+
+    [attempt] = list_write_attempts(reviewable, 10, 10**9).items
+    assert (attempt.outcome, attempt.proposal_id) == ("failed", FENCE_ID)
+    assert attempt.reason.startswith("interrupted")
+    assert attempt.job_id is not None
+    [recovered] = recover(reviewable, SETTINGS, 10)
+    assert (recovered.outcome, item_count(reviewable)) == ("created", 1)
+
+
+def test_finished_attempts_leave_no_open_entry(
+    reviewable: Path,  # noqa: F811
+    broken: pytest.MonkeyPatch,
+) -> None:
+    approve_and_write(reviewable, FENCE_ID)  # fails
+    broken.undo()
+    execute(reviewable, FENCE_ID, SETTINGS)
+    with pytest.raises(ExecutionBlockedError):
+        execute(reviewable, RISK_ID, SETTINGS)
+    with pytest.raises(ProposalNotFoundError):
+        execute(reviewable, 999, SETTINGS)
+
+    assert outcomes(reviewable) == ["failed", "created", "blocked", "blocked"]
+    assert rows(reviewable, "SELECT * FROM open_write_attempts") == []
 
 
 def test_an_item_that_the_tracker_already_has_is_not_created_again(

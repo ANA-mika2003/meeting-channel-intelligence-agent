@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
 
 from app import proposals
 from app.adapters import LLMProviderError, StreamSource
@@ -20,6 +19,7 @@ from app.ingestion import ingest_meeting
 from app.main import create_app
 from app.proposals import get_proposal, latest_run, list_proposals, process_source
 from app.schemas import RunStatus
+from tests.api_client import TestClient
 from tests.test_extraction import NO_LINKS, ScriptedClient, answer, small_settings
 from tests.test_grounding import (
     COMPOST,

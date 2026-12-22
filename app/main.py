@@ -11,11 +11,21 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel
 
-from app import __version__, approval, chat, digest_runs, ingestion, proposals, qa, tracker
+from app import (
+    __version__,
+    approval,
+    chat,
+    digest_runs,
+    ingestion,
+    proposals,
+    qa,
+    status,
+    tracker,
+)
 from app.adapters import LLMClient, StreamSource, create_llm_client
 from app.config import ConfigurationError, Settings, load_settings
 from app.db import initialize_database
-from app.scheduler import create_scheduler
+from app.scheduler import create_scheduler, next_run
 from app.schemas import (
     AnswerStatus,
     ApprovalRequest,
@@ -41,6 +51,7 @@ from app.schemas import (
     RunStatus,
     Segment,
     SourceSummary,
+    SystemStatus,
     TrackerItem,
     WriteAttempt,
     WriteOutcome,
@@ -114,6 +125,19 @@ async def limit_request_size(
     return await call_next(request)
 
 
+def is_from_another_site(request: Request, own_hosts: set[str]) -> bool:
+    """Recognize requests that another website makes through the browser of the user.
+
+    There is no login, so being on this machine is all that protects the API. A browser names the
+    page behind a request in ``Origin``, and the name used to reach this server in ``Host``. The
+    second check stops a website whose own name was pointed at 127.0.0.1.
+    """
+    host = request.headers.get("host", "")
+    origin = request.headers.get("origin")
+    foreign_origin = origin is not None and origin != f"{request.url.scheme}://{host}"
+    return foreign_origin or host.rsplit(":", 1)[0] not in own_hosts
+
+
 async def hide_rejected_input(request: Request, error: RequestValidationError) -> JSONResponse:
     """Report which parameter is wrong. FastAPI's default answer would repeat its value."""
     problems = [
@@ -150,6 +174,8 @@ def create_app(settings: Settings | None = None, llm_client: LLMClient | None = 
     settings = settings if settings is not None else load_settings()
     database_path = settings.database_path
 
+    own_hosts = {settings.api_host, "127.0.0.1", "localhost"}
+
     review_responses = {code: {"description": text} for code, text in REVIEW_ERRORS.items()}
 
     def get_llm_client() -> LLMClient:
@@ -158,8 +184,10 @@ def create_app(settings: Settings | None = None, llm_client: LLMClient | None = 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         initialize_database(database_path)
+        tracker.log_interrupted(database_path)
         scheduler = create_scheduler(settings)
         scheduler.start()
+        app.state.scheduler = scheduler
         try:
             yield
         finally:
@@ -170,6 +198,15 @@ def create_app(settings: Settings | None = None, llm_client: LLMClient | None = 
     )
     app.state.settings = settings
     app.middleware("http")(limit_request_size)
+
+    @app.middleware("http")
+    async def refuse_other_sites(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if is_from_another_site(request, own_hosts):
+            return JSONResponse({"detail": "Requests from other websites are refused."}, 403)
+        return await call_next(request)
+
     app.add_exception_handler(RequestValidationError, hide_rejected_input)
     app.add_exception_handler(proposals.ProcessingError, explain_refused_review)
 
@@ -177,6 +214,12 @@ def create_app(settings: Settings | None = None, llm_client: LLMClient | None = 
     def health() -> HealthResponse:
         """Report that the API process is running and serving requests."""
         return HealthResponse()
+
+    @app.get("/status", tags=["system"])
+    def read_status(request: Request) -> SystemStatus:
+        """Show what is configured, without secrets, and how much is stored."""
+        scheduler = getattr(request.app.state, "scheduler", None)
+        return status.read_status(database_path, settings, next_run(scheduler))
 
     @app.post(
         "/sources/meetings",

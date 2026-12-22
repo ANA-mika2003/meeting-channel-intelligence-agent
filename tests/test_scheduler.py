@@ -12,7 +12,6 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import pytest
-from fastapi.testclient import TestClient
 
 from app import digest_runs, scheduler
 from app.approval import IntegrityError, edit_proposal, reject
@@ -32,6 +31,7 @@ from app.digest_runs import (
 from app.main import create_app
 from app.proposals import get_proposal
 from app.schemas import DigestOutcome
+from tests.api_client import TestClient
 from tests.test_approval import edit, rejection_of, tamper
 from tests.test_digest import (
     DAY,
@@ -379,8 +379,26 @@ def test_scheduled_and_manual_runs_give_the_same_digest(
     assert scheduled.model_copy(update={"started_by": "manual"}) == manual
     # The other way of running it finds the digest that exists.
     assert generate_digest(settings.database_path, settings, "beds", SLOT) == (scheduled, False)
-    scheduler.run_due_digests(twin)
-    assert outcomes(twin.database_path)[-1] == ("schedule", "beds", "duplicate")
+
+
+def test_a_manual_preview_does_not_replace_the_scheduled_digest(
+    settings: Settings, at_slot: None
+) -> None:
+    path = settings.database_path
+    preview, _ = generate_digest(path, settings, "beds", SLOT)
+    edit_proposal(path, FENCE_ID, edit(owner="Ana Lima"))  # before the scheduler comes to it
+
+    scheduler.run_due_digests(settings)
+    scheduler.run_due_digests(settings)
+
+    assert outcomes(path)[1:] == [
+        ("schedule", "beds", "created"),
+        ("schedule", "beds", "duplicate"),
+    ]
+    scheduled, is_new = generate_digest(path, settings, "beds", SLOT)
+    assert (scheduled.started_by, is_new) == ("schedule", False), "the scheduled one counts"
+    assert (len(shown(preview.content)), len(shown(scheduled.content))) == (4, 3)
+    assert get_digest(path, preview.digest_id) == preview
 
 
 def test_one_failing_channel_does_not_stop_the_others(settings: Settings, at_slot: None) -> None:

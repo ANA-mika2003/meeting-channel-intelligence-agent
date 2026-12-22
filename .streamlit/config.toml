@@ -1,0 +1,19 @@
+# Settings of the interface. run.py sets the port.
+[server]
+address = "127.0.0.1"
+headless = true
+fileWatcherType = "none"
+# In MB. The API has its own, exact limits.
+maxUploadSize = 3
+
+[browser]
+gatherUsageStats = false
+
+[client]
+# Error details could contain source text. They are printed to the terminal instead.
+showErrorDetails = "none"
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#1f5fbf"

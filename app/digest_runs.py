@@ -1,7 +1,8 @@
 """Making, storing and showing digests. The scheduler and the API both use this service.
 
 A digest is identified by its channel, local day and slot. Making it a second time returns the
-stored one, also when two processes try at the same moment.
+stored one, also when two processes try at the same moment. One that was made by hand is a preview:
+the scheduled digest is made all the same.
 """
 
 import json
@@ -74,7 +75,7 @@ def generate_digest(
         # waits and then finds what the other has stored. No approval can happen in between either.
         with connect(database_path) as connection, transaction(connection):
             name = _find_channel_name(connection, channel_id)
-            digest_id = _find_existing(connection, channel_id, window)
+            digest_id = _find_existing(connection, channel_id, window, started_by)
             is_new = digest_id is None
             if digest_id is None:
                 content = build_digest(connection, channel_id, window)
@@ -130,11 +131,15 @@ def _key(channel_id: str, window: Window) -> dict[str, str]:
     }
 
 
-def _find_existing(connection: sqlite3.Connection, channel_id: str, window: Window) -> int | None:
+def _find_existing(
+    connection: sqlite3.Connection, channel_id: str, window: Window, started_by: StartedBy
+) -> int | None:
+    """Return the scheduled digest or, for a manual run only, an earlier manual one."""
     row = connection.execute(
         "SELECT digest_id FROM digests"
-        " WHERE channel_id = :channel_id AND local_date = :local_date AND slot = :slot",
-        _key(channel_id, window),
+        " WHERE channel_id = :channel_id AND local_date = :local_date AND slot = :slot"
+        " AND started_by IN ('schedule', :started_by) ORDER BY started_by = 'schedule' DESC",
+        _key(channel_id, window) | {"started_by": started_by},
     ).fetchone()
     return row["digest_id"] if row else None
 

@@ -467,7 +467,7 @@ CREATE VIEW approved_records AS
     WHERE p.status = 'approved';
 """
 
-SCHEMA_7 = """
+_DIGEST_TABLES = """
 -- One digest per channel, local day and slot. A slot is a local time with its UTC offset, such as
 -- 18:00:00+05:30, so that together with the day it names one instant, whatever the time zone is
 -- called and also on a day when the clocks change.
@@ -514,7 +514,9 @@ CREATE TABLE digest_runs (
     digest_id  INTEGER REFERENCES digests (digest_id),
     CHECK ((outcome = 'failed') = (digest_id IS NULL))
 ) STRICT;
+"""
 
+_DIGEST_TRIGGERS = """
 CREATE TRIGGER digest_items_need_an_approval BEFORE INSERT ON digest_items
     WHEN NOT EXISTS (
         SELECT 1 FROM proposals AS p
@@ -540,9 +542,46 @@ CREATE TRIGGER digest_runs_no_delete BEFORE DELETE ON digest_runs
     BEGIN SELECT RAISE(ABORT, 'the digest log cannot be deleted'); END;
 """
 
+SCHEMA_7 = _DIGEST_TABLES + _DIGEST_TRIGGERS
+
+# Version 8: a digest made by hand has a key of its own, so it can never take the place of the
+# scheduled one. SQLite cannot change a UNIQUE rule, so the tables are made again and copied. The
+# triggers follow last, because stored digests may show records that were edited since.
+SCHEMA_8 = f"""
+ALTER TABLE digest_items RENAME TO old_digest_items;
+ALTER TABLE digest_runs RENAME TO old_digest_runs;
+ALTER TABLE digests RENAME TO old_digests;
+{
+    _DIGEST_TABLES.replace(
+        "UNIQUE (channel_id, local_date, slot)", "UNIQUE (channel_id, local_date, slot, started_by)"
+    )
+}
+INSERT INTO digests SELECT * FROM old_digests;
+INSERT INTO digest_items SELECT * FROM old_digest_items;
+INSERT INTO digest_runs SELECT * FROM old_digest_runs;
+DROP TABLE old_digest_items;
+DROP TABLE old_digest_runs;
+DROP TABLE old_digests;
+{_DIGEST_TRIGGERS}
+-- A tracker write that has started and not yet ended. A row that stays behind belongs to a process
+-- that was killed, and is moved to the write log later.
+CREATE TABLE open_write_attempts (
+    open_id     INTEGER PRIMARY KEY,
+    proposal_id INTEGER NOT NULL,
+    started_at  TEXT NOT NULL
+) STRICT;
+"""  # noqa: S608 (fixed text only)
+
 # Each entry brings a database to the given version. New databases run all of them, so a migrated
 # database and a new one always have the same schema.
-MIGRATIONS = ((3, SCHEMA_3), (4, SCHEMA_4), (5, SCHEMA_5), (6, SCHEMA_6), (7, SCHEMA_7))
+MIGRATIONS = (
+    (3, SCHEMA_3),
+    (4, SCHEMA_4),
+    (5, SCHEMA_5),
+    (6, SCHEMA_6),
+    (7, SCHEMA_7),
+    (8, SCHEMA_8),
+)
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 

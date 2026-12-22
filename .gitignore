@@ -49,3 +49,6 @@ desktop.ini
 *.tmp
 *.bak
 *.swp
+
+# --- Interface ----------------------------------------------------------------
+.streamlit/secrets.toml

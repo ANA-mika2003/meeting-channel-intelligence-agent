@@ -583,7 +583,7 @@ class WriteOutcome(StrEnum):
     CREATED = "created"
     DEDUPLICATED = "deduplicated"  # the item already existed; nothing was written
     BLOCKED = "blocked"  # a safety check refused; the tracker was not called
-    FAILED = "failed"  # the tracker did not accept the item; safe to repeat
+    FAILED = "failed"  # not accepted by the tracker, or interrupted; safe to repeat
 
 
 class WriteAttempt(BaseModel):
@@ -822,3 +822,23 @@ class DigestRun(BaseModel):
     outcome: DigestOutcome
     reason: str
     digest_id: int | None
+
+
+# --- Overview -------------------------------------------------------------------------------------
+
+
+class SystemStatus(BaseModel):
+    """What works in this installation and how much is stored. It never contains a secret."""
+
+    version: str
+    model: str
+    model_configured: bool  # a key is set; whether the provider accepts it shows only when used
+    timezone: str
+    digest_time: str
+    next_digest_at: str | None  # null if the scheduler does not run
+    channels: list[str]
+    sources: int
+    proposals: dict[ProposalStatus, int]
+    unfinished_writes: int
+    tracker_writes: int
+    digests: int
