@@ -7,10 +7,13 @@ files are read through :class:`FileSource`, so policy code never deals with path
 
 import asyncio
 import itertools
+import sqlite3
 import time
+from collections.abc import Sequence
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from typing import Any, BinaryIO, Protocol
+from typing import Any, BinaryIO, NamedTuple, Protocol
 
 from google import genai
 from google.genai import types
@@ -21,6 +24,7 @@ from google.genai._interactions import APIConnectionError, APIError, APIStatusEr
 from pydantic import BaseModel, ValidationError
 
 from app.config import Settings
+from app.schemas import NewTrackerItem, TrackerItem
 
 MAX_RETRY_WAIT_SECONDS = 30.0
 RETRYABLE_STATUS_CODES = frozenset({408, 429, 500, 502, 503, 504})
@@ -293,3 +297,94 @@ class StreamSource:
 
     def read(self, max_bytes: int) -> bytes:
         return _read_bounded(self._stream, max_bytes)
+
+
+class TrackerError(Exception):
+    """The tracker did not accept or answer a request. The message is safe to log and store."""
+
+
+class TrackerWrite(NamedTuple):
+    item: TrackerItem
+    created: bool  # False if an item with this idempotency key existed already
+
+
+class Tracker(Protocol):
+    """What the application needs from a work tracker.
+
+    Only ``app/tracker.py`` may call :meth:`create_item`, after it has checked the approval.
+    """
+
+    def create_item(self, item: NewTrackerItem, idempotency_key: str) -> TrackerWrite:
+        """Create an item, or return the one created earlier with the same key.
+
+        Raises:
+            TrackerError: nothing is known to have been written; repeating with the key is safe.
+        """
+        ...
+
+    def list_items(self, limit: int, after: str | None = None) -> list[TrackerItem]:
+        """Return items in the tracker's own order, starting behind the item ID ``after``."""
+        ...
+
+
+class MockTracker:
+    """:class:`Tracker` over a table in the local database.
+
+    It works inside the caller's transaction. The item and the record that the job succeeded are
+    therefore written together or not at all.
+    """
+
+    def __init__(self, connection: sqlite3.Connection) -> None:
+        self._connection = connection
+
+    def create_item(self, item: NewTrackerItem, idempotency_key: str) -> TrackerWrite:
+        try:
+            cursor = self._connection.execute(
+                "INSERT INTO mock_tracker_items (idempotency_key, title, description, assignee,"
+                " due_date, status, created_at) VALUES (?, ?, ?, ?, ?, 'open', ?)"
+                " ON CONFLICT (idempotency_key) DO NOTHING",
+                (
+                    idempotency_key,
+                    item.title,
+                    item.description,
+                    item.assignee,
+                    item.due_date,
+                    datetime.now(UTC).isoformat(timespec="seconds"),
+                ),
+            )
+            row = self._connection.execute(
+                "SELECT * FROM mock_tracker_items WHERE idempotency_key = ?", (idempotency_key,)
+            ).fetchone()
+        except sqlite3.Error as error:
+            raise TrackerError(f"the mock tracker failed: {type(error).__name__}") from error
+        return TrackerWrite(self._to_item(row), created=cursor.rowcount == 1)
+
+    def seed(self, items: Sequence[dict[str, str | None]]) -> int:
+        """Add sample items that seem to come from other people. Returns how many were new."""
+        return self._connection.executemany(
+            "INSERT INTO mock_tracker_items (idempotency_key, title, description, assignee,"
+            " due_date, status, created_at) VALUES (:key, :title, :description, :assignee,"
+            " :due_date, :status, :created_at) ON CONFLICT (idempotency_key) DO NOTHING",
+            [item | {"key": f"sample:{number}"} for number, item in enumerate(items, start=1)],
+        ).rowcount
+
+    def list_items(self, limit: int, after: str | None = None) -> list[TrackerItem]:
+        number = (after or "").removeprefix("MOCK-")
+        rows = self._connection.execute(
+            "SELECT * FROM mock_tracker_items WHERE item_number > ? ORDER BY item_number LIMIT ?",
+            (int(number) if number.isdecimal() else 0, limit),
+        )
+        return [self._to_item(row) for row in rows]
+
+    @staticmethod
+    def _to_item(row: sqlite3.Row) -> TrackerItem:
+        return TrackerItem.model_validate(dict(row) | {"item_id": f"MOCK-{row['item_number']}"})
+
+
+def create_tracker(settings: Settings, connection: sqlite3.Connection) -> Tracker:
+    """Build the configured tracker client.
+
+    This is the only place that names a tracker. A real one means a new class, a new
+    ``TRACKER_PROVIDER`` value and a branch here; it would ignore ``connection``.
+    """
+    return MockTracker(connection)

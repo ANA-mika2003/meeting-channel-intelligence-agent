@@ -62,6 +62,8 @@ class Settings(BaseModel):
     extraction_max_attempts: int = Field(default=3, ge=1, le=5)
     extraction_deadline_seconds: float = Field(default=1200, gt=0, le=3600)
 
+    tracker_provider: Literal["mock"] = "mock"
+
     database_path: Path = Path("var/app.db")
     api_host: str = "127.0.0.1"
     api_port: Port = 8000

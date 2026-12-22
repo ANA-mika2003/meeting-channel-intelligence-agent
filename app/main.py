@@ -11,11 +11,14 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app import __version__, ingestion, proposals
+from app import __version__, approval, ingestion, proposals, tracker
 from app.adapters import LLMClient, StreamSource, create_llm_client
 from app.config import ConfigurationError, Settings, load_settings
 from app.db import initialize_database
 from app.schemas import (
+    ApprovalRequest,
+    ApprovalResult,
+    EditRequest,
     ExtractionRun,
     Identifier,
     IngestionAttempt,
@@ -24,13 +27,19 @@ from app.schemas import (
     Page,
     Proposal,
     ProposalDetail,
+    ProposalStatus,
+    RejectionRequest,
     RunStatus,
     Segment,
     SourceSummary,
+    TrackerItem,
+    WriteAttempt,
+    WriteOutcome,
 )
 
-# Both files plus room for the multipart headers.
+# Both files plus room for the multipart headers. All other requests are small JSON objects.
 MAX_REQUEST_BYTES = ingestion.MAX_TRANSCRIPT_BYTES + ingestion.MAX_METADATA_BYTES + 16 * 1024
+MAX_JSON_BYTES = 64 * 1024
 
 STATUS_BY_OUTCOME = {
     IngestionOutcome.ACCEPTED: 201,
@@ -49,8 +58,16 @@ EXTRACTION_ERRORS = {
     503: "The model is not configured",
 }
 
+REVIEW_ERRORS = {
+    403: "The source has no valid consent",
+    404: "No proposal has this ID",
+    409: "The proposal is not in the state that the request assumes",
+}
+
 PageLimit = Annotated[int, Query(ge=1, le=200)]
 RowCursor = Annotated[int, Query(ge=0, le=ingestion.MAX_ROW_ID)]
+NewestFirstCursor = Annotated[int, Query(ge=1, le=ingestion.MAX_ROW_ID)]
+ProposalId = Annotated[int, Path(ge=1, le=ingestion.MAX_ROW_ID)]
 
 
 class HealthResponse(BaseModel):
@@ -69,21 +86,40 @@ async def limit_request_size(
     server itself makes sure that a body is no longer than declared. Without either header, HTTP
     defines that there is no body.
     """
-    if request.method == "POST":
+    if request.method in ("POST", "PATCH"):
+        is_upload = request.url.path == "/sources/meetings"
+        maximum = MAX_REQUEST_BYTES if is_upload else MAX_JSON_BYTES
         declared = request.headers.get("content-length", "0")
         if "transfer-encoding" in request.headers or not declared.isdecimal():
             return JSONResponse({"detail": "A Content-Length header is required."}, 411)
-        if len(declared) > 12 or int(declared) > MAX_REQUEST_BYTES:
-            return JSONResponse(
-                {"detail": f"The request is larger than {MAX_REQUEST_BYTES} bytes."}, 413
-            )
+        if len(declared) > 12 or int(declared) > maximum:
+            return JSONResponse({"detail": f"The request is larger than {maximum} bytes."}, 413)
     return await call_next(request)
 
 
 async def hide_rejected_input(request: Request, error: RequestValidationError) -> JSONResponse:
     """Report which parameter is wrong. FastAPI's default answer would repeat its value."""
-    problems = [{"loc": item["loc"], "msg": item["msg"]} for item in error.errors()]
+    problems = [
+        # The name of an unexpected field is input as well.
+        {
+            "loc": item["loc"][:-1] if item["type"] == "extra_forbidden" else item["loc"],
+            "msg": item["msg"],
+        }
+        for item in error.errors()
+    ]
     return JSONResponse({"detail": problems}, 422)
+
+
+async def explain_refused_review(_: Request, error: proposals.ProcessingError) -> JSONResponse:
+    """Answer a refused review or execution. These messages never contain source content."""
+    status = 409
+    if isinstance(error, approval.ProposalNotFoundError):
+        status = 404
+    elif isinstance(error, proposals.ConsentMissingError):
+        status = 403
+    elif isinstance(error, approval.InvalidChangeError):
+        status = 422
+    return JSONResponse({"detail": str(error)}, status)
 
 
 def create_app(settings: Settings | None = None, llm_client: LLMClient | None = None) -> FastAPI:
@@ -96,6 +132,8 @@ def create_app(settings: Settings | None = None, llm_client: LLMClient | None = 
     """
     settings = settings if settings is not None else load_settings()
     database_path = settings.database_path
+
+    review_responses = {code: {"description": text} for code, text in REVIEW_ERRORS.items()}
 
     def get_llm_client() -> LLMClient:
         return llm_client or create_llm_client(settings)
@@ -111,6 +149,7 @@ def create_app(settings: Settings | None = None, llm_client: LLMClient | None = 
     app.state.settings = settings
     app.middleware("http")(limit_request_size)
     app.add_exception_handler(RequestValidationError, hide_rejected_input)
+    app.add_exception_handler(proposals.ProcessingError, explain_refused_review)
 
     @app.get("/health", tags=["system"])
     def health() -> HealthResponse:
@@ -164,7 +203,7 @@ def create_app(settings: Settings | None = None, llm_client: LLMClient | None = 
     @app.get("/ingestion-attempts", tags=["ingestion"])
     def list_attempts(
         limit: PageLimit = 50,
-        before: Annotated[int, Query(ge=1, le=ingestion.MAX_ROW_ID)] = ingestion.MAX_ROW_ID,
+        before: NewestFirstCursor = ingestion.MAX_ROW_ID,
     ) -> Page[IngestionAttempt]:
         """List every ingestion attempt, including refusals and rejections, newest first."""
         return ingestion.list_attempts(database_path, limit, before)
@@ -214,20 +253,77 @@ def create_app(settings: Settings | None = None, llm_client: LLMClient | None = 
 
     @app.get("/proposals", tags=["proposals"])
     def list_proposals(
-        limit: PageLimit = 50, after: RowCursor = 0, source_id: Identifier | None = None
+        limit: PageLimit = 50,
+        after: RowCursor = 0,
+        source_id: Identifier | None = None,
+        status: ProposalStatus | None = None,
     ) -> Page[Proposal]:
-        """List pending proposals with their evidence, oldest first."""
-        return proposals.list_proposals(database_path, limit, after, source_id)
+        """List proposals with their evidence, oldest first, optionally of one status only."""
+        return proposals.list_proposals(database_path, limit, after, source_id, status)
 
     @app.get("/proposals/{proposal_id}", tags=["proposals"])
-    def get_proposal(
-        proposal_id: Annotated[int, Path(ge=1, le=ingestion.MAX_ROW_ID)],
-    ) -> ProposalDetail:
-        """Show one proposal together with the model's original output."""
+    def get_proposal(proposal_id: ProposalId) -> ProposalDetail:
+        """Show one proposal with the model's original output, all revisions and all reviews."""
         proposal = proposals.get_proposal(database_path, proposal_id)
         if proposal is None:
             raise HTTPException(404, "No proposal has this ID.")
         return proposal
+
+    @app.patch("/proposals/{proposal_id}", tags=["review"], responses=review_responses)
+    def edit_proposal(proposal_id: ProposalId, request: EditRequest) -> ProposalDetail:
+        """Store corrected values as a new revision. It is pending, whatever the status was."""
+        return approval.edit_proposal(database_path, proposal_id, request)
+
+    @app.post("/proposals/{proposal_id}/approve", tags=["review"], responses=review_responses)
+    def approve_proposal(proposal_id: ProposalId, request: ApprovalRequest) -> ApprovalResult:
+        """Approve one exact revision. An action is then written to the tracker.
+
+        The approval is stored even if that write fails; `execution` says what happened.
+        """
+        return tracker.approve_and_execute(database_path, proposal_id, request, settings)
+
+    @app.post("/proposals/{proposal_id}/reject", tags=["review"], responses=review_responses)
+    def reject_proposal(proposal_id: ProposalId, request: RejectionRequest) -> ProposalDetail:
+        """Reject one exact revision for good."""
+        return approval.reject(database_path, proposal_id, request)
+
+    @app.post(
+        "/proposals/{proposal_id}/execute",
+        tags=["tracker"],
+        responses={
+            404: {"description": REVIEW_ERRORS[404]},
+            409: {"description": "The proposal is not an approved, unchanged action"},
+            502: {"model": WriteAttempt, "description": "The tracker did not accept the item"},
+        },
+    )
+    def execute_proposal(proposal_id: ProposalId, response: Response) -> WriteAttempt:
+        """Write an approved action to the tracker, or confirm that this was already done.
+
+        Takes no content: what is written is the stored payload that was approved.
+        """
+        attempt = tracker.execute(database_path, proposal_id, settings)
+        if attempt.outcome is WriteOutcome.FAILED:
+            response.status_code = 502
+        return attempt
+
+    @app.post("/tracker/recover", tags=["tracker"])
+    def recover_executions(limit: PageLimit = 50) -> list[WriteAttempt]:
+        """Execute approved actions that are still queued or failed, for example after a crash."""
+        return tracker.recover(database_path, settings, limit)
+
+    @app.get("/tracker/items", tags=["tracker"])
+    def list_tracker_items(
+        limit: PageLimit = 50, after: Annotated[str | None, Query(max_length=100)] = None
+    ) -> Page[TrackerItem]:
+        """List the items in the tracker, including those that other people created."""
+        return tracker.list_items(database_path, settings, limit, after)
+
+    @app.get("/tracker/write-attempts", tags=["tracker"])
+    def list_write_attempts(
+        limit: PageLimit = 50, before: NewestFirstCursor = ingestion.MAX_ROW_ID
+    ) -> Page[WriteAttempt]:
+        """List every attempt to write to the tracker, whatever came of it, newest first."""
+        return tracker.list_write_attempts(database_path, limit, before)
 
     return app
 

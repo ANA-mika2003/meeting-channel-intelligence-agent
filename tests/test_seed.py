@@ -121,7 +121,13 @@ def test_seed_command_reports_every_outcome(
     assert seed.main() == 0
 
     output = capsys.readouterr().out
-    for expected in ("108 segments", "90 segments", "refused_without_consent", "line 18"):
+    for expected in (
+        "108 segments",
+        "90 segments",
+        "refused_without_consent",
+        "line 18",
+        "4 new sample",
+    ):
         assert expected in output
 
 

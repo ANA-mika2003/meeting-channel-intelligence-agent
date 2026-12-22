@@ -31,7 +31,13 @@ def test_openapi_documents_only_implemented_endpoints(client: TestClient) -> Non
         "/ingestion-attempts": {"get"},
         "/sources/{source_id}/extraction": {"get", "post"},
         "/proposals": {"get"},
-        "/proposals/{proposal_id}": {"get"},
+        "/proposals/{proposal_id}": {"get", "patch"},
+        "/proposals/{proposal_id}/approve": {"post"},
+        "/proposals/{proposal_id}/reject": {"post"},
+        "/proposals/{proposal_id}/execute": {"post"},
+        "/tracker/recover": {"post"},
+        "/tracker/items": {"get"},
+        "/tracker/write-attempts": {"get"},
     }
     assert client.get("/docs").status_code == 200
 
