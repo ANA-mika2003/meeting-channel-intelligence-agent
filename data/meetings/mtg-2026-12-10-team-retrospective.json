@@ -1,0 +1,17 @@
+{
+  "source_id": "mtg-2026-12-10-team-retrospective",
+  "source_type": "meeting",
+  "title": "Harbor team retrospective",
+  "started_at": "2026-12-10T16:00:00+05:30",
+  "timezone": "Asia/Kolkata",
+  "duration_seconds": 640,
+  "channel_id": "harbor-delivery",
+  "consent": false,
+  "participants": [
+    {"name": "Priya Nair", "role": "Delivery lead", "organization": "Harbor team"},
+    {"name": "Priyanka Rao", "role": "Backend engineer", "organization": "Harbor team"},
+    {"name": "Daniel Osei", "role": "Frontend engineer", "organization": "Harbor team"},
+    {"name": "Mei Lin Tan", "role": "Test engineer", "organization": "Harbor team"},
+    {"name": "Rohan Kulkarni", "role": "Platform engineer", "organization": "Harbor team"}
+  ]
+}

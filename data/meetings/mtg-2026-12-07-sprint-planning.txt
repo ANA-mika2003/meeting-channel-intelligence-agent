@@ -1,0 +1,108 @@
+[00:00:03] Priya Nair: Morning everyone. Let me just check who's here. Priyanka, Daniel, Mei Lin, Rohan, Samira. Tomas, I can see you but you're muted.
+[00:00:14] Samira Haddad: He's in a noisy café. He said he's listening and he'll type if he needs anything.
+[00:00:22] Priya Nair: Okay, that's fine. We've got about fifteen minutes because I'm in another call straight after, so let's keep it moving. What I want out of today is an agreed list for the sprint that ends on the eighteenth.
+[00:00:41] Daniel Osei: Before we start, did everyone get the calendar change for standup? Mine still shows half nine.
+[00:00:50] Priya Nair: It's quarter to ten now, same link. The old one disappears after today.
+[00:00:57] Daniel Osei: Ah, okay. Good.
+[00:00:59] Priya Nair: Right. Quick look back first. Where did we land with the audit export?
+[00:01:06] Rohan Kulkarni: Done. I finished that on Friday, it's merged, and Mei Lin already had a look at it.
+[00:01:16] Mei Lin Tan: Yep, looked fine. One odd column name, but nothing worth holding it up for.
+[00:01:24] Priya Nair: Great, one less thing. So the big one is the duplicate bookings. Priyanka, do you want to explain what you found?
+[00:01:35] Priyanka Rao: Sure. So what happens is, when a haulier clicks confirm and their connection drops, the browser sends the whole thing again, and we happily create two bookings for the same truck. It's not every time. On a slow connection I could get it maybe one time in five.
+[00:01:58] Daniel Osei: I thought we disabled the button after the first click.
+[00:02:03] Priyanka Rao: We do, but that doesn't help here. The second request comes from the browser itself, so the button never gets a say. It has to be caught on the server.
+[00:02:19] Mei Lin Tan: And that's what the Leeds people were seeing last week?
+[00:02:24] Priyanka Rao: Pretty sure, yeah. They had two slots for one truck, and the gate turned the driver away from the second one.
+[00:02:36] Samira Haddad: That one got back to Meridian, by the way. Hannah's mentioned it twice.
+[00:02:43] Priya Nair: Okay, so it's clearly top of the list. How long do you need?
+[00:02:49] Priyanka Rao: The change itself is small, it's the testing that takes time. I'll have the duplicate booking fix ready for review by Thursday.
+[00:03:01] Priya Nair: Thursday this week?
+[00:03:04] Priyanka Rao: This week, yes.
+[00:03:07] Priya Nair: Perfect. Samira, you had something on slots?
+[00:03:11] Samira Haddad: Yes, slot length, because it affects what Daniel and Tomas are doing. Right now the screens assume fifteen minutes, and I don't think that survives contact with a real depot.
+[00:03:26] Daniel Osei: Fifteen was only ever a placeholder, to be fair.
+[00:03:32] Samira Haddad: Sure. So the options are fifteen, thirty, or a full hour. Marek's view from the depot side is that an hour wastes half the dock every morning.
+[00:03:45] Rohan Kulkarni: And what does fifteen break?
+[00:03:49] Samira Haddad: Changeover. The dock crew need roughly ten minutes to clear one truck and line up the next, so with fifteen you're running late by the second booking.
+[00:04:02] Priyanka Rao: Thirty's nicer on my side as well. Fifteen doubles the number of rows, and availability is already the slowest page we have.
+[00:04:13] Daniel Osei: Could it be configurable per depot?
+[00:04:18] Samira Haddad: Eventually, maybe. I wouldn't start there.
+[00:04:22] Priya Nair: Any objections to thirty? Mei Lin?
+[00:04:26] Mei Lin Tan: No, thirty means fewer edge cases for me.
+[00:04:31] Priya Nair: Then we're going with thirty-minute slots at every depot, because the crews need the changeover time. That's settled.
+[00:04:40] Samira Haddad: Lovely. And on the screens, Tomas just messaged me. He says he'll send round the updated slot picker designs by Wednesday.
+[00:04:52] Daniel Osei: Updated for thirty minutes?
+[00:04:55] Samira Haddad: He's typing. Yes, for thirty.
+[00:04:59] Daniel Osei: Good, because the depot filter sits right next to it and I'd only be guessing at the spacing.
+[00:05:08] Priya Nair: Where are you with the filter?
+[00:05:11] Daniel Osei: About half done. The logic works, it just looks terrible. I'll have the depot filter behind the feature flag by the eighteenth, which gives me a few days once Tomas's designs land.
+[00:05:28] Priya Nair: Fine with me. Okay, rollout. When this started, the plan was all eleven depots on the same day. I know some of you have feelings about that.
+[00:05:42] Rohan Kulkarni: I have strong feelings about that.
+[00:05:46] Priya Nair: Go on then.
+[00:05:48] Rohan Kulkarni: If something's off, we hear about it from eleven depots at once, and there are four of us to pick up the phone.
+[00:06:00] Samira Haddad: There was also the idea of running the old spreadsheet and Harbor side by side for a month.
+[00:06:10] Mei Lin Tan: Please, no. They'd fill in one and forget the other, and then we're comparing two wrong lists.
+[00:06:19] Priya Nair: So what's the alternative, start small?
+[00:06:23] Rohan Kulkarni: Two depots. One busy, one quiet. I'd say Leeds and Rotterdam.
+[00:06:29] Daniel Osei: Why Rotterdam?
+[00:06:31] Samira Haddad: Different language, different hauliers, and the manager there actually answers emails.
+[00:06:38] Priyanka Rao: Honestly, that last one's the best reason.
+[00:06:43] Priya Nair: Okay, let's do that. We launch with Leeds and Rotterdam only, and the other nine follow once those two are stable. If it goes wrong, it goes wrong somewhere we can handle it.
+[00:06:59] Samira Haddad: I'm happy with that. Hannah floated something similar herself.
+[00:07:05] Daniel Osei: Rohan, sorry, is that a cat?
+[00:07:08] Rohan Kulkarni: That is a cat. That's Biscuit. She's decided the keyboard is warm.
+[00:07:16] Mei Lin Tan: Oh, she's enormous.
+[00:07:18] Rohan Kulkarni: She's mostly fur. When she had to be shaved for the vet last summer she looked like a completely different animal. My neighbour asked if we'd got a second one.
+[00:07:33] Samira Haddad: Ours sleeps on the router. Every time the internet's slow, my husband blames the provider, and it's just the cat overheating the box.
+[00:07:45] Daniel Osei: My parents have a parrot that does the microwave sound. Perfectly. You go into the kitchen and there's nothing there, just a very smug bird.
+[00:07:57] Priyanka Rao: That's horrible. I'd lose my mind.
+[00:08:02] Daniel Osei: He does the doorbell too. My dad's got up for that bird more often than for actual visitors.
+[00:08:11] Mei Lin Tan: We had a goldfish for eleven years. Eleven. Nobody believes me. It came from a fairground in a plastic bag, and it outlived two washing machines.
+[00:08:25] Rohan Kulkarni: What do you even feed a fish for eleven years?
+[00:08:30] Mei Lin Tan: Fish food, Rohan.
+[00:08:33] Priya Nair: I feel like I've lost control of this meeting.
+[00:08:39] Samira Haddad: You lost it at the parrot.
+[00:08:43] Priya Nair: Fair. Okay. Back to work. Is there anything else before I read the list back?
+[00:08:51] Rohan Kulkarni: Yeah, can I raise the old bookings? The ones in the spreadsheet.
+[00:08:58] Priya Nair: Please.
+[00:09:00] Rohan Kulkarni: There's no unique reference in there. None. It's a number plate and a date, and sometimes the plate's missing. If we import that badly, the depots will see phantom bookings on day one. It's fixable, it's a couple of days of cleaning up by hand, but it'd be embarrassing.
+[00:09:24] Priyanka Rao: And it would look exactly like the bug we've just told them is gone.
+[00:09:32] Rohan Kulkarni: Right, that's the bit that bothers me.
+[00:09:36] Mei Lin Tan: Do we know how many rows are like that?
+[00:09:42] Rohan Kulkarni: No. Nobody's looked properly.
+[00:09:44] Priya Nair: Then somebody needs to check the migration path for those old records before we touch production.
+[00:09:54] Rohan Kulkarni: Agreed. It can't be me this sprint though, I'm full.
+[00:09:59] Priya Nair: Understood. I don't have a name for it yet. What have you got on, then?
+[00:10:08] Rohan Kulkarni: Staging. It shares a database with the demo site, and that's why the tests keep falling over. I'm going to give staging its own database, with anonymised data.
+[00:10:22] Mei Lin Tan: Oh, thank you. That'd save me an hour a day.
+[00:10:27] Priya Nair: When, roughly?
+[00:10:30] Rohan Kulkarni: Depends how ugly the anonymising gets. I don't want to give you a date and then miss it.
+[00:10:40] Priya Nair: Okay, no date. Mei Lin, what about you?
+[00:10:45] Mei Lin Tan: So far I've been testing bookings from memory, which is a bit silly. I'll write a proper regression checklist for the booking flow by the end of next week.
+[00:10:59] Daniel Osei: Does that cover the gate view?
+[00:11:03] Mei Lin Tan: Booking flow first. The gate view's a different animal.
+[00:11:09] Samira Haddad: Okay, can I try my luck with the reporting module?
+[00:11:15] Priya Nair: Go for it.
+[00:11:18] Samira Haddad: Hannah's director wants charts. Bookings per depot, no-shows, average wait. I think we should pull the reporting module into this sprint. It would make the January conversation with them so much easier.
+[00:11:33] Daniel Osei: I could probably reuse the chart components from the last project. A simple version isn't huge.
+[00:11:41] Samira Haddad: See? A small version. Let's just do it.
+[00:11:47] Priya Nair: I do like the idea.
+[00:11:51] Rohan Kulkarni: What would it show, though? There's no real data until the pilot's running.
+[00:11:58] Priyanka Rao: Yeah, we'd be drawing graphs of our own test bookings.
+[00:12:04] Samira Haddad: That's annoyingly fair.
+[00:12:06] Priya Nair: Let's not commit to it today. The reporting module stays parked until the pilot has given us some real numbers, and then we can have the conversation properly.
+[00:12:21] Samira Haddad: Parked, not dead.
+[00:12:23] Priya Nair: Parked, not dead.
+[00:12:26] Daniel Osei: It'd be nice to have a dark mode for the night shift at some point as well.
+[00:12:35] Samira Haddad: One day, Daniel.
+[00:12:37] Samira Haddad: Oh, one more. We still don't have the names of the people at the depots who need accounts.
+[00:12:47] Priya Nair: Is that sitting with Meridian or with us?
+[00:12:52] Samira Haddad: With them, but I don't think anyone's formally asked.
+[00:12:58] Priya Nair: Okay, that's me. I'll email Hannah today and ask her for the depot user list.
+[00:13:06] Mei Lin Tan: Sorry, you broke up for a second. Who's got the user list, Priya or Priyanka?
+[00:13:13] Priyanka Rao: Not me. Priya's got it.
+[00:13:18] Mei Lin Tan: Thanks.
+[00:13:20] Priya Nair: Let me read it back. Priyanka, the duplicate booking fix, in review by Thursday. Tomas, the new slot picker designs, Wednesday. Daniel, the filter behind the flag by the eighteenth. Mei Lin, the regression checklist, end of next week. Rohan, the separate staging database, no date yet.
+[00:13:43] Rohan Kulkarni: And the old records.
+[00:13:46] Priya Nair: And the migration check, which still needs an owner. Okay, that's my other call ringing. Thanks everyone.
+[00:13:55] Daniel Osei: Bye. Bye, Biscuit.

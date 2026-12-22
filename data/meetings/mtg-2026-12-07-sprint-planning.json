@@ -1,0 +1,19 @@
+{
+  "source_id": "mtg-2026-12-07-sprint-planning",
+  "source_type": "meeting",
+  "title": "Harbor sprint planning",
+  "started_at": "2026-12-07T10:00:00+05:30",
+  "timezone": "Asia/Kolkata",
+  "duration_seconds": 840,
+  "channel_id": "harbor-delivery",
+  "consent": true,
+  "participants": [
+    {"name": "Priya Nair", "role": "Delivery lead", "organization": "Harbor team"},
+    {"name": "Priyanka Rao", "role": "Backend engineer", "organization": "Harbor team"},
+    {"name": "Daniel Osei", "role": "Frontend engineer", "organization": "Harbor team"},
+    {"name": "Mei Lin Tan", "role": "Test engineer", "organization": "Harbor team"},
+    {"name": "Rohan Kulkarni", "role": "Platform engineer", "organization": "Harbor team"},
+    {"name": "Samira Haddad", "role": "Product owner", "organization": "Harbor team"},
+    {"name": "Tomas Varga", "role": "Designer", "organization": "Harbor team"}
+  ]
+}

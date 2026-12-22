@@ -69,6 +69,22 @@ This command makes one real request to check the connection. It does not measure
 uv run python -m evaluation.smoke_llm
 ```
 
+## Sample data
+
+All sample data is **synthetic**, written with an AI assistant (Claude Code). The people, companies and
+conversations are invented. It covers one week, 7 to 11 December 2026, on a fictional project named Harbor.
+
+| Source | Content | Purpose |
+|---|---|---|
+| `mtg-2026-12-07-sprint-planning` | 14 min, 108 segments | Valid |
+| `mtg-2026-12-09-client-status` | 11 min, 90 segments | Valid |
+| `mtg-2026-12-10-team-retrospective` | 11 min, 71 segments | `consent: false`, must be refused |
+| `mtg-2026-12-11-depot-training` | 10 of 22 min, 74 lines | Malformed: missing speakers, an impossible timestamp, cut off mid-sentence |
+| `chat/harbor-workspace-export.json` | 94 messages: 92 in two project channels, 2 direct messages | Direct messages must be excluded |
+
+Timestamps were calculated from the length of each line at about 130 words per minute. The formats are
+described in [docs/architecture.md](docs/architecture.md#input-formats-sample-data).
+
 ## Test and lint
 
 ```bash

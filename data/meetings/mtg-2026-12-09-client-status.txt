@@ -1,0 +1,90 @@
+[00:00:03] Hannah Whitlock: Hi all, sorry, two minutes late. The previous one overran.
+[00:00:08] Priya Nair: No problem at all. We've got Samira and Daniel on our side today. Priyanka's heads down on the double bookings, so she's skipping this one.
+[00:00:20] Hannah Whitlock: And I've brought Marek from depot operations and Olu from our IT team.
+[00:00:28] Marek Nowak: Hello, hello. I'm in the Leeds office, so if you hear a forklift, that's a forklift.
+[00:00:37] Olu Adeyemi: Hi everyone.
+[00:00:40] Priya Nair: Welcome, both. I thought we'd do where we are, then the pilot date, then network and people. Does that work?
+[00:00:50] Hannah Whitlock: Yes, but can we start with the double bookings, because I get asked about it every single day.
+[00:00:59] Priya Nair: Of course. We found the cause on Monday. When a connection drops, the browser sends the booking a second time, and we were accepting both. The fix is written and it went into testing this morning.
+[00:01:17] Marek Nowak: Is that the one where my guy on the gate had two slots for one lorry?
+[00:01:26] Priya Nair: Exactly that one.
+[00:01:29] Marek Nowak: He was not happy. The driver was even less happy.
+[00:01:34] Hannah Whitlock: So is it fixed, or nearly fixed?
+[00:01:38] Priya Nair: Nearly. It's being tested, it isn't live. I'd rather say that than tell you it's done.
+[00:01:48] Hannah Whitlock: Appreciated, honestly.
+[00:01:50] Samira Haddad: The other bit of news is that we've gone with thirty-minute slots, which was Marek's preference.
+[00:01:59] Marek Nowak: Good. With fifteen, the second truck of the day is already late.
+[00:02:05] Samira Haddad: That's almost word for word what I told the team.
+[00:02:11] Hannah Whitlock: Before I forget, my director keeps asking about charts. Is that coming?
+[00:02:18] Priya Nair: We talked about it on Monday. The reporting side is parked until there's real pilot data to put in it. Right now it would only show our own test bookings.
+[00:02:33] Hannah Whitlock: That's fine, I can live with that. I just needed an answer to give him.
+[00:02:42] Priya Nair: Okay. The date.
+[00:02:44] Hannah Whitlock: Yes. So, we had the fifth of January in the plan.
+[00:02:50] Priya Nair: We did.
+[00:02:53] Hannah Whitlock: I have to be honest, that doesn't work for us any more. The depots do their annual stock count that whole week. Nobody's going to learn a new system with a clipboard in the other hand.
+[00:03:11] Marek Nowak: It's chaos, that week. Truly.
+[00:03:15] Samira Haddad: Okay. What are the options from your side?
+[00:03:19] Hannah Whitlock: Either we squeeze it in before the stock count, which is basically Christmas, or we go the week after, or we wait until February when the second shift is fully staffed.
+[00:03:34] Daniel Osei: Before Christmas really isn't possible for us.
+[00:03:39] Priya Nair: No. We'd be launching something we haven't finished testing.
+[00:03:45] Marek Nowak: February is comfortable, but then I've got hauliers asking me for another month when they can stop phoning.
+[00:03:55] Hannah Whitlock: The week after, then. Monday the eleventh?
+[00:03:59] Priya Nair: That works for us. We'd get a proper week of testing after the holidays as well.
+[00:04:07] Marek Nowak: Eleventh is good.
+[00:04:10] Hannah Whitlock: Okay, then it's agreed. The pilot goes live on Monday the eleventh of January instead of the fifth, so that we're clear of the stock count.
+[00:04:23] Priya Nair: Agreed. I'll send you a revised pilot plan with the new date in it by Monday.
+[00:04:32] Hannah Whitlock: This coming Monday? Lovely. My director likes a document.
+[00:04:37] Priya Nair: They all do.
+[00:04:40] Olu Adeyemi: Can I come in on the network side?
+[00:04:45] Priya Nair: Please.
+[00:04:48] Olu Adeyemi: So, the gate scanners sit on a locked-down network. They can't talk to anything outside unless we open a firewall rule, and that needs sign-off from our security lead, Victor. And Victor's on leave from the eighteenth until the middle of January.
+[00:05:09] Samira Haddad: Oh.
+[00:05:11] Olu Adeyemi: Yeah. He's the only one who can approve it. If it isn't signed off before he goes, the scanners can't reach Harbor and there is no pilot on the eleventh.
+[00:05:25] Hannah Whitlock: Nobody else can sign?
+[00:05:29] Olu Adeyemi: Not for that network. I did ask.
+[00:05:34] Priya Nair: Okay. What do you need from us?
+[00:05:38] Olu Adeyemi: The exact addresses Harbor runs on. Once I have those, it's just a form.
+[00:05:46] Daniel Osei: Priyanka Rao looks after that for us. I checked with her before this call, and she's going to send you the address list tomorrow morning.
+[00:05:58] Olu Adeyemi: Brilliant. Then I'll submit the firewall request tomorrow, as soon as that lands.
+[00:06:06] Hannah Whitlock: Victor's quick if he gets things early. It's when they turn up at five on his last day that he gets difficult.
+[00:06:17] Marek Nowak: That's all of us, Hannah.
+[00:06:21] Hannah Whitlock: True.
+[00:06:23] Priya Nair: While I've got you, the depot user list. I emailed you about it on Monday.
+[00:06:31] Hannah Whitlock: You did, and it's been sitting in my inbox staring at me. I've got Leeds, but Rotterdam's missing the whole night shift. You'll have the complete user list from me by Friday.
+[00:06:48] Priya Nair: Friday's fine.
+[00:06:50] Samira Haddad: Shall we do training? Our thinking was shift leads first, and then they show everybody else.
+[00:06:59] Marek Nowak: That suits me. I don't want forty people in one room.
+[00:07:05] Samira Haddad: Great. I'll record a short walkthrough video for the shift leads by the seventeenth, so there's something to watch before the holidays.
+[00:07:16] Marek Nowak: Short is good. Over ten minutes and they won't finish it.
+[00:07:23] Samira Haddad: Under five.
+[00:07:25] Marek Nowak: Even better. And I'll pick the shift leads for both sites, probably sometime next week, once the rota's out.
+[00:07:36] Hannah Whitlock: Rotterdam as well?
+[00:07:38] Marek Nowak: Both, yes.
+[00:07:40] Daniel Osei: Will they be on tablets or the gate PCs?
+[00:07:46] Marek Nowak: Tablets, mostly. The PCs are older than some of the drivers.
+[00:07:52] Hannah Whitlock: Can I ask a stupid question? What does a haulier see when somebody else has already taken the slot?
+[00:08:03] Daniel Osei: It isn't a stupid question. The slot's just greyed out, and the next free one is highlighted, so they don't have to hunt around for it.
+[00:08:15] Marek Nowak: And if they turn up early anyway?
+[00:08:19] Daniel Osei: Then the gate sees the booking with its real time on it. It doesn't stop anybody at the barrier, that's still a person's call.
+[00:08:32] Marek Nowak: Good. Because some of them have driven all night, and I'm not having a screen tell them to go round the block.
+[00:08:44] Hannah Whitlock: Marek's very soft underneath all of this.
+[00:08:49] Marek Nowak: I'm not soft. I've parked a lorry in the rain. Twenty years ago you just turned up, somebody shouted a number at you, and you waited until your sandwich went stale. So this is already better.
+[00:09:06] Samira Haddad: Better than shouting. I'm putting that on the website.
+[00:09:11] Samira Haddad: Is there anything else at the gate we should know about?
+[00:09:18] Marek Nowak: The drivers themselves. Half of mine don't read English. A sign that says scan here is no use to them.
+[00:09:28] Samira Haddad: So the driver instructions still have to be translated into Dutch and Polish. Who does translations for you?
+[00:09:38] Marek Nowak: We used to have someone. I honestly don't know who does it now.
+[00:09:45] Hannah Whitlock: No, me neither. Leave it open for the moment. I'd rather that than the wrong name.
+[00:09:53] Samira Haddad: Okay, it's open.
+[00:09:56] Marek Nowak: And if something breaks on a Saturday? Because Leeds runs Saturdays.
+[00:10:03] Priya Nair: Weekend support isn't something we've agreed yet, so I can't promise you anything today.
+[00:10:11] Marek Nowak: Okay. As long as it's on somebody's radar.
+[00:10:15] Hannah Whitlock: Would it ever show where the lorries actually are? Live, on a map?
+[00:10:22] Samira Haddad: It's a nice idea. It isn't in what we're building now.
+[00:10:29] Hannah Whitlock: I had to ask. He'll ask me.
+[00:10:34] Priya Nair: The director?
+[00:10:36] Hannah Whitlock: Always the director. Right, let me say it back so I've got it straight. We're live on the eleventh of January. Olu puts the firewall request in tomorrow. The user list comes from me on Friday, and the revised plan comes from Priya on Monday.
+[00:10:58] Priya Nair: That's it exactly.
+[00:11:00] Marek Nowak: And there goes the forklift. Did you hear it?
+[00:11:06] Daniel Osei: We heard it.
+[00:11:09] Hannah Whitlock: Thanks everyone. Speak soon.

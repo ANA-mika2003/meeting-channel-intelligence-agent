@@ -1,0 +1,15 @@
+{
+  "source_id": "mtg-2026-12-11-depot-training",
+  "source_type": "meeting",
+  "title": "Depot training planning",
+  "started_at": "2026-12-11T11:00:00+05:30",
+  "timezone": "Asia/Kolkata",
+  "duration_seconds": 1320,
+  "channel_id": "meridian-rollout",
+  "consent": true,
+  "participants": [
+    {"name": "Samira Haddad", "role": "Product owner", "organization": "Harbor team"},
+    {"name": "Marek Nowak", "role": "Depot operations manager", "organization": "Meridian Freight"},
+    {"name": "Daniel Osei", "role": "Frontend engineer", "organization": "Harbor team"}
+  ]
+}

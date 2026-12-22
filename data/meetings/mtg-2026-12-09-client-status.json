@@ -1,0 +1,18 @@
+{
+  "source_id": "mtg-2026-12-09-client-status",
+  "source_type": "meeting",
+  "title": "Meridian weekly status call",
+  "started_at": "2026-12-09T15:00:00+05:30",
+  "timezone": "Asia/Kolkata",
+  "duration_seconds": 680,
+  "channel_id": "meridian-rollout",
+  "consent": true,
+  "participants": [
+    {"name": "Priya Nair", "role": "Delivery lead", "organization": "Harbor team"},
+    {"name": "Samira Haddad", "role": "Product owner", "organization": "Harbor team"},
+    {"name": "Daniel Osei", "role": "Frontend engineer", "organization": "Harbor team"},
+    {"name": "Hannah Whitlock", "role": "Programme manager", "organization": "Meridian Freight"},
+    {"name": "Marek Nowak", "role": "Depot operations manager", "organization": "Meridian Freight"},
+    {"name": "Olu Adeyemi", "role": "IT lead", "organization": "Meridian Freight"}
+  ]
+}

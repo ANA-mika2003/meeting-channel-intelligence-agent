@@ -116,6 +116,26 @@ segments, proposals with revisions, approval events, the tracker write log, chat
 indexes. Foreign keys must be switched on for every connection, because SQLite leaves them off by
 default.
 
+## Input formats (sample data)
+
+**Meeting:** two files that share the source ID as their name, so consent can be checked before the
+transcript is even opened.
+
+- `data/meetings/<source_id>.json` holds `source_id`, `source_type`, `title`, `started_at` (ISO 8601 with UTC
+  offset), `timezone`, `duration_seconds`, `channel_id`, `consent` (boolean) and `participants` (name, role,
+  organization).
+- `data/meetings/<source_id>.txt` holds one segment per line in UTF-8: `[HH:MM:SS] Speaker: text`. The time
+  counts from the start of the meeting, increases on every line and identifies the segment. The speaker
+  must be a listed participant.
+
+**Chat:** one JSON export under `data/chat/`.
+
+- `channels`: `channel_id`, `name`, `channel_type` (`project` or `direct_message`), `consent` and `members`.
+- `messages`: `message_id`, `channel_id`, `author`, `timestamp` (with UTC offset), `text` and `thread_id`, which
+  is the ID of the thread's first message, or `null` for a message that is not a reply.
+
+A meeting's `channel_id` links it to a chat channel, which is how digests combine both.
+
 ## Retrieval and scheduling
 
 - **Retrieval:** FTS5 with BM25 ranking over segments and approved records, with bounded results

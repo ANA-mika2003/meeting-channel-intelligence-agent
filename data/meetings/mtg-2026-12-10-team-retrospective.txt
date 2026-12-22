@@ -1,0 +1,71 @@
+[00:00:03] Priya Nair: Okay, retro. Before we get going, Rohan's asked that we don't record this one, and I think that's fair, so let me see if I can switch it off.
+[00:00:17] Rohan Kulkarni: Thanks. I just talk differently when there's a red dot on the screen.
+[00:00:23] Priya Nair: Totally fine. It says it's stopping. We'll treat this as off the record either way.
+[00:00:32] Daniel Osei: Do we need the board, or are we just talking?
+[00:00:38] Priya Nair: Just talking. Three rounds, same as last time. What went well, what didn't, what do we change. Mei Lin, do you want to start us off?
+[00:00:52] Mei Lin Tan: Sure. What went well for me was the audit export. It arrived early, it was small, and I could test it in an afternoon. More of that, please.
+[00:01:05] Rohan Kulkarni: That's because nobody changed their mind halfway through.
+[00:01:10] Mei Lin Tan: Exactly. It was the same thing on Friday that it was on Monday. I'd forgotten what that feels like.
+[00:01:20] Priyanka Rao: For me it was finding the duplicate bookings thing. I know it's a bug, so it's odd to call it a good thing, but we found the actual reason instead of guessing and patching around it.
+[00:01:38] Daniel Osei: And you wrote it down. I read your notes and understood them, which, no offence, isn't always how it goes.
+[00:01:49] Priyanka Rao: None taken. A bit taken.
+[00:01:52] Priya Nair: I'd add that the client's calmer than a month ago. Hannah told me she's stopped forwarding our updates with question marks on them.
+[00:02:03] Rohan Kulkarni: High praise.
+[00:02:07] Priya Nair: From Hannah, it is. Okay, what didn't go so well? And be honest, that's the whole point of the red dot being off.
+[00:02:18] Rohan Kulkarni: I'll go. I'm tired. I was on call three weekends out of five, and two of those were for the demo site, which isn't even a real environment. I got up at four in the morning for a site nobody was using.
+[00:02:39] Mei Lin Tan: I didn't know it was that many.
+[00:02:43] Rohan Kulkarni: I didn't say anything, so that's on me too. But I don't think it's sustainable, and I'd rather say it now than in March when I'm properly fed up.
+[00:02:57] Priya Nair: Thank you for saying it. That's on me as well, I could see the rota and I didn't add it up.
+[00:03:09] Daniel Osei: Could the demo site just not page anyone? What's the worst that happens if it's down until nine?
+[00:03:18] Rohan Kulkarni: Nothing. Literally nothing happens.
+[00:03:22] Priya Nair: Then let's stop it. From this week the demo site doesn't page anybody out of hours.
+[00:03:30] Rohan Kulkarni: That alone would be huge.
+[00:03:33] Priya Nair: And I'll redo the on-call rota by Monday so that nobody has two weekends in a row.
+[00:03:43] Priyanka Rao: I can take one of the December ones. I'm not going anywhere.
+[00:03:50] Rohan Kulkarni: Are you sure?
+[00:03:53] Priyanka Rao: I'm sure. My sister's coming to me this year, so I'm stuck at home with a turkey regardless.
+[00:04:02] Mei Lin Tan: My one is about how late things get to me. I'm not pointing at anyone. But when three things land on the last day, I can either test one of them properly or all of them badly.
+[00:04:19] Daniel Osei: That was me, mostly. The filter and the two small ones.
+[00:04:27] Mei Lin Tan: It was a bit you, yes.
+[00:04:31] Daniel Osei: I kept thinking I'd finish the next one in an hour, and then it'd be six o'clock.
+[00:04:40] Priyanka Rao: We all do that. I think the problem is that we start everything at once. We had seven things open in the middle of the sprint. There are only six of us.
+[00:04:55] Priya Nair: What would help? Practically.
+[00:04:58] Mei Lin Tan: A limit. If there are already three things waiting for me, nobody starts a fourth. They come and help with one of the three.
+[00:05:11] Rohan Kulkarni: I like that. It'd annoy me on the day and I'd be grateful by Friday.
+[00:05:19] Daniel Osei: Can we try it for one sprint and see? I don't want to carve it in stone.
+[00:05:29] Priya Nair: One sprint, then we look at it again. Everyone okay with that? Okay. We're trying a limit of three.
+[00:05:38] Priyanka Rao: Mine's a small one. The planning meetings have got a bit loose. I don't mind the chat, I like the chat, but on Monday we'd done ten minutes on pets before we got to the old spreadsheet, and that was the serious one.
+[00:05:59] Daniel Osei: That was my fault. I asked about the cat.
+[00:06:05] Rohan Kulkarni: It was the cat's fault.
+[00:06:08] Priyanka Rao: I'm only saying, put the scary things first and the cat last.
+[00:06:15] Priya Nair: That's a good rule for most things, to be honest. Scary first, cat last.
+[00:06:23] Mei Lin Tan: Can we have that on a mug?
+[00:06:27] Rohan Kulkarni: One more from me, and it's not a complaint, it's more of an observation. We write things down in four places. There's the board, there's the chat, there's the notes, and there's whatever Priya has in that paper notebook.
+[00:06:47] Priya Nair: The notebook's sacred.
+[00:06:49] Rohan Kulkarni: I know it is. But last week I looked for the reason we'd changed the login page, and I found half of it in the chat and the other half in Daniel's head.
+[00:07:06] Daniel Osei: It's quite roomy in there.
+[00:07:09] Priyanka Rao: That's sort of what we're building, isn't it? For other people's lorries. Everything in one place so that nobody has to remember.
+[00:07:20] Mei Lin Tan: The cobbler's children have no shoes.
+[00:07:25] Priya Nair: I don't have a fix for that one today, but I agree with it. I'd rather we noticed it than pretended the board was the whole truth.
+[00:07:38] Priya Nair: Anything else on the not so good side? Daniel?
+[00:07:44] Daniel Osei: I felt a bit out of the loop with the client. I hear what they want third hand, and by then it's turned into a ticket and the reason's gone. When Marek said fifteen minutes doesn't work, I learned more in that one sentence than from the ticket.
+[00:08:07] Priya Nair: Would you want to come to the status calls?
+[00:08:12] Daniel Osei: Every other one, maybe. I came to yesterday's and it was useful. I don't want to live in meetings.
+[00:08:22] Priya Nair: Every other one sounds sensible. I'll add you to the invite.
+[00:08:29] Rohan Kulkarni: Can I ask something slightly awkward? Is the plan still that the team stays together after the pilot? Because I've heard two versions of that.
+[00:08:42] Priya Nair: I don't have a full answer. What I know is that nobody's told me otherwise, and I've asked. The moment I hear something real I'll tell you, even if it isn't nice.
+[00:08:57] Rohan Kulkarni: That's all I wanted. I'd rather have a bad answer than a vague one.
+[00:09:04] Priya Nair: I know. Me too.
+[00:09:08] Mei Lin Tan: It'd be a shame. I like this lot.
+[00:09:13] Daniel Osei: Even the parrot stories?
+[00:09:17] Mei Lin Tan: Especially the parrot stories.
+[00:09:19] Priya Nair: Okay, last round. One thing each that you'd like to be different in two weeks. Quick ones.
+[00:09:28] Priyanka Rao: Fewer things open at the same time.
+[00:09:33] Mei Lin Tan: Nothing landing on me on the last afternoon.
+[00:09:38] Daniel Osei: One call with the client where I actually say something.
+[00:09:44] Rohan Kulkarni: A weekend. An entire weekend.
+[00:09:48] Priya Nair: Mine's that somebody tells me earlier when they're drowning. It doesn't have to be in a meeting. A message is fine. A picture of a sinking ship is fine.
+[00:10:02] Rohan Kulkarni: I have several of those saved.
+[00:10:06] Priya Nair: I'm sure you do. Thank you, everyone, I mean it. That was a more useful half hour than most of my week, and it wasn't even half an hour.
+[00:10:21] Mei Lin Tan: Is the red dot definitely off?
+[00:10:25] Priya Nair: It says stopping. It's been saying stopping since the start. I'll find out.
