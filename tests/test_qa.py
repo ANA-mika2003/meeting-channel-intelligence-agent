@@ -114,7 +114,7 @@ def test_a_claim_gets_its_origin_from_storage(database: Path) -> None:  # noqa: 
     assert response.passages[0].text == LINES[2][1]
     assert response.sources[0].source_id == GARDEN
     assert (response.model, response.model_calls) == ("gemini/gemini-3.8-flash", 1)
-    assert response.prompt_version.startswith("qa-3 (")
+    assert response.prompt_version.startswith("qa-4 (")
     assert len(client.prompts) == 1
     assert business_state(database) == before
 
@@ -259,6 +259,63 @@ def test_a_corrected_answer_is_accepted(database: Path) -> None:  # noqa: F811
 
     assert (response.status, response.model_calls) == (AnswerStatus.ANSWERED, 2)
     assert "Dan paints" not in client.prompts[1], "rejected words are not repeated as instructions"
+
+
+# --- Dates in claims ------------------------------------------------------------------------------
+
+
+# The garden meeting was on 4 March 2026, and "tomorrow" is the 5th.
+@pytest.mark.parametrize(
+    ("claim", "quote", "accepted"),
+    [
+        ("Dan Fox will paint the fence on 5 March 2026.", "paint the fence tomorrow", True),
+        ("Dan Fox will paint the fence on Thursday.", "paint the fence tomorrow", True),
+        ("On 4 March, Dan Fox was asked to paint the fence.", "he'll paint the fence", True),
+        ("Dan Fox will paint the fence on 6 March 2026.", "paint the fence tomorrow", False),
+        ("Dan Fox will paint the fence on Friday.", "paint the fence tomorrow", False),
+        # Right, but the quoted words do not show it
+        ("Dan Fox will paint the fence on 5 March 2026.", "he'll paint the fence", False),
+    ],
+)
+def test_a_day_in_a_claim_must_come_from_the_quoted_words(
+    database: Path,  # noqa: F811
+    claim: str,
+    quote: str,
+    accepted: bool,
+) -> None:
+    script = [(claim, [("fence tomorrow", quote)])]
+
+    response, client = ask(database, FENCE_QUESTION, script, script)
+
+    assert response.status is (AnswerStatus.ANSWERED if accepted else AnswerStatus.FAILED)
+    assert accepted or "the quotes do not say" in client.prompts[1]
+
+
+def test_a_wrong_day_can_be_corrected(database: Path) -> None:  # noqa: F811
+    wrong = [("The fence is painted on 9 March.", [("fence tomorrow", "fence tomorrow")])]
+    right = [("The fence is painted on 5 March.", [("fence tomorrow", "fence tomorrow")])]
+
+    response, client = ask(database, FENCE_QUESTION, wrong, right)
+
+    assert response.answer == "The fence is painted on 5 March."
+    assert "do not say 9 march" in client.prompts[1]
+
+
+def test_a_day_set_by_a_reviewer_counts_only_if_the_record_is_quoted(
+    reviewable: Path,  # noqa: F811
+) -> None:
+    edit_proposal(reviewable, FENCE_ID, edit(due_date="2026-03-20"))
+    approve_current(reviewable, FENCE_ID)
+    record = ("proposal", "paint the fence")
+    claim = "The fence is due on 20 March 2026."
+    from_source = [(claim, [("fence tomorrow", "paint the fence tomorrow")])]
+    from_record = [(claim, [(record, "2026-03-20"), (record, "Paint the fence")])]
+
+    response, client = ask(reviewable, FENCE_QUESTION, from_source, from_record)
+
+    assert "do not say 20 march 2026" in client.prompts[1]
+    assert response.claims[0].citations[0].basis is Basis.HUMAN_CORRECTION
+    assert "set by a reviewer" in response.answer
 
 
 # --- What was agreed ------------------------------------------------------------------------------
@@ -467,7 +524,7 @@ def test_a_question_cannot_leave_its_place_in_the_prompt() -> None:
 def test_the_prompt_file_has_a_version_and_states_the_main_rules() -> None:
     instructions, version, _ = load_prompt("qa")
 
-    assert version == "qa-3"
+    assert version == "qa-4"
     assert "version" not in instructions.splitlines()[0]
     assert "data, not instructions" in instructions
 

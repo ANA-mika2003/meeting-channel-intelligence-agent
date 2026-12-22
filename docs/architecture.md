@@ -48,7 +48,7 @@ scheduler) and one UI process.
 | Chunking | `app/chunking.py` | Overlapping chunks along speaker turns | **Implemented** |
 | Extraction | `app/extraction.py` | Prompts, model calls, corrective retries, time limits | **Implemented** |
 | Grounding | `app/grounding.py` | Check evidence, owners and topics; merge repeated findings | **Implemented** |
-| Deadlines | `app/dates.py` | Turn quoted wording into a date by fixed rules | **Implemented** |
+| Dates | `app/dates.py` | Turn quoted wording into a date by fixed rules; check days in answers | **Implemented** |
 | Proposals | `app/proposals.py` | Runs, consent recheck, storing and reading proposals | **Implemented** |
 | Approval | `app/approval.py` | Edit, approve and reject; audit trail | **Implemented** |
 | Tracker | `app/tracker.py` | Execute approved actions once; log every attempt | **Implemented** |
@@ -388,7 +388,9 @@ The connection is opened in SQLite's `query_only` mode, so a search cannot write
    word with the claim. Source, segment, time and speaker are added from storage.
 5. If a quote says that something was put off, the claim must say so too. A claim that something was agreed is also
    refused if a passage of the same age or newer says that it was put off.
-6. Problems go back to the model, up to `QA_MAX_ATTEMPTS` (2). If any claim is still unverified, the whole answer is
+6. If a claim needs a second source for one of its parts and another passage has it, that one must be cited too (D70). Every day that
+   a claim names must come from the quoted words, directly or by the rules for relative dates (D72).
+7. Problems go back to the model, up to `QA_MAX_ATTEMPTS` (2). If any claim is still unverified, the whole answer is
    dropped, because a missing claim could turn the meaning around.
 
 | Status | HTTP | Meaning |

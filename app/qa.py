@@ -14,6 +14,7 @@ from typing import Any
 
 from app.adapters import LLMClient, LLMProviderError, LLMResponseError
 from app.config import Settings
+from app.dates import find_unsupported_days
 from app.extraction import ExtractionLimitError, ModelSession
 from app.grounding import PUT_OFF, content_words, says_put_off
 from app.prompts import load_prompt
@@ -161,9 +162,10 @@ def verify_answer(
 ) -> tuple[list[Claim], list[str]]:
     """Check every citation. Returns the verified claims, and problems worded for the model.
 
-    A verified citation shows that the quoted words are in the source and share their topic with
-    the claim. It does not prove that the claim follows from them. Takes time linear in the length
-    of the cited passages, of which there are at most MAX_CLAIMS * MAX_CITATIONS.
+    A verified citation shows that the quoted words are in the source, share their topic with the
+    claim and give every day that it names. It does not prove that the claim follows from them.
+    Takes time linear in the length of the cited passages, of which there are at most
+    MAX_CLAIMS * MAX_CITATIONS.
     """
     if len(answer.claims) > MAX_CLAIMS:
         return [], [f"- There are more than {MAX_CLAIMS} claims."]
@@ -183,6 +185,11 @@ def verify_answer(
             problems.append(
                 f"- Claim {number}: passage {ignored} says that this was put off later. Take that "
                 "into account."
+            )
+        if days := _find_unsupported_days(claim, citations):
+            problems.append(
+                f"- Claim {number}: the quotes do not say {', '.join(days)}. Quote the words that "
+                "give the date, or name no date that the quotes do not give."
             )
         if partner := _find_missing_source(claim, citations, passages):
             problems.append(
@@ -235,6 +242,19 @@ def _verify_citation(
         message_id=passage.message_id,
         approved_record=record,
         record_excerpt=excerpt,
+    )
+
+
+def _find_unsupported_days(claim: ModelClaim, citations: list[Citation]) -> list[str]:
+    """Return the days that the claim names, but not the cited words of a source or a record."""
+    if not citations:
+        return []  # already refused for another reason
+    return find_unsupported_days(
+        claim.text,
+        [
+            (cited.record_excerpt or cited.quote, datetime.fromisoformat(cited.spoken_at).date())
+            for cited in citations
+        ],
     )
 
 

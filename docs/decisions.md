@@ -303,6 +303,16 @@ same kinds of difficulty and with traps for overcorrection: suggestions, finishe
 and a question that needs only one source. The cases were written before the first run by the same AI assistant as the fixes. That run was refused by the overloaded
 model ([report](../evaluation/results/flash_lite_run_2_2026-12-22.md)), so D68 to D70 are tested offline only.
 
+**D72. A day in an answer has to come from the cited words.** The acceptance audit showed that an answer could name the 18th
+with a genuine quote that says the eleventh. Now every day named in a claim must be in a quote in any format ("11 January",
+"the eleventh", "2027-01-11"), be what a quote means by the rules of D17, counted from the day it was said ("by Thursday"),
+or be the date of the conversation itself. "Next Friday" stays unresolved here too, so an answer may repeat it but not turn it
+into a date. A wrong day goes back to the model once; if it stays, no answer is shown. Only the quoted words count, not the
+rest of the passage, so the reader sees where the date comes from, and a date set by a reviewer is marked as such.
+*Trade-offs:* a right date is refused if the model quotes other words. The date of a conversation is accepted even where a
+claim uses it as a deadline. Months, years and clock times alone, and "the first" to "the third" without a month, are not checked.
+The rule is tested offline only. It accepts all nine claims of the saved live answers.
+
 ## Interpretations of ambiguous requirements
 
 | # | Ambiguity | Interpretation |
@@ -358,7 +368,7 @@ model ([report](../evaluation/results/flash_lite_run_2_2026-12-22.md)), so D68 t
   spaces are not split into words. The weights and limits were chosen while looking at the golden questions, so
   results on new questions may be worse.
 - **Citations:** a literal quote with a shared topic word does not prove that a claim is true. The model can still
-  misread a correct quote, and nothing checks numbers or dates in a claim against it.
+  misread a correct quote or reverse its meaning. Days are checked (D72), but other numbers and clock times are not.
 - **Put-off matters** in answers are recognized by a few English words, such as "parked" or "postponed". "Let's leave it until
   autumn" is not noticed by the rules, only by the model.
 - An approved record that later discussion contradicts is still shown as approved, until a person changes it.
