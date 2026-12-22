@@ -14,6 +14,9 @@ gatherUsageStats = false
 showErrorDetails = "none"
 toolbarMode = "minimal"
 
+[logger]
+hideWelcomeMessage = true  # run.py prints the addresses
+
 [theme]
 base = "light"
 primaryColor = "#1f5fbf"

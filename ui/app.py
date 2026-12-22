@@ -18,6 +18,12 @@ PAGES = (
     ("Daily Digest", pages.digest, ":material/today:"),
 )
 
+# Streamlit would load the image of a named icon or an emoji for the browser tab from the internet.
+ICON = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+    '<path fill="#1f5fbf" d="M4 5h24v17H14l-7 6v-6H4z"/></svg>'
+)
+
 
 @st.cache_resource
 def connect(base_url: str) -> Api:
@@ -26,7 +32,7 @@ def connect(base_url: str) -> Api:
 
 
 def main() -> None:
-    st.set_page_config("Meeting & Channel Intelligence", ":material/forum:", layout="wide")
+    st.set_page_config("Meeting & Channel Intelligence", ICON, layout="wide")
     api = connect(os.environ.get("API_BASE_URL", "http://127.0.0.1:8000"))
     run_job()
     try:

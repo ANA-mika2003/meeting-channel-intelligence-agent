@@ -30,7 +30,7 @@ from tests.test_extraction import NO_LINKS, ScriptedClient, answer
 from tests.test_grounding import FENCE
 from tests.test_proposals import METADATA, PATHS, PUMP, TRANSCRIPT, rows
 from tests.test_qa import PassageClient
-from ui.components import Job, Notice, Session, accept, escape
+from ui.components import Job, Notice, Session, accept, escape, send
 
 FENCE_ID, DECISION_ID, RISK_ID = 1, 2, 3
 
@@ -369,6 +369,39 @@ def test_a_click_during_a_request_is_ignored() -> None:
     assert (state.turn, state.job) == (1, None)
     accept(state, 1, lambda: job)
     assert state.job is job, "a new button works"
+
+
+def test_a_rerun_during_a_request_waits_for_it_instead_of_sending_it_again() -> None:
+    """The server runs the second click in a second thread, which AppTest cannot imitate."""
+    is_sending, may_answer = threading.Event(), threading.Event()
+    sent = []
+
+    def call() -> str:
+        sent.append(1)
+        is_sending.set()
+        may_answer.wait(10)
+        return "stored"
+
+    state = Session()
+    job = Job("x", call, lambda result: Notice("success", result))
+    accept(state, 0, lambda: job)
+    first = threading.Thread(target=send, args=(state,))
+    first.start()
+    assert is_sending.wait(10)
+
+    accept(state, 0, lambda: job)
+    accept(state, 1, lambda: job)
+    second = threading.Thread(target=send, args=(state,))
+    second.start()
+    second.join(0.2)
+    assert second.is_alive(), "it waits, so that it can show the outcome"
+    may_answer.set()
+    first.join(10)
+    second.join(10)
+
+    assert len(sent) == 1
+    assert state.notice == Notice("success", "stored")
+    assert (state.turn, state.job) == (1, None)
 
 
 def test_a_missing_input_uses_up_nothing() -> None:

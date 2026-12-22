@@ -3,6 +3,7 @@
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from threading import Lock
 from typing import Any, NamedTuple
 
 import streamlit as st
@@ -40,6 +41,7 @@ class Session:
     question: str = ""
     answer: Json | None = None
     cursors: dict[str, list[Any]] = field(default_factory=dict)
+    lock: Any = field(default_factory=Lock)  # held while a request is accepted or sent
 
 
 def session() -> Session:
@@ -51,20 +53,46 @@ def session() -> Session:
 # --- Requests -------------------------------------------------------------------------------------
 
 
+# A click during a rerun starts a second thread for the same tab, while the first one may still be
+# waiting for the backend. That is why accepting and sending are protected by a lock.
+
+
 def accept(state: Session, turn: int, prepare: Callable[[], Job | Notice]) -> None:
     """Take on a request, unless its button is from an earlier turn.
 
     A second click on the same button arrives with the old number. So a double click, or a click
     while a request is running, never sends a request twice.
     """
-    if turn != state.turn or state.job is not None:
+    if not state.lock.acquire(blocking=False):
         return
-    prepared = prepare()
-    if isinstance(prepared, Notice):  # an input is missing, so nothing is sent
-        state.notice = prepared
-        return
-    state.turn += 1
-    state.job = prepared
+    try:
+        if turn != state.turn or state.job is not None:
+            return
+        prepared = prepare()
+        if isinstance(prepared, Notice):  # an input is missing, so nothing is sent
+            state.notice = prepared
+            return
+        state.turn += 1
+        state.job = prepared
+    finally:
+        state.lock.release()
+
+
+def send(state: Session) -> None:
+    """Send the accepted request and remember its outcome.
+
+    If another thread is sending it already, this only waits until that has ended. Nothing of
+    Streamlit is used in here, because that could interrupt the thread before the outcome is kept.
+    """
+    with state.lock:
+        if state.job is None:
+            return
+        try:
+            state.notice = state.job.done(state.job.call())
+        except ApiError as error:
+            state.notice = Notice("error", "This did not work.", str(error))
+        finally:
+            state.job = None
 
 
 def request_button(
@@ -89,19 +117,12 @@ def request_button(
 
 
 def run_job() -> None:
-    """Send the accepted request, if there is one, and remember its outcome."""
+    """Send the accepted request, if there is one, and then show the page with its outcome."""
     state = session()
-    if state.job is None:
+    if (job := state.job) is None:
         return
-    with st.spinner(state.job.label):
-        # From here to the end of `finally`, nothing of Streamlit is used that could interrupt.
-        job = state.job
-        try:
-            state.notice = job.done(job.call())
-        except ApiError as error:
-            state.notice = Notice("error", "This did not work.", str(error))
-        finally:
-            state.job = None
+    with st.spinner(job.label):
+        send(state)
     st.rerun()
 
 
