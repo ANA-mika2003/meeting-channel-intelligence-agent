@@ -100,7 +100,8 @@ def test_chat_has_two_project_channels_and_exactly_two_direct_messages() -> None
 
 
 def test_direct_messages_are_excluded_by_type_not_by_missing_consent() -> None:
-    # Consent is true on every channel, so only a channel-type check can keep the DMs out.
+    # Consent is true for the export and every channel, so only a channel-type check keeps DMs out.
+    assert load_chat()["consent"] is True
     assert all(channel["consent"] is True for channel in load_chat()["channels"])
 
 

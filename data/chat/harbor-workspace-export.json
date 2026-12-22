@@ -3,6 +3,7 @@
   "source_type": "chat_export",
   "exported_at": "2026-12-11T18:30:00+05:30",
   "timezone": "Asia/Kolkata",
+  "consent": true,
   "channels": [
     {"channel_id": "harbor-delivery", "name": "Harbor delivery", "channel_type": "project", "consent": true, "members": ["Build Bot", "Daniel Osei", "Mei Lin Tan", "Priya Nair", "Priyanka Rao", "Rohan Kulkarni", "Samira Haddad", "Tomas Varga"]},
     {"channel_id": "meridian-rollout", "name": "Meridian rollout", "channel_type": "project", "consent": true, "members": ["Daniel Osei", "Hannah Whitlock", "Marek Nowak", "Olu Adeyemi", "Priya Nair", "Samira Haddad"]},

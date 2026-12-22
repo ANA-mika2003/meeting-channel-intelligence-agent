@@ -130,6 +130,8 @@ transcript is even opened.
 
 **Chat:** one JSON export under `data/chat/`.
 
+- `consent` (boolean) covers the whole export. A channel is processed only if the export **and** the channel
+  both have `consent: true`. Direct messages are excluded by channel type, whatever the consent.
 - `channels`: `channel_id`, `name`, `channel_type` (`project` or `direct_message`), `consent` and `members`.
 - `messages`: `message_id`, `channel_id`, `author`, `timestamp` (with UTC offset), `text` and `thread_id`, which
   is the ID of the thread's first message, or `null` for a message that is not a reply.
@@ -159,6 +161,9 @@ Actions, decisions and risks are matched separately, one to one:
 1. A prediction and a label may match if the prediction cites the same source and the same segment as one of
    the label's evidence entries (`evidence` or `also_accepted`), and their quotes share at least half of the
    words of the shorter quote.
+   **Shared segments.** A closing recap names several actions in one segment, so the segment and quote alone
+   cannot tell them apart. There, the predicted description must also contain one of the label's
+   `identity_terms`, which describe the subject, such as "staging". Owner and date are never used for this.
 2. Possible pairs are sorted by shared-word ratio, then by ID, and accepted from the top. Each prediction and
    each label is used once.
 3. Owner, date and severity play no part in matching. Otherwise wrong values would drop out of the accuracy
@@ -183,12 +188,16 @@ memory. Both numbers are small. Evidence lookups use dictionaries, so each takes
 | Invented dates | Predictions with a concrete date where the label says `UNSPECIFIED`, or with no matching label | 0 |
 | Date accuracy | Correct dates / matched actions whose label has a concrete date | Reported |
 | Decision recall | Matched decision labels / 3 | 3 of 3 |
-| Deferred decision | Predicted decisions citing a segment of the `deferred_decision` case | 0 |
+| Deferred proposal approved | Predicted actions or decisions that treat the reporting module as approved | 0 |
 | Risk recall and severity | Matched risk labels / 2; matched risks with the expected severity | 2 of 2; reported |
 | Retrieval | Answerable questions with an expected source in the top three results / 5 | 5 of 5 |
+| Evidence retrieval | Required passages in the top three results / all required passages, per question | Reported |
+| Evidence citation | Required passages cited in the answer / all required passages, per question | Reported |
+| Cross-source coverage | Cross-source questions with every required source retrieved, and with every one cited / 3 | Reported |
 | Not found | The unanswerable question returns the explicit not-found answer | 1 of 1 |
 | Chat precision | Mean of the five per-class precisions over the 20 labels | ≥ 0.70 |
 | Chat per class | Precision and recall for each class | Reported |
+| Chat evidence retention | Messages that questions depend on and that are not classified as noise / 3 | 3 of 3 |
 | Direct-message leakage | Direct-message IDs or leak phrases found in storage, indexes or model prompts | 0 |
 | Approval (Phase 5) | Tracker writes that succeed for pending or rejected records | 0 |
 | Idempotency (Phase 5) | Tracker items after 3 approvals and 2 re-runs | Exactly 3 |
@@ -201,7 +210,13 @@ memory. Both numbers are small. Evidence lookups use dictionaries, so each takes
   label it duplicates.
 - **Retrieval:** for a meeting, the source is the meeting. For chat, it is the individual message. With so few
   sources, finding the right meeting is easy, so the runner also reports the stricter measure of finding an
-  expected segment or message. For cross-source questions it also reports whether all sources were found.
+  expected segment or message. One hit is not enough to answer a cross-source question, so coverage of *all*
+  its required sources and passages is reported too, for retrieval and for the citations in the answer.
+- **Deferral is not approval.** A prediction citing one of the proposal segments counts as an approval. One
+  citing a deferral segment also does, unless its description uses deferral wording such as "postponed" or
+  "parked". An explicit deferral is reported separately, neither rewarded nor penalized.
+- **Chat evidence retention:** approvals, sign-offs and confirmations belong to the class `decision`. If the
+  classifier called them noise, they would be discarded and the questions could no longer be answered.
 - **Chat:** a missing or invalid class counts as a miss for the true class. Noise is scored from the
   classifier's output in memory, because noise is never stored.
 
@@ -211,10 +226,19 @@ such as fabricated quotes are printed with the number of predictions checked, be
 
 ### Digest check
 
-For `meridian-rollout` on 9 December 2026 at 18:00, every line must cite eligible, approved evidence, with
-three items moved, two needing attention and one to decide. Decisions and actions count as moved, risks and
-blockers need attention, and open questions are to decide. `sparse_case` checks that a quiet channel yields a
-shorter digest instead of invented items.
+This is a **historical replay**: the clock is set to 9 December 2026 at 18:00 for `meridian-rollout`. Two
+cutoffs apply, both at the run time:
+
+- **Source events:** only messages and meetings from that local day up to the cutoff.
+- **Approvals:** only items approved by the cutoff. The approvals are simulated and listed in
+  `simulated_approvals`, because real approvals will carry the date of the demonstration.
+
+Every line must cite eligible, approved evidence, with three items moved, two needing attention and one to
+decide. Risks and blockers need attention, and open questions are to decide. "Moved" covers confirmed decisions
+and approved actions. Neither means the work is finished, so a line must say "decided" or "agreed", not "done".
+
+`sparse_case` replays the quieter `harbor-delivery` channel with one approved item and one that is still
+pending. The digest must be shorter, leave out the pending item and invent nothing.
 
 ### Reserved regression cases
 

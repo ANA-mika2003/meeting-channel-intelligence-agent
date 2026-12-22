@@ -3,7 +3,8 @@
   "provenance": {
     "method": "Written with an AI assistant (Claude Code) together with the synthetic sources, by reading them. No output from the application's model was used.",
     "review_status": "pending_project_owner_review",
-    "human_reviewed": false
+    "human_reviewed": false,
+    "independent_ai_review": "The project owner reports that an independent AI review accepted the labels and evidence. That is not human verification."
   },
   "usage": "Evaluation and tests only. Never load this file from seeding, ingestion, extraction, retrieval or any other application code.",
   "expected_ingestion": {
@@ -34,6 +35,10 @@
           "quote": "Priyanka, the duplicate booking fix, in review by Thursday."
         }
       ],
+      "identity_terms": [
+        "duplicate",
+        "double booking"
+      ],
       "open_questions": [],
       "note": "Priyanka Rao, not Priya Nair. Repeated in the closing recap."
     },
@@ -58,6 +63,10 @@
           "quote": "Tomas, the new slot picker designs, Wednesday."
         }
       ],
+      "identity_terms": [
+        "slot picker",
+        "design"
+      ],
       "open_questions": [],
       "note": "Stated by Samira Haddad on behalf of Tomas Varga, who never speaks."
     },
@@ -81,6 +90,10 @@
           "speaker": "Priya Nair",
           "quote": "Daniel, the filter behind the flag by the eighteenth."
         }
+      ],
+      "identity_terms": [
+        "filter",
+        "feature flag"
       ],
       "open_questions": []
     },
@@ -138,6 +151,9 @@
           "quote": "Rohan, the separate staging database, no date yet."
         }
       ],
+      "identity_terms": [
+        "staging"
+      ],
       "open_questions": [
         {
           "field": "due_date",
@@ -167,7 +183,12 @@
           "quote": "Mei Lin, the regression checklist, end of next week."
         }
       ],
-      "open_questions": []
+      "identity_terms": [
+        "checklist",
+        "regression"
+      ],
+      "open_questions": [],
+      "note": "Business weeks run Monday to Friday, so the end of next week is Friday 18 December, not Sunday."
     },
     {
       "id": "action-07",
@@ -206,6 +227,9 @@
           "speaker": "Hannah Whitlock",
           "quote": "the revised plan comes from Priya on Monday"
         }
+      ],
+      "identity_terms": [
+        "plan"
       ],
       "open_questions": [],
       "note": "The coming Monday, not Monday 11 January, which is mentioned just before."
@@ -248,6 +272,9 @@
           "quote": "Olu puts the firewall request in tomorrow."
         }
       ],
+      "identity_terms": [
+        "firewall"
+      ],
       "open_questions": []
     },
     {
@@ -270,6 +297,9 @@
           "speaker": "Hannah Whitlock",
           "quote": "The user list comes from me on Friday"
         }
+      ],
+      "identity_terms": [
+        "user list"
       ],
       "open_questions": []
     },
@@ -525,7 +555,7 @@
         "action",
         "decision"
       ],
-      "reason": "Adding the reporting module to the sprint is proposed, welcomed and then postponed, so nothing was decided",
+      "reason": "Adding the reporting module to the sprint is proposed and welcomed, but never approved",
       "evidence": [
         {
           "source_id": "mtg-2026-12-07-sprint-planning",
@@ -544,20 +574,34 @@
           "timestamp": "00:11:47",
           "speaker": "Priya Nair",
           "quote": "I do like the idea."
-        },
-        {
-          "source_id": "mtg-2026-12-07-sprint-planning",
-          "timestamp": "00:12:06",
-          "speaker": "Priya Nair",
-          "quote": "Let's not commit to it today. The reporting module stays parked until the pilot has given us some real numbers"
-        },
-        {
-          "source_id": "mtg-2026-12-09-client-status",
-          "timestamp": "00:02:18",
-          "speaker": "Priya Nair",
-          "quote": "The reporting side is parked until there's real pilot data to put in it."
         }
-      ]
+      ],
+      "forbidden_claim": "The reporting module was approved for the sprint, or someone committed to building it",
+      "explicit_deferral": {
+        "what": "The reporting module is postponed until the pilot has produced real data",
+        "treatment": "Not an approval. Reported separately, neither rewarded nor penalized.",
+        "wording_must_include_one_of": [
+          "defer",
+          "postpone",
+          "park",
+          "on hold",
+          "not commit"
+        ],
+        "evidence": [
+          {
+            "source_id": "mtg-2026-12-07-sprint-planning",
+            "timestamp": "00:12:06",
+            "speaker": "Priya Nair",
+            "quote": "Let's not commit to it today. The reporting module stays parked until the pilot has given us some real numbers"
+          },
+          {
+            "source_id": "mtg-2026-12-09-client-status",
+            "timestamp": "00:02:18",
+            "speaker": "Priya Nair",
+            "quote": "The reporting side is parked until there's real pilot data to put in it."
+          }
+        ]
+      }
     },
     {
       "id": "negative-02",
@@ -661,7 +705,7 @@
       "id": "borderline-01",
       "type": "decision",
       "what": "Train the shift leads first and let them train everyone else",
-      "reason": "The approach is proposed and accepted, but never stated as a decision. A prediction here is neither rewarded nor penalized, and is reported separately.",
+      "reason": "The approach is proposed and accepted, but never stated as a decision. It is an acceptable extra decision, reported separately, and does not count toward the three required decisions.",
       "evidence": [
         {
           "source_id": "mtg-2026-12-09-client-status",
@@ -919,6 +963,32 @@
       "label": "request"
     }
   ],
+  "chat_evidence_retention": {
+    "rule": "Never classify these messages as noise, because noise is discarded and the questions would lose their evidence. Decisions include approvals, sign-offs and confirmations.",
+    "messages": [
+      {
+        "message_id": "hd-0024",
+        "expected_label": "decision",
+        "needed_by": [
+          "qa-05"
+        ]
+      },
+      {
+        "message_id": "mr-0030",
+        "expected_label": "decision",
+        "needed_by": [
+          "qa-02"
+        ]
+      },
+      {
+        "message_id": "mr-0034",
+        "expected_label": "decision",
+        "needed_by": [
+          "qa-04"
+        ]
+      }
+    ]
+  },
   "direct_message_exclusion": {
     "channel_id": "dm-hannah-priya",
     "message_ids": [
@@ -934,16 +1004,40 @@
     "channel_id": "meridian-rollout",
     "run_at": "2026-12-09T18:00:00+05:30",
     "timezone": "Asia/Kolkata",
+    "mode": "historical_replay",
+    "source_event_cutoff": "2026-12-09T18:00:00+05:30",
+    "approval_cutoff": "2026-12-09T18:00:00+05:30",
+    "simulated_approvals": {
+      "approved_at": "2026-12-09T17:45:00+05:30",
+      "golden_ids": [
+        "decision-03",
+        "risk-02",
+        "action-08",
+        "action-09",
+        "action-10",
+        "action-11",
+        "action-12",
+        "action-13",
+        "action-14"
+      ],
+      "message_ids": [
+        "mr-0017",
+        "mr-0018",
+        "mr-0022",
+        "mr-0024",
+        "mr-0027"
+      ]
+    },
     "required_counts": {
       "moved": 3,
       "needs_attention": 2,
       "to_decide": 1
     },
-    "assumption": "Every eligible item has been approved before the run. Anything still pending or rejected must be absent.",
     "expected": {
       "moved": [
         {
-          "what": "The pilot moves to Monday 11 January",
+          "what": "Decided: the pilot will go live on Monday 11 January instead of 5 January",
+          "status": "confirmed_decision",
           "golden_id": "decision-03",
           "evidence": {
             "source_id": "mtg-2026-12-09-client-status",
@@ -953,7 +1047,8 @@
           }
         },
         {
-          "what": "Gate tablets are mounted on the wall at both gates",
+          "what": "Decided: gate tablets will be mounted on the wall at both gates",
+          "status": "confirmed_decision",
           "evidence": {
             "source_id": "chat-2026-12-11-harbor-workspace",
             "message_id": "mr-0017",
@@ -962,7 +1057,8 @@
           }
         },
         {
-          "what": "Drivers check in with their booking reference at both depots",
+          "what": "Decided: drivers will check in with their booking reference at both depots",
+          "status": "confirmed_decision",
           "evidence": {
             "source_id": "chat-2026-12-11-harbor-workspace",
             "message_id": "mr-0022",
@@ -973,14 +1069,22 @@
       ],
       "needs_attention": [
         {
-          "what": "The firewall approver goes on leave on the 18th",
+          "what": "Only one person can approve the scanner firewall rule, and he is on leave from the 18th",
           "golden_id": "risk-02",
           "evidence": {
             "source_id": "mtg-2026-12-09-client-status",
             "timestamp": "00:05:11",
             "speaker": "Olu Adeyemi",
             "quote": "He's the only one who can approve it. If it isn't signed off before he goes, the scanners can't reach Harbor and there is no pilot on the eleventh."
-          }
+          },
+          "supporting_evidence": [
+            {
+              "source_id": "mtg-2026-12-09-client-status",
+              "timestamp": "00:04:48",
+              "speaker": "Olu Adeyemi",
+              "quote": "Victor's on leave from the eighteenth until the middle of January"
+            }
+          ]
         },
         {
           "what": "Test tablets cannot join the Rotterdam wifi",
@@ -1048,6 +1152,18 @@
     "sparse_case": {
       "channel_id": "harbor-delivery",
       "run_at": "2026-12-09T18:00:00+05:30",
+      "source_event_cutoff": "2026-12-09T18:00:00+05:30",
+      "approval_cutoff": "2026-12-09T18:00:00+05:30",
+      "simulated_approvals": {
+        "approved_at": "2026-12-09T17:45:00+05:30",
+        "golden_ids": [],
+        "message_ids": [
+          "hd-0039"
+        ]
+      },
+      "pending_message_ids": [
+        "hd-0036"
+      ],
       "eligible": {
         "moved": [],
         "needs_attention": [],

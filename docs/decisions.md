@@ -69,13 +69,15 @@ client is built for each call (about 0.3 seconds).
 transcript is never opened. With a single file, the content would have to be parsed to find the consent flag.
 
 **D15. Golden labels are written from the sources, before any extraction exists.** They were produced with an AI
-assistant and **have not been reviewed by a person yet**. The same assistant wrote the conversations and the
+assistant and **have not been reviewed by a person yet**. An independent AI review accepted them, which is
+not human verification. The same assistant wrote the conversations and the
 labels, so both may share blind spots, and scores could look better than on real meetings. The labels
 live in `data/golden.json`, which only tests and evaluation may read.
 
 **D16. Matching ignores owner, date and severity, and is one to one.** See the
 [evaluation contract](architecture.md#evaluation-contract). Matching on those fields would hide errors, and
-allowing repeats would let duplicates raise recall.
+allowing repeats would let duplicates raise recall. Actions named together in one recap are told apart by
+subject, never by owner or date.
 
 **D17. Relative dates.** They are resolved against the meeting's local date, never today's date:
 
@@ -83,7 +85,7 @@ allowing repeats would let duplicates raise recall.
 |---|---|
 | "today", "tomorrow (morning)" | The meeting date, or the day after |
 | "by Thursday" | The next such weekday strictly after the meeting date |
-| "end of next week" | Friday of the following week |
+| "end of next week" | Friday of the following week, because business weeks run Monday to Friday |
 | "by the eighteenth" | The next such day of the month, on or after the meeting date |
 | "sometime next week" | `UNSPECIFIED`: too vague |
 | "before we touch production" | `UNSPECIFIED`: depends on an event |
@@ -105,8 +107,9 @@ speaker mentions a workaround. *Low:* inconvenience only. The label must be just
 | A5 | Two direct-message *records* in one place, a direct-message *thread* in another | One direct-message channel containing at least two messages; all are excluded |
 | A6 | Approver identity is required, but authentication is out of scope | A self-declared approver name is recorded for audit |
 | A7 | A source can lack consent and also be malformed | Consent is checked first, so nothing is parsed without it |
-| A8 | A deferral can itself be called a decision ("we decided to defer") | The deferred proposal never becomes a decision record. Question answering can still explain that it was postponed |
+| A8 | A deferral can itself be called a decision ("we decided to defer") | Approving the deferred proposal is always wrong. An explicit "postponed" record is reported separately, because a strict reading of the brief would keep it out of the decision log too |
 | A9 | The brief does not define which messages belong to a day's digest | Same local calendar day in the channel's timezone, up to the run time. Messages sent after the run need a rule in Phase 8 |
+| A10 | Consent could apply to a chat export or to each channel | Both must be `true`. Direct messages are excluded even then |
 
 ## Assumptions
 
