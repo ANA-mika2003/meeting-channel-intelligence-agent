@@ -9,7 +9,7 @@ import pytest
 from app.adapters import LLMProviderError
 from app.config import load_settings
 from app.db import connect, initialize_database
-from app.schemas import ModelAnswer, QuestionResponse
+from app.schemas import ModelAnswer, Passage, QuestionResponse, RankedSource, SearchResult
 from evaluation import questions, run_eval, signals
 from evaluation.scoring import (
     Metric,
@@ -235,6 +235,7 @@ def test_the_runner_scores_the_real_pipeline_and_reports_failures_honestly(
     assert metrics["Action recall"]["value"] == "0.00 (0 of 14)"
     assert metrics["Invalid quotes in raw model output"]["value"].startswith("1 (of 1 quotes")
     assert metrics["Fabricated quotes in stored proposals"]["met"] is False, "0 of 0 proves nothing"
+    assert not any(metric["met"] for metric in report["metrics"]), "incomplete meets no target"
     assert "INCOMPLETE" in capsys.readouterr().out
     assert "**Incomplete:**" in (tmp_path / "results/extraction_test.md").read_text("utf-8")
 
@@ -362,6 +363,28 @@ def test_retrieval_covers_the_evidence_of_all_answerable_questions(
     assert metrics["Cross-source questions, all passages retrieved"]["met"] is True
     assert "This is not a measurement of M9" in text
     assert "none, every message kept" in report["setup"]["chat classified by"]
+
+
+def test_source_and_passage_ranks_are_independent() -> None:
+    def passage(rank: int, source_id: str, time: str) -> Passage:
+        origin = {"source_title": "x", "segment_id": "x", "spoken_at": "x", "speaker": "x"}
+        kind = {"rank": rank, "score": 0, "record_type": "segment", "text": "x"}
+        return Passage(source_id=source_id, timestamp=time, **origin, **kind)
+
+    # The expected passage is only the fifth, but its meeting is the second distinct source.
+    [case] = [case for case in CASES if case.id == "qa-01"]
+    [(meeting, time)] = case.required
+    passages = [passage(n, CHAT, f"00:00:0{n}") for n in range(1, 5)] + [passage(5, meeting, time)]
+    found = [RankedSource(rank=n, source_id=s, title="x") for n, s in ((1, CHAT), (2, meeting))]
+    results = {case.id: SearchResult(sources=found, passages=passages)}
+
+    result = values(questions.score_retrieval([case], results))
+
+    assert result["Correct source ID in the top 3 distinct source IDs"] == (
+        "1 of 1 questions",
+        True,
+    )
+    assert result["Required passages in the top 3 passages"][0] == "0 of 1 passages"
 
 
 class WholeModel(SortingClient):

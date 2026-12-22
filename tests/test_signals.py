@@ -524,15 +524,15 @@ def test_a_message_is_found_with_its_channel_author_and_time(database: Path) -> 
     assert (passage.source_id, passage.source_title) == (SOURCE, "Chat channel tools")
     assert (passage.speaker, passage.text) == ("Bo Chen", "Can you order a new blade?")
     assert passage.timestamp == passage.spoken_at == "2026-03-02T09:04:00+00:00"
-    assert result.sources[0].message_id == "m-004"
 
 
-def test_every_message_is_a_source_of_its_own(database: Path) -> None:  # noqa: F811
+def test_messages_of_one_export_are_one_source(database: Path) -> None:  # noqa: F811
     upload(database)
 
-    sources = search(database, "blade grass beans").sources
+    result = search(database, "blade grass beans")
 
-    assert {source.message_id for source in sources} == {"m-001", "m-003", "m-004"}
+    assert {passage.message_id for passage in result.passages} == {"m-001", "m-003", "m-004"}
+    assert [(source.rank, source.source_id) for source in result.sources] == [(1, SOURCE)]
 
 
 def test_a_reply_is_found_by_the_topic_of_its_thread(database: Path) -> None:  # noqa: F811

@@ -358,7 +358,8 @@ Neighbouring text only helps to find a turn. It is not shown as part of it and c
    the current one. Text, speaker and time are read from the stored source, not from the index.
 4. The best 20 passages are returned, cut to 1000 characters. If they come from fewer than three meetings or exports, the
    best passages of the next ones are added, so one long meeting cannot hide the others.
-5. Sources are ranked by their best passage. For chat, each message is a source of its own.
+5. Sources are ranked separately: each distinct source ID, which is a meeting or a chat export, appears once, at the
+   position of its best passage. The third source can therefore come from the sixth passage.
 
 A chat message that nobody has reviewed can be cited, but only as `discussion`.
 
@@ -445,7 +446,8 @@ memory. Both numbers are small. Evidence lookups use dictionaries, so each takes
 | Decision recall | Matched decision labels / 3 | 3 of 3 |
 | Deferred proposal approved | Predicted actions or decisions that treat the reporting module as approved | 0 |
 | Risk recall and severity | Matched risk labels / 2; matched risks with the expected severity | 2 of 2; reported |
-| Retrieval | Answerable questions with an expected source in the top three results / 5 | 5 of 5 |
+| Retrieval | Answerable questions with an expected source ID among the first three *distinct* source IDs / 5 | 5 of 5 |
+| Exact retrieval | The same, but each chat message counts as a source of its own | Reported |
 | Evidence retrieval | Required passages in the top three results / all required passages, per question | Reported |
 | Evidence citation | Required passages cited in the answer / all required passages, per question | Reported |
 | Cross-source coverage | Cross-source questions with every required source retrieved, and with every one cited / 3 | Reported |
@@ -463,9 +465,11 @@ memory. Both numbers are small. Evidence lookups use dictionaries, so each takes
   how often the check was needed. Comparison is exact: no trimming, case folding or fuzzy matching.
 - **Invented dates** are deliberately strict: a dated false positive counts, but a duplicate is compared with the
   label it duplicates.
-- **Retrieval:** for a meeting, the source is the meeting. For chat, it is the individual message. With so few
-  sources, finding the right meeting is easy, so the runner also reports the stricter measure of finding an
-  expected segment or message. One hit is not enough to answer a cross-source question, so coverage of *all*
+- **Retrieval:** a source is what has a source ID: a meeting or a chat export. Source IDs are ranked without repeats and
+  independently of the ranks of the passages. The sample data has only three sources, so this target is easy to meet
+  and shows little. The runner therefore also reports two stricter figures: with each chat message as a source of its
+  own, and for the exact segment or message. *Changed on 2026-12-22 by the project owner's decision, after the first
+  measurement:* until then, the target itself used single chat messages, and 4 of 5 questions met it. One hit is not enough to answer a cross-source question, so coverage of *all*
   its required sources and passages is reported too, for retrieval and for the citations in the answer.
 - **Deferral is not approval.** A prediction citing one of the proposal segments counts as an approval. One
   citing a deferral segment also does, unless its description uses deferral wording such as "postponed" or

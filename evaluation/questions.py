@@ -68,8 +68,8 @@ def place_of(item: Passage | Citation) -> Place:
     return item.source_id, item.message_id or item.timestamp
 
 
-def source_of(place: Place) -> Place:
-    """Return what counts as the source: the whole meeting, but the single chat message."""
+def meeting_or_message(place: Place) -> Place:
+    """Return the whole meeting, but the single message of a chat."""
     source_id, position = place
     return (source_id, "") if source_id != load_chat()["source_id"] else place
 
@@ -94,7 +94,8 @@ def _coverage_metrics(
         _count(
             f"Cross-source questions, all sources {what}",
             sum(
-                set(map(source_of, case.required)) <= set(map(source_of, found[case.id]))
+                set(map(meeting_or_message, case.required))
+                <= set(map(meeting_or_message, found[case.id]))
                 for case in across
             ),
             len(across),
@@ -112,18 +113,36 @@ def _coverage_metrics(
 def score_retrieval(cases: Sequence[Case], results: Mapping[str, SearchResult]) -> list[Metric]:
     """Score what the search found, whatever a model would make of it."""
     answerable = [case for case in cases if case.answerable]
-    hits = sum(
+    # Distinct source IDs have their own ranking. It does not depend on which passages come first.
+    source_hits = sum(
         bool(
-            set(map(source_of, case.required))
-            & {(s.source_id, s.message_id or "") for s in results[case.id].sources[:TOP]}
+            {source_id for source_id, _ in case.required}
+            & {source.source_id for source in results[case.id].sources[:TOP]}
         )
         for case in answerable
     )
     every = {name: list(map(place_of, result.passages)) for name, result in results.items()}
     required = [(case, place) for case in cases for place in case.required]
     top = sum(place in every[case.id][:TOP] for case, place in required)
+    exact_hits = sum(
+        not set(map(meeting_or_message, case.required)).isdisjoint(
+            list(dict.fromkeys(map(meeting_or_message, every[case.id])))[:TOP]
+        )
+        for case in answerable
+    )
     return [
-        _count(f"Correct source in the top {TOP}", hits, len(answerable), "questions"),
+        _count(
+            f"Correct source ID in the top {TOP} distinct source IDs",
+            source_hits,
+            len(answerable),
+            "questions",
+        ),
+        Metric(
+            f"Stricter: expected meeting or single message in the top {TOP}",
+            f"{exact_hits} of {len(answerable)} questions",
+            "reported",
+            None,
+        ),
         Metric(
             f"Required passages in the top {TOP} passages",
             f"{top} of {len(required)} passages",
@@ -252,7 +271,10 @@ def measure_questions(name: str, suite: str, database: Path, results_folder: Pat
 
     notes = [
         f"Measured {datetime.now(UTC).isoformat(timespec='seconds')} on {len(sources) - 1} "
-        f"meetings and {kept} chat messages, without approved records."
+        f"meetings and {kept} chat messages, without approved records.",
+        f"There are only {len(sources)} distinct sources, so the top {TOP} source IDs can contain "
+        "all of them. That figure shows little more than that the source was found. The stricter "
+        "figures say more about the ranking.",
     ]
     if unclassified:
         notes.append(

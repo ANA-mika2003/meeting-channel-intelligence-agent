@@ -635,12 +635,14 @@ class Passage(BaseModel):
 
 
 class RankedSource(BaseModel):
-    """A meeting or a single chat message, at the position of its best passage."""
+    """A distinct source, which is a meeting or a chat export, ranked by its best passage.
+
+    This rank is not that of a passage: the third source can come from the sixth passage.
+    """
 
     rank: int
     source_id: str
     title: str
-    message_id: str | None = None
 
 
 class SearchResult(BaseModel):

@@ -211,8 +211,12 @@ a reviewer a moment and wrong noise is lost. *Trade-off:* this can lower the pre
 
 **D52. 20 passages instead of 12.** With chat, one needed passage was at place 17, behind bot messages such as "Build
 #1482 passed" for a question with the word "build". This was again chosen while looking at the golden questions. The
-ranking weights were left alone, although one question misses its target: fitting them to six questions would prove
-nothing.
+ranking weights were left alone, although one question misses the stricter source figure: fitting them to six
+questions would prove nothing.
+
+**D53. Source rank and passage rank are separate.** The workbook asks for the correct *source* in the top three, and it
+distinguishes source IDs from message IDs. So distinct source IDs are ranked. *Trade-off:* with three sources in the
+sample data the target is nearly always met, which is why the stricter figures are reported next to it.
 
 ## Interpretations of ambiguous requirements
 

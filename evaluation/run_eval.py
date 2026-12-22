@@ -290,6 +290,8 @@ def main() -> int:
     calls = load_calls(database)
     metrics, details = build_details([as_prediction(p) for p in proposals], runs)
     metrics += quote_metrics(check_stored_quotes(proposals), check_raw_quotes(calls))
+    if not complete:  # what was not processed could still break a target
+        metrics = [m._replace(met=None) if m.met else m for m in metrics]
     latencies = [call["latency_ms"] / 1000 for call in calls]
     report = {
         "name": options.name,

@@ -137,18 +137,16 @@ def search(database_path: Path, question: str) -> SearchResult:
             (*COLUMN_WEIGHTS, query, MAX_PASSAGES, MAX_PASSAGES + MIN_SOURCES),
         ).fetchall()
         passages: list[Passage] = []
-        # The source of a chat passage is the single message, not the whole export.
-        sources: dict[tuple[str, str | None], str] = {}
+        titles: dict[str, str] = {}  # of the distinct sources, in the order of their best passage
         for hit in hits:
-            if len(passages) >= MAX_PASSAGES and len({s for s, _ in sources}) >= MIN_SOURCES:
+            if len(passages) >= MAX_PASSAGES and len(titles) >= MIN_SOURCES:
                 break
-            passage = _load_passage(connection, hit, len(passages) + 1, terms)
-            sources.setdefault((passage.source_id, passage.message_id), passage.source_title)
-            passages.append(passage)
+            titles.setdefault(hit["source_id"], hit["title"])
+            passages.append(_load_passage(connection, hit, len(passages) + 1, terms))
     return SearchResult(
         sources=[
-            RankedSource(rank=rank, source_id=source_id, message_id=message_id, title=title)
-            for rank, ((source_id, message_id), title) in enumerate(sources.items(), start=1)
+            RankedSource(rank=rank, source_id=source_id, title=title)
+            for rank, (source_id, title) in enumerate(titles.items(), start=1)
         ],
         passages=passages,
     )
