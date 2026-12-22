@@ -4,9 +4,8 @@ Turns meeting transcripts and chat exports into traceable records. The agent is 
 actions, decisions and risks with verbatim evidence, hold them for human approval, write approved
 actions to a mock tracker, answer questions with citations and produce scheduled digests.
 
-**Current status: Phases 1 to 3. Configuration, a health endpoint, the LLM adapter, the sample data and the
-golden labels exist, and meetings can be ingested (M1, M2). Nothing is extracted yet, and no model quality has
-been measured.** The adapter passed a
+**Current status: Phase 4 in progress. Meetings can be ingested (M1, M2), and extraction (M3 to M5) is implemented,
+but its quality has not been measured yet.** The adapter passed a
 [live connection check](evaluation/results/llm_smoke_2026-12-22.md) on 2026-12-22, after an earlier attempt
 timed out while the model was overloaded.
 
@@ -16,9 +15,9 @@ timed out while the model was overloaded.
 |---|---|---|---|---|
 | M1 | Ingest and normalize a source | MUST | Done | Upload or seed command; text transcripts with JSON metadata only (no audio, VTT or JSON transcripts) |
 | M2 | Consent gate | MUST | Done | For meetings; chat exports follow with M9 |
-| M3 | Extract action items | MUST | Not built | Planned |
-| M4 | Extract decisions | MUST | Not built | Planned |
-| M5 | Extract risks and blockers | SHOULD | Not built | Planned |
+| M3 | Extract action items | MUST | In progress | Implemented, quality not measured yet |
+| M4 | Extract decisions | MUST | In progress | Implemented, quality not measured yet |
+| M5 | Extract risks and blockers | SHOULD | In progress | Implemented, quality not measured yet |
 | M6 | Review and approval queue | MUST | Not built | Planned |
 | M7 | Write approved items to a tracker | MUST | Not built | Planned, against a local mock |
 | M8 | Cross-source question answering | MUST | Not built | Planned |
@@ -80,7 +79,27 @@ This command makes one real request to check the connection. It does not measure
 uv run python -m evaluation.smoke_llm
 ```
 
-## Ingestion API
+## Extract actions, decisions and risks
+
+Start the backend, then ask for a stored source to be processed:
+
+```bash
+curl -X POST http://127.0.0.1:8000/sources/mtg-2026-12-07-sprint-planning/extraction
+curl http://127.0.0.1:8000/proposals
+```
+
+- **Seeding never calls the model**, so seeded meetings need this command. A newly uploaded meeting is extracted
+  within the upload request, if an API key is configured. Its transcript is then **sent to Google**.
+- One request can take several minutes, because the free tier often answers slowly. Clients need a long timeout.
+- The free tier allows 20 model requests per day. Both sample meetings together need at least nine.
+- Repeating the command after success returns the earlier result without calling the model. After a partial or failed
+  run it processes only what is missing.
+- Results are stored as `pending` proposals. Nothing can approve or export them yet.
+
+How chunking, evidence checks and merging work is described in
+[docs/architecture.md](docs/architecture.md#how-extraction-works-implemented).
+
+## API
 
 | Method and path | Purpose |
 |---|---|
@@ -88,6 +107,10 @@ uv run python -m evaluation.smoke_llm
 | `GET /sources` | List stored sources |
 | `GET /sources/{source_id}/segments` | Read the normalized segments of one source |
 | `GET /ingestion-attempts` | See every attempt, including refusals and rejections |
+| `POST /sources/{source_id}/extraction` | Extract from a stored source, or finish an incomplete extraction |
+| `GET /sources/{source_id}/extraction` | See the latest outcome, including failures and findings that were not proposed |
+| `GET /proposals` | List pending proposals with their evidence, optionally for one `source_id` |
+| `GET /proposals/{proposal_id}` | See one proposal with the model's original output |
 
 ```bash
 curl -F "metadata=@meeting.json" -F "transcript=@meeting.txt" http://127.0.0.1:8000/sources/meetings
@@ -121,7 +144,15 @@ review by the project owner**. Only tests and evaluation may read them. Metrics 
 [evaluation contract](docs/architecture.md#evaluation-contract), and date rules are in
 [docs/decisions.md](docs/decisions.md) (D17).
 
-The current tests check that the data is consistent. They do not measure model quality.
+## Evaluate extraction quality
+
+```bash
+uv run python -m evaluation.run_eval --name my-run
+```
+
+This processes both valid sample meetings with the real model in a separate database, compares the stored proposals
+with the golden labels and writes a report to `evaluation/results/`. If the model is unavailable for some parts, the
+command prints how to continue without repeating the finished ones. `uv run pytest` never calls the model.
 
 ## Test and lint
 

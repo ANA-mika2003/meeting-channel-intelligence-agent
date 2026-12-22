@@ -38,13 +38,17 @@ scheduler) and one UI process.
 | Component | Module | Responsibility | Status |
 |---|---|---|---|
 | Configuration | `app/config.py` | Load and validate settings; protect the API key | **Implemented** |
-| API | `app/main.py` | Routing and request validation only | **Implemented:** health and ingestion |
+| API | `app/main.py` | Routing and request validation only | **Implemented:** health, ingestion, extraction, reading proposals |
 | LLM adapter | `app/adapters.py` | Provider-independent structured generation | **Implemented** |
 | File adapters | `app/adapters.py` | Bounded reads of local files and uploads | **Implemented** |
 | Persistence | `app/db.py` | Schema, connections, transactions | **Implemented** for sources, segments and ingestion attempts |
 | Domain schemas | `app/schemas.py` | Pydantic models for records and API payloads | **Implemented** for ingestion |
 | Ingestion | `app/ingestion.py` | Consent gate, parsing, normalization, storage, listings | **Implemented** for meetings |
-| Extraction | `app/extraction.py` | Chunk, extract, verify quotes, retry, deduplicate | Planned |
+| Chunking | `app/chunking.py` | Overlapping chunks along speaker turns | **Implemented** |
+| Extraction | `app/extraction.py` | Prompts, model calls, corrective retries, time limits | **Implemented** |
+| Grounding | `app/grounding.py` | Check evidence, owners and topics; merge repeated findings | **Implemented** |
+| Deadlines | `app/dates.py` | Turn quoted wording into a date by fixed rules | **Implemented** |
+| Proposals | `app/proposals.py` | Runs, consent recheck, storing and reading pending proposals | **Implemented** |
 | Approval | `app/approval.py` | Proposal state machine and audit trail | Planned |
 | Tracker | `app/tracker.py` | Execute approved actions once; log every attempt | Planned |
 | Retrieval | `app/retrieval.py` | FTS5 search and cited answers | Planned |
@@ -143,14 +147,59 @@ or line number, never the content.
 O(s log N) for the index updates in a table of N rows, and duplicate checks are two index lookups. Listings use
 indexed cursors, so a page of *k* rows costs O(log N + k) wherever it is.
 
-## Planned persistence
+## Persistence
 
 A single SQLite file holds sources, segments and ingestion attempts. The schema is in `app/db.py`. Foreign keys
 are switched on for every connection, because SQLite leaves them off by default. Triggers block any change
 to stored evidence.
 
-Later phases will add proposals with revisions, approval events, the tracker write log, chat signals and FTS5
-indexes.
+For extraction it also holds runs, model calls, proposals, revisions and evidence. Later phases will add approval
+events, the tracker write log, chat signals and FTS5 indexes.
+
+What the database itself guarantees for proposals:
+
+- A quote must be a literal part of the cited segment, and the segment must belong to the proposal's source.
+- `pending` is the only status that exists so far.
+- Original model output, evidence, revisions and finished runs cannot be changed or deleted.
+- The same finding cannot be stored twice, and a source can have only one running extraction.
+
+### How extraction works (implemented)
+
+`process_source()` in `app/proposals.py` runs one source from claim to stored result. `POST /sources/{id}/extraction`
+calls it, and so does an upload of a new meeting. **Seeding never does**, so `seed.py` makes no model calls.
+
+1. **Claim.** One write transaction checks consent, refuses if another extraction of the source is running, and
+   finds the parts that earlier runs already processed. If none are left, the earlier run is returned.
+2. **Chunk.** Turns are added in order up to `CHUNK_TARGET_TOKENS` (1500). The next chunk repeats the last turns, up to
+   `CHUNK_OVERLAP_PERCENT` (18%). A turn longer than the overlap is cut at spaces; its parts keep their ID, time and
+   speaker. Tokens are estimated as one per three bytes, which matched Gemini's own count within 2% for both sample
+   transcripts.
+3. **Ask.** Before every call, consent is read from the database again and the prompt length and remaining time are
+   checked. The prompt combines the rules, actions, decisions and risks files. The transcript comes last, as data.
+4. **Check.** Every quote must be in the segment it cites. Speaker and time come from that segment. An owner must be
+   named in the quote or commit themselves in it. Deadlines are quoted by the model and resolved by `app/dates.py`.
+5. **Correct.** Rejected items go back to the model with the reason, up to `EXTRACTION_MAX_ATTEMPTS`. After that, an
+   unsupported owner, deadline, reason or severity becomes `UNSPECIFIED` with an open question. An item without
+   valid evidence of its own is dropped and reported.
+6. **Combine.** Findings from the same words in two chunks are merged by rule. If several chunks had findings, one more
+   call asks which items repeat or overturn each other. Its answers are suggestions: a merge is refused if the
+   owners differ, and only a verified later deferral can overturn a decision.
+7. **Store.** Model answers, pending proposals and the outcome are written in one transaction. Ideas, deferrals and
+   withdrawals are not proposed, but stay in the run with their quotes.
+
+| Outcome | HTTP | Meaning |
+|---|---|---|
+| `succeeded` | 201 | Every chunk processed, proposals stored |
+| `empty` | 201 | Every chunk processed, nothing to propose |
+| `partial` | 201 | Valid proposals stored, but a chunk, an item or the comparison failed. Repeating processes only failed chunks |
+| `failed` | 502 | No chunk could be processed. Repeating starts again |
+| Earlier run | 200 | Already processed; the model was not used |
+
+**Complexity**, for *n* characters, *s* segments, *c* chunks and *k* findings: chunking takes O(n). Checking a finding
+is a dictionary lookup plus a search in one segment; only a wrong segment number triggers a search of the chunk, to
+give a helpful correction. Merging compares only findings that cite the same segment, so it is close to O(k log k)
+for the final sort. There are at most *c* × attempts extraction calls and one comparison, which may itself be
+repeated. The time limit ends a run in `EXTRACTION_DEADLINE_SECONDS`, whatever the length of the meeting.
 
 ## Input formats (sample data)
 
@@ -161,7 +210,8 @@ transcript is even opened.
   offset), `timezone`, `duration_seconds`, `channel_id`, `consent` (boolean) and `participants` (name, role,
   organization).
 - `data/meetings/<source_id>.txt` holds one segment per line in UTF-8: `[HH:MM:SS] Speaker: text`. The time
-  counts from the start of the meeting, increases on every line and identifies the segment. The speaker
+  counts from the start of the meeting and never goes backwards. Several turns may start in the same second, so
+  the segment ID, which contains the line order, identifies a segment, not the time. The speaker
   must be a listed participant.
 
 **Chat:** one JSON export under `data/chat/`.
@@ -183,8 +233,8 @@ A meeting's `channel_id` links it to a chat channel, which is how digests combin
 
 ## Evaluation contract
 
-> The rules are fixed here before any extraction exists. **No model has been evaluated yet.** The runner is
-> planned for the phases that build each capability.
+> The rules were fixed here before any extraction existed. `evaluation/run_eval.py` measures the extraction
+> metrics; retrieval, chat and digest metrics follow with their phases.
 
 The reference is `data/golden.json`: 14 actions, 3 decisions, 2 risks, 6 questions, 20 chat labels, negative
 cases and one digest. Only tests and evaluation may read it. Seeding, ingestion, extraction and retrieval never
@@ -281,7 +331,8 @@ pending. The digest must be shorter, leave out the pending item and invent nothi
 These are not in the sample data and will be small inline test inputs:
 
 - **Empty transcript** (Phase 3): handled with a clear message and no model call.
-- **Transcript with no commitments** (Phase 4): yields zero actions, not an error or an invented item.
+- **Transcript with no commitments** (Phase 4): yields zero actions, not an error or an invented item. Covered
+  by deterministic tests with scripted answers.
 
 ## Roadmap
 

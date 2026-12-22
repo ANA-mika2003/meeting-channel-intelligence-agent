@@ -54,12 +54,12 @@ Sources: [models](https://aistudio.google.com/docs/models),
 [Interactions API](https://aistudio.google.com/docs/interactions-overview).
 
 **D12. Two kinds of retry, kept apart.** The adapter retries temporary provider failures. The
-future extraction service will retry wrong *content*, because only it can explain the mistake to the
+extraction service retries wrong *content*, because only it can explain the mistake to the
 model.
 
 **D13. The adapter owns one bounded retry loop.** The SDK obeyed any `Retry-After`, so one call could block
 for hours, and it did not retry timeouts. SDK retries are now off. The adapter caps each wait at 30 seconds
-and each call at `LLM_DEADLINE_SECONDS` (default 120). A longer `Retry-After` fails at once, because retrying
+and each call at `LLM_DEADLINE_SECONDS` (default 240). A longer `Retry-After` fails at once, because retrying
 early would only be refused again. The deadline uses `asyncio`, since HTTP timeouts restart with every byte
 received: in a local test, a 1.5-second timeout let a slow response run for 7.4 seconds. *Trade-offs:* the
 adapter must be called from ordinary code or a worker thread, not from inside a running event loop, and a new
@@ -89,6 +89,9 @@ subject, never by owner or date.
 | "by the eighteenth" | The next such day of the month, on or after the meeting date |
 | "sometime next week" | `UNSPECIFIED`: too vague |
 | "before we touch production" | `UNSPECIFIED`: depends on an event |
+| "next Friday", "this Monday" said on a Wednesday | `UNSPECIFIED`: people disagree on the meaning |
+| A calendar date such as "18 March" | That day, unless it is past or contradicts a stated weekday |
+| "probably", "before", "or" or "if" right next to the words | `UNSPECIFIED`: not an exact date |
 | No deadline | `UNSPECIFIED` |
 
 Every `UNSPECIFIED` owner or date also raises an open question. The original wording is kept.
@@ -112,6 +115,34 @@ SQLite connection must stay on its own. Opening a local file is cheap, and nothi
 
 **D23. `python-multipart` added.** FastAPI needs it to accept file uploads. Approved by the owner. Oversized or
 undeclared request sizes are refused before the upload is saved to a temporary file.
+
+**D24. Chunks of 1500 estimated tokens with 18% overlap.** This is within the requested 1000 to 1500 tokens and 15 to
+20%. Both sample meetings need seven calls in total. Larger chunks would mean fewer calls but longer answers and
+more to overlook. *Trade-off:* the estimate is about a third too high for plain prose, so such chunks are smaller.
+
+**D25. One combined request, three prompt files.** Actions, decisions and risks are defined in separate versioned
+files and sent together. That costs a third of the calls, and the model sees that a promise is not a decision.
+*Trade-off:* a change to one file can affect the other two, so every change needs a full evaluation.
+
+**D26. The model never states a speaker, a time or a date.** Its answer format has no field for them. A wrong date
+can then only come from wrong wording or a wrong rule, and both can be inspected.
+
+**D27. An unsupported value is removed, not the whole item.** An action with a guessed owner is still a real action.
+The owner becomes `UNSPECIFIED` with an open question, after the model had a chance to find a better quote.
+
+**D28. The model labels proposals, deferrals and withdrawals instead of leaving them out.** The backend then
+excludes them by rule. A deferral keeps its quote, so that later questions can be answered from it.
+
+**D29. A source is processed once.** Extracting again with a new prompt would produce the same items in other words, and
+a reviewer could approve both. *Trade-off:* to use a better prompt on an old source, start with a new database.
+
+**D30. Uploads are extracted within the request.** The brief asks for extraction on ingestion, and synchronous code is
+easy to follow. *Trade-off:* an upload can take minutes. The source is stored first, so nothing is lost if the
+model fails.
+
+**D31. Low reasoning effort and longer time limits.** In a single comparison on a short invented transcript, both
+levels gave valid answers; low took 51 seconds and the default 76. Most of that was waiting, so the limits are now
+110 seconds per attempt and 240 per call.
 
 ## Interpretations of ambiguous requirements
 
@@ -139,7 +170,6 @@ undeclared request sizes are refused before the upload is saved to a temporary f
   transcript is therefore held briefly in server memory or a temporary file, but it is never read, stored or
   logged. For local files, a refused transcript is never opened.
 - A transcript that stops early but is well formed is accepted, because a quiet ending looks the same.
-- Two segments cannot start in the same second, because the time identifies the segment in citations.
 - Only the text format in `docs/architecture.md` is supported: no audio, VTT or JSON transcripts.
 - Gitleaks is not installed on the development machine. Commits are scanned with `detect-secrets`
   (run on demand through `uvx`, not a project dependency) and reviewed by hand.
@@ -148,11 +178,19 @@ undeclared request sizes are refused before the upload is saved to a temporary f
   See [the recorded results](../evaluation/results/llm_smoke_2026-12-22.md). Later phases must expect this.
 - Google lists the model as free of charge, but the API does not reveal whether a key's project has billing
   enabled. The owner must confirm that in AI Studio.
-- Google's documentation gives no free-tier request limits for `gemini-3.8-flash`. The actual limits must
-  be read from the project's AI Studio page.
+- The free tier allows **20 requests per day** for `gemini-3.8-flash`, according to the API's own error message on
+  2026-12-22. The daily count appears to include requests that were refused with HTTP 503. Processing both sample
+  meetings takes at least nine requests, so about two full runs fit into a day.
+
+- A literal quote proves that the words were said, not that the model understood them. The owner and topic checks
+  are simple word rules: "Send Hannah the plan" names Hannah without making her the owner. Human review stays
+  necessary.
+- The word rules (commitments, refusals, date phrases) are written for English, and the topic check needs
+  languages that put spaces between words.
+- Model answers are stored at the end of a run. If the server is killed during a run, they are lost and the source
+  can be processed again only after the run expires (time limit plus one minute).
 
 ## Unresolved
 
 - Consent withdrawn after ingestion is not handled: stored sources cannot be deleted yet.
 - The golden labels need the owner's review.
-- Chunk size and overlap will be chosen and documented with M3.

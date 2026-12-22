@@ -345,6 +345,15 @@ def latest_run(database_path: Path, source_id: str) -> ExtractionRun | None:
         return None if row[0] is None else _load_run(connection, row[0])
 
 
+def list_runs(database_path: Path, source_id: str) -> list[ExtractionRun]:
+    """Return every extraction of a source, oldest first."""
+    with connect(database_path) as connection:
+        ids = connection.execute(
+            "SELECT run_id FROM extraction_runs WHERE source_id = ? ORDER BY run_id", (source_id,)
+        ).fetchall()
+        return [_load_run(connection, row["run_id"]) for row in ids]
+
+
 def _load_run(connection: sqlite3.Connection, run_id: int) -> ExtractionRun:
     row = connection.execute(
         "SELECT *, (SELECT count(*) FROM model_calls WHERE run_id = runs.run_id) AS model_calls,"

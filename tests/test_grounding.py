@@ -297,6 +297,8 @@ def test_different_work_in_one_sentence_or_one_recap_stays_apart() -> None:
     assert len(merge_overlaps(recap)) == 2
     link = CandidateLink(candidate=2, same_as=1, overturned_by=None)
     assert len(apply_links(recap, [link]).kept) == 2, "not even if the model says so"
+    ownerless = candidates(actions=[i | {"owner": None} for i in (RECAP_COMPOST, RECAP_FENCE)])
+    assert len(apply_links(ownerless, [link]).kept) == 2, "nor if no owner tells them apart"
 
 
 def test_a_recap_is_merged_into_the_original_statement() -> None:
