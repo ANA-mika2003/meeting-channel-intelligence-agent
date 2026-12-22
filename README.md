@@ -311,6 +311,7 @@ Results so far:
 |---|---|
 | [Extraction](evaluation/results/extraction_baseline.md) | **Incomplete:** 2 of 7 transcript parts were processed, 3 of 14 actions found. The report marks single figures as reached, but with this coverage no target counts as met |
 | [Extraction with Gemini Helium](evaluation/results/helium_run_2026-12-22.md) | **Incomplete:** 4 of 7 parts with another model. The meeting that was processed completely gave 7 of 7 actions, 2 of 2 decisions and its risk; the other one was not answered. No target counts as met |
+| [Chat and answers with Gemini 4 Hydrogen](evaluation/results/hydrogen_run_2026-12-22.md) | **Not executed:** two attempts, and all four requests were refused as overloaded (HTTP 503). Nothing was measured |
 | [Chat classification](evaluation/results/chat_baseline.md) | **Incomplete:** 1 of 2 batches, because 3 of 4 requests failed. The 10 labelled messages in it have the right class, the other 10 have none. No target counts as met |
 | [Search with chat](evaluation/results/retrieval_with_chat.md) | Correct source ID in the top three for 5 of 5 questions, which is easy with only three sources. Counting single messages it is 4 of 5. All 8 required passages are among the best 20. Every message was kept, noise included |
 | [Search in meetings only](evaluation/results/retrieval_baseline.md) | Measured before chat existed |
