@@ -4,7 +4,8 @@ Turns meeting transcripts and chat exports into traceable records. The agent is 
 actions, decisions and risks with verbatim evidence, hold them for human approval, write approved
 actions to a mock tracker, answer questions with citations and produce scheduled digests.
 
-**Current status: project tooling and documentation only. No capability is built yet.**
+**Current status: Phase 1 foundation in progress. Configuration and a health endpoint work. No M1–M13
+capability is built yet.**
 
 ## Capability status
 
@@ -29,8 +30,8 @@ The reasons for the exclusions are in [docs/decisions.md](docs/decisions.md).
 ## Technology
 
 Python 3.12, uv, FastAPI, Uvicorn, Pydantic v2, the Google Gen AI SDK, python-dotenv, pytest and Ruff
-are installed. SQLite comes with Python. Streamlit, APScheduler and HTTPX are planned and will be added
-when first used.
+are installed. SQLite comes with Python, and `tzdata` supplies the time zone database that
+Windows lacks. Streamlit, APScheduler and HTTPX are planned and will be added when first used.
 
 ## Setup
 
@@ -41,9 +42,23 @@ Python 3.12 if it is missing.
 uv sync --locked
 ```
 
-## Lint
+The backend and the tests need no API key. To change a setting, copy `.env.example` to `.env` (ignored by
+Git) and edit it. Real environment variables take precedence over the file, and blank values use the
+defaults.
+
+## Run the backend
 
 ```bash
+uv run python -m app.main
+```
+
+Then open <http://127.0.0.1:8000/health> or the API documentation at <http://127.0.0.1:8000/docs>. The
+health endpoint reports only that the API process is running.
+
+## Test and lint
+
+```bash
+uv run pytest -q
 uv run ruff format --check .
 uv run ruff check .
 ```

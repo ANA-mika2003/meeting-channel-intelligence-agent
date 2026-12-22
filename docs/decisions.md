@@ -35,6 +35,13 @@ API directly. The state, revision and hash checks therefore belong in the servic
 - *M13, per-person digest (COULD):* needs the digest grouped by owner, which first needs reliable
   matching of names across sources.
 
+**D9. Settings use Pydantic and python-dotenv, loaded explicitly.** `load_settings()` is called at startup,
+never on import, so importing a module has no side effects. The API key is a `SecretStr`, and validation
+errors name the setting without echoing its value.
+
+**D10. `tzdata` added for Windows only.** Python on Windows has no time zone database, so
+`Asia/Kolkata` could not be loaded. APScheduler would install the same package. Approved by the owner.
+
 ## Interpretations of ambiguous requirements
 
 | # | Ambiguity | Interpretation |

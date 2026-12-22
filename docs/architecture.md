@@ -37,8 +37,8 @@ scheduler) and one UI process.
 
 | Component | Module | Responsibility | Status |
 |---|---|---|---|
-| Configuration | `app/config.py` | Load and validate settings; protect the API key | Planned (Phase 1) |
-| API | `app/main.py` | Routing and request validation only | Planned (Phase 1: health endpoint) |
+| Configuration | `app/config.py` | Load and validate settings; protect the API key | **Implemented** |
+| API | `app/main.py` | Routing and request validation only | **Implemented:** health endpoint only |
 | LLM adapter | `app/adapters.py` | Provider-independent structured generation | Planned (Phase 1) |
 | Persistence | `app/db.py` | Schema, connections, transactions | Planned |
 | Domain schemas | `app/schemas.py` | Pydantic models for records and API payloads | Planned |
