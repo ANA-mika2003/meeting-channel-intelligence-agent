@@ -1,5 +1,6 @@
 """Adapter contract tests. The Gemini tests run the real SDK against a fake HTTP transport."""
 
+import asyncio
 import json
 import traceback
 from collections.abc import Callable
@@ -98,27 +99,56 @@ def completed(text: str, status: str = "completed") -> httpx2.Response:
 
 
 @pytest.fixture
-def serve(monkeypatch: pytest.MonkeyPatch) -> Callable[[Handler], list[httpx2.Request]]:
-    """Answer the SDK's HTTP requests with a handler, and record them."""
+def serve(monkeypatch: pytest.MonkeyPatch) -> Callable[..., list[httpx2.Request]]:
+    """Answer the SDK's HTTP requests from a list of handlers, repeating the last; record them."""
 
-    def install(handler: Handler) -> list[httpx2.Request]:
+    def install(*handlers: Handler) -> list[httpx2.Request]:
         requests: list[httpx2.Request] = []
 
-        def handle(_: httpx2.HTTPTransport, request: httpx2.Request) -> httpx2.Response:
+        async def handle(_: httpx2.AsyncHTTPTransport, request: httpx2.Request) -> httpx2.Response:
+            handler = handlers[min(len(requests), len(handlers) - 1)]
             requests.append(request)
             response = handler(request)
             response.request = request
             return response
 
-        monkeypatch.setattr(httpx2.HTTPTransport, "handle_request", handle)
-        monkeypatch.setattr("time.sleep", lambda _: None)  # skip the SDK's retry backoff
+        monkeypatch.setattr(httpx2.AsyncHTTPTransport, "handle_async_request", handle)
         return requests
 
     return install
 
 
-def gemini(max_retries: int = 0) -> GeminiClient:
-    return GeminiClient(FAKE_KEY, "test-model", timeout_seconds=7, max_retries=max_retries)
+@pytest.fixture
+def waits(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Record every wait between attempts instead of sleeping."""
+    recorded: list[float] = []
+
+    async def record(seconds: float) -> None:
+        recorded.append(seconds)
+
+    monkeypatch.setattr("asyncio.sleep", record)
+    return recorded
+
+
+def failing(status_code: int, retry_after: str | None = None) -> Handler:
+    """A provider that refuses the request."""
+    headers = {} if retry_after is None else {"Retry-After": retry_after}
+    body = {"error": {"message": "provider detail"}}
+    return lambda _: httpx2.Response(status_code, json=body, headers=headers)
+
+
+def answering(text: str) -> Handler:
+    return lambda _: completed(text)
+
+
+def gemini(max_retries: int = 0, deadline_seconds: float = 100) -> GeminiClient:
+    return GeminiClient(
+        FAKE_KEY,
+        "test-model",
+        timeout_seconds=7,
+        deadline_seconds=deadline_seconds,
+        max_retries=max_retries,
+    )
 
 
 def test_gemini_sends_one_stateless_schema_constrained_request_without_tools(serve) -> None:
@@ -152,26 +182,43 @@ def test_gemini_rejects_an_unfinished_answer_even_if_it_parses(serve) -> None:
         gemini().generate_structured("prompt", Note)
 
 
-@pytest.mark.parametrize(("status_code", "expected_requests"), [(429, 3), (503, 3), (400, 1)])
-def test_gemini_retries_only_temporary_errors_and_stops(
-    serve, status_code: int, expected_requests: int
-) -> None:
-    requests = serve(
-        lambda _: httpx2.Response(status_code, json={"error": {"message": "provider detail"}})
-    )
+def test_gemini_recovers_from_temporary_failures(serve, waits) -> None:
+    requests = serve(failing(503), failing(429, retry_after="5"), answering(VALID_JSON))
 
-    with pytest.raises(LLMProviderError, match=f"HTTP {status_code}.*provider detail"):
+    result = gemini(max_retries=2).generate_structured("prompt", Note)
+
+    assert result.success is True
+    assert len(requests) == 3
+    assert waits == [1, 5]  # own backoff first, then exactly what the provider asked for
+
+
+@pytest.mark.parametrize("status_code", [429, 503])
+def test_gemini_stops_at_the_retry_limit(serve, waits, status_code: int) -> None:
+    requests = serve(failing(status_code))
+
+    with pytest.raises(LLMProviderError, match=rf"HTTP {status_code}.*detail.*attempts: 4"):
+        gemini(max_retries=3).generate_structured("prompt", Note)
+
+    # Exactly four requests also proves the SDK adds no retries of its own.
+    assert len(requests) == 4
+    assert waits == [1, 2, 4]
+
+
+def test_gemini_does_not_retry_permanent_errors(serve, waits) -> None:
+    requests = serve(failing(400))
+
+    with pytest.raises(LLMProviderError, match="HTTP 400.*provider detail"):
         gemini(max_retries=2).generate_structured("prompt", Note)
 
-    assert len(requests) == expected_requests
+    assert (len(requests), waits) == (1, [])
 
 
 @pytest.mark.parametrize(
     ("transport_error", "reported_as"),
     [(httpx2.ReadTimeout, "APITimeoutError"), (httpx2.ConnectError, "APIConnectionError")],
 )
-def test_gemini_reports_transport_failures_without_retrying(
-    serve, transport_error: type[httpx2.TransportError], reported_as: str
+def test_gemini_retries_transport_failures_within_the_limit(
+    serve, waits, transport_error: type[httpx2.TransportError], reported_as: str
 ) -> None:
     def fail(request: httpx2.Request) -> httpx2.Response:
         raise transport_error("no answer", request=request)
@@ -179,9 +226,53 @@ def test_gemini_reports_transport_failures_without_retrying(
     requests = serve(fail)
 
     with pytest.raises(LLMProviderError, match=reported_as):
+        gemini(max_retries=1).generate_structured("prompt", Note)
+
+    assert (len(requests), waits) == (2, [1])
+
+
+def test_gemini_accepts_the_longest_permitted_retry_after(serve, waits) -> None:
+    serve(failing(429, retry_after="30"), answering(VALID_JSON))
+
+    assert gemini(max_retries=1).generate_structured("prompt", Note).success is True
+    assert waits == [30]
+
+
+@pytest.mark.parametrize("retry_after", ["31", "3600", "Fri, 31 Dec 2100 23:59:59 GMT"])
+def test_gemini_refuses_an_excessive_retry_after(serve, waits, retry_after: str) -> None:
+    requests = serve(failing(429, retry_after=retry_after))
+
+    with pytest.raises(LLMProviderError, match="asked to wait .* more than the 30 s limit"):
         gemini(max_retries=2).generate_structured("prompt", Note)
 
-    assert len(requests) == 1
+    assert (len(requests), waits) == (1, [])
+
+
+@pytest.mark.parametrize("retry_after", ["", "soon", "-5"])
+def test_gemini_ignores_an_unreadable_retry_after(serve, waits, retry_after: str) -> None:
+    serve(failing(503, retry_after=retry_after), answering(VALID_JSON))
+
+    assert gemini(max_retries=1).generate_structured("prompt", Note).success is True
+    assert waits == [1]
+
+
+def test_gemini_refuses_a_wait_longer_than_the_remaining_deadline(serve, waits) -> None:
+    requests = serve(failing(429, retry_after="20"))
+
+    with pytest.raises(LLMProviderError, match="needs a 20 s wait, but only .* deadline remain"):
+        gemini(max_retries=2, deadline_seconds=10).generate_structured("prompt", Note)
+
+    assert (len(requests), waits) == (1, [])
+
+
+def test_gemini_deadline_cancels_an_attempt_in_progress(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def hang(_: httpx2.AsyncHTTPTransport, request: httpx2.Request) -> httpx2.Response:
+        await asyncio.Event().wait()  # never answers, and ignores the HTTP timeout
+
+    monkeypatch.setattr(httpx2.AsyncHTTPTransport, "handle_async_request", hang)
+
+    with pytest.raises(LLMProviderError, match=r"passed its overall deadline of 0\.2 s"):
+        gemini(max_retries=2, deadline_seconds=0.2).generate_structured("prompt", Note)
 
 
 def test_gemini_errors_never_contain_the_api_key(serve) -> None:

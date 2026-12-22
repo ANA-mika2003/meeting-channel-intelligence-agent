@@ -47,6 +47,7 @@ def test_environment_overrides_env_file_and_blank_means_unset(tmp_path: Path) ->
         ("DIGEST_TIME", "25:00"),
         ("DIGEST_TIME", "64800"),
         ("LLM_TIMEOUT_SECONDS", "0"),
+        ("LLM_DEADLINE_SECONDS", "0"),
         ("LLM_MAX_RETRIES", "-1"),
         ("LLM_MAX_RETRIES", "100"),
     ],
@@ -59,6 +60,11 @@ def test_invalid_value_is_rejected_by_name(name: str, value: str) -> None:
 def test_ports_must_differ() -> None:
     with pytest.raises(ConfigurationError, match="API_PORT and UI_PORT must be different"):
         load(API_PORT="8501")
+
+
+def test_deadline_must_cover_one_attempt() -> None:
+    with pytest.raises(ConfigurationError, match="LLM_DEADLINE_SECONDS must be at least"):
+        load(LLM_TIMEOUT_SECONDS="60", LLM_DEADLINE_SECONDS="59")
 
 
 def test_missing_key_is_reported_only_when_the_provider_needs_it() -> None:

@@ -98,8 +98,12 @@ The LLM adapter has no tool-calling parameter at all, so model output can only e
 1. `create_llm_client(settings)` picks the provider and fails clearly if its key is missing.
 2. `generate_structured(prompt, Schema)` sends one stateless request (`store=false`, no tools) with the
    JSON Schema generated from the Pydantic model.
-3. The SDK retries temporary HTTP errors (rate limits, server errors) up to `LLM_MAX_RETRIES` times, with
-   `LLM_TIMEOUT_SECONDS` applied to each attempt. Timeouts and connection errors are not retried.
+3. The adapter retries temporary failures (rate limits, server errors, timeouts, connection errors) up to
+   `LLM_MAX_RETRIES` times. The SDK's own retries are switched off, so there is only one retry loop.
+   - Waits grow 1, 2, 4… seconds, or follow the provider's `Retry-After` exactly. No wait exceeds 30 seconds.
+   - `LLM_DEADLINE_SECONDS` limits the whole call, attempts and waits together, and cancels an attempt in
+     progress.
+   - If `Retry-After` is over 30 seconds or longer than the time left, the call fails at once and says why.
 4. An unfinished answer is rejected. A finished one is validated by Pydantic in strict mode, because
    Gemini ignores some schema rules, such as minimum text length.
 5. The caller gets a typed object, `LLMProviderError` (the call failed) or `LLMResponseError` (the answer

@@ -52,6 +52,7 @@ class Settings(BaseModel):
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.8-flash"
     llm_timeout_seconds: float = Field(default=60, gt=0, le=600)
+    llm_deadline_seconds: float = Field(default=120, gt=0, le=600)
     llm_max_retries: int = Field(default=2, ge=0, le=5)
 
     database_path: Path = Path("var/app.db")
@@ -66,6 +67,12 @@ class Settings(BaseModel):
     def _ports_must_differ(self) -> Self:
         if self.api_port == self.ui_port:
             raise ValueError("API_PORT and UI_PORT must be different")
+        return self
+
+    @model_validator(mode="after")
+    def _deadline_must_cover_one_attempt(self) -> Self:
+        if self.llm_deadline_seconds < self.llm_timeout_seconds:
+            raise ValueError("LLM_DEADLINE_SECONDS must be at least LLM_TIMEOUT_SECONDS")
         return self
 
     def require_gemini_api_key(self) -> str:

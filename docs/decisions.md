@@ -53,9 +53,17 @@ Sources: [models](https://aistudio.google.com/docs/models),
 [deprecations](https://aistudio.google.com/docs/deprecations),
 [Interactions API](https://aistudio.google.com/docs/interactions-overview).
 
-**D12. Two kinds of retry, kept apart.** The adapter retries temporary HTTP errors from the provider. The
+**D12. Two kinds of retry, kept apart.** The adapter retries temporary provider failures. The
 future extraction service will retry wrong *content*, because only it can explain the mistake to the
 model.
+
+**D13. The adapter owns one bounded retry loop.** The SDK obeyed any `Retry-After`, so one call could block
+for hours, and it did not retry timeouts. SDK retries are now off. The adapter caps each wait at 30 seconds
+and each call at `LLM_DEADLINE_SECONDS` (default 120). A longer `Retry-After` fails at once, because retrying
+early would only be refused again. The deadline uses `asyncio`, since HTTP timeouts restart with every byte
+received: in a local test, a 1.5-second timeout let a slow response run for 7.4 seconds. *Trade-offs:* the
+adapter must be called from ordinary code or a worker thread, not from inside a running event loop, and a new
+client is built for each call (about 0.3 seconds).
 
 ## Interpretations of ambiguous requirements
 
@@ -88,7 +96,5 @@ model.
 
 ## Unresolved
 
-- The SDK waits as long as the provider's `Retry-After` header asks, with no upper limit, so one call could
-  block for a long time. Proposed fix: a short retry loop in the adapter that caps the wait.
 - The rule for resolving relative dates ("by end of next week") must be documented with M3.
 - Chunk size and overlap will be chosen and documented with M3.

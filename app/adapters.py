@@ -4,17 +4,24 @@ Business code depends on the :class:`LLMClient` protocol, never on a provider. M
 ever returned as validated data: the interface has no way to pass tools to the model.
 """
 
-from typing import Protocol
+import asyncio
+import itertools
+import time
+from email.utils import parsedate_to_datetime
+from typing import Any, Protocol
 
 from google import genai
 from google.genai import types
 
-# The SDK exposes no public name for the errors its Interactions API raises. The offline adapter
-# tests run the real SDK, so an upgrade that moves this class fails there first.
-from google.genai._interactions import APIError
+# The SDK exposes no public names for the errors its Interactions API raises. The offline adapter
+# tests run the real SDK, so an upgrade that moves these classes fails there first.
+from google.genai._interactions import APIConnectionError, APIError, APIStatusError
 from pydantic import BaseModel, ValidationError
 
 from app.config import Settings
+
+MAX_RETRY_WAIT_SECONDS = 30.0
+RETRYABLE_STATUS_CODES = frozenset({408, 429, 500, 502, 503, 504})
 
 
 class LLMError(Exception):
@@ -73,33 +80,60 @@ def parse_structured_response[ResponseT: BaseModel](
         ) from None
 
 
+def _retry_after_seconds(error: APIError) -> float | None:
+    """Return the wait requested by a ``Retry-After`` header, or None if absent or unreadable.
+
+    HTTP allows either a number of seconds or a date.
+    """
+    if not isinstance(error, APIStatusError):
+        return None
+    value = error.response.headers.get("retry-after", "").strip()
+    if value.isdecimal():
+        return float(value)
+    try:
+        return max(0.0, parsedate_to_datetime(value).timestamp() - time.time())
+    except ValueError:
+        return None
+
+
 class GeminiClient:
     """:class:`LLMClient` backed by the Gemini Interactions API.
 
-    ``timeout_seconds`` limits each attempt. The SDK makes at most ``max_retries`` extra attempts,
-    and only for temporary HTTP errors (rate limits, server errors): timeouts and connection errors
-    fail at once. It obeys the server's ``Retry-After`` wait, which has no upper limit. Correcting
-    a badly formed answer is the caller's decision, because only the caller knows what to change.
+    One call makes at most ``max_retries + 1`` attempts and never outlasts ``deadline_seconds``,
+    which covers attempts and waits together. ``timeout_seconds`` limits how long a single attempt
+    may go without hearing from the server. Only temporary failures are retried: connection errors,
+    timeouts and the statuses in ``RETRYABLE_STATUS_CODES``. Repeating a call is safe because it is
+    stateless. Correcting a badly formed answer is the caller's decision, because only the caller
+    knows what to change.
     """
 
-    def __init__(self, api_key: str, model: str, timeout_seconds: float, max_retries: int) -> None:
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        timeout_seconds: float,
+        deadline_seconds: float,
+        max_retries: int,
+    ) -> None:
         self._api_key = api_key
         self._model = model
-        self._client = genai.Client(
-            api_key=api_key,
-            http_options=types.HttpOptions(
-                timeout=int(timeout_seconds * 1000),  # the SDK expects milliseconds
-                # The SDK counts the original request as an attempt.
-                retry_options=types.HttpRetryOptions(attempts=max_retries + 1),
-            ),
+        self._deadline_seconds = deadline_seconds
+        self._max_retries = max_retries
+        self._http_options = types.HttpOptions(
+            timeout=int(timeout_seconds * 1000),  # the SDK expects milliseconds
+            # One attempt means no SDK retries: this class owns the only retry loop.
+            retry_options=types.HttpRetryOptions(attempts=1),
         )
 
     def generate_structured[ResponseT: BaseModel](
         self, prompt: str, response_schema: type[ResponseT]
     ) -> ResponseT:
-        """See :meth:`LLMClient.generate_structured`."""
-        try:
-            interaction = self._client.interactions.create(
+        """See :meth:`LLMClient.generate_structured`.
+
+        Call this from ordinary code or a worker thread, not from inside a running event loop.
+        """
+        interaction = asyncio.run(
+            self._create_interaction(
                 model=self._model,
                 input=prompt,
                 response_format={
@@ -110,13 +144,7 @@ class GeminiClient:
                 store=False,  # the API otherwise keeps prompts and answers on Google's servers
                 automatic_continuation=False,  # one call must not become several hidden requests
             )
-        except APIError as error:
-            status = f"HTTP {error.status_code}" if error.status_code else type(error).__name__
-            detail = str(error).replace(self._api_key, "[redacted]")
-            # `from None` because the SDK error carries the request, including its key header.
-            raise LLMProviderError(
-                f"Gemini request failed for model {self._model} ({status}): {detail}"
-            ) from None
+        )
 
         raw_output = interaction.output_text or ""
         if interaction.status != "completed":
@@ -124,6 +152,70 @@ class GeminiClient:
                 f"Gemini stopped with status {interaction.status!r} before finishing", raw_output
             )
         return parse_structured_response(raw_output, response_schema)
+
+    async def _create_interaction(self, **request: Any) -> Any:
+        """Send the request, retrying temporary failures until the overall deadline.
+
+        This is asynchronous only so that the deadline can cancel an attempt in progress. HTTP
+        timeouts cannot do that: they restart with every byte, so a slow trickle never trips them.
+        """
+        clock = asyncio.get_running_loop().time
+        deadline = clock() + self._deadline_seconds
+        last_failure = "no answer received"
+        client = genai.Client(api_key=self._api_key, http_options=self._http_options)
+        try:
+            async with asyncio.timeout_at(deadline), client.aio as gemini:
+                for retries_used in itertools.count():
+                    try:
+                        return await gemini.interactions.create(**request)
+                    except APIError as error:
+                        last_failure = self._describe(error)
+                        wait = self._retry_wait(error, retries_used, deadline - clock())
+                    await asyncio.sleep(wait)
+        except TimeoutError:
+            raise LLMProviderError(
+                f"Gemini request for model {self._model} passed its overall deadline of "
+                f"{self._deadline_seconds:g} s; last failure: {last_failure}"
+            ) from None
+
+    def _retry_wait(self, error: APIError, retries_used: int, remaining: float) -> float:
+        """Return how long to wait before the next attempt.
+
+        A ``Retry-After`` header is respected exactly or not at all: retrying earlier than asked
+        would only be refused again.
+
+        Raises:
+            LLMProviderError: another attempt is pointless or not allowed.
+        """
+        failure = f"Gemini request failed for model {self._model} {self._describe(error)}"
+        temporary = (
+            isinstance(error, APIConnectionError) or error.status_code in RETRYABLE_STATUS_CODES
+        )
+        if not temporary or retries_used >= self._max_retries:
+            raise LLMProviderError(f"{failure} [attempts: {retries_used + 1}]") from None
+
+        wait = _retry_after_seconds(error)
+        if wait is None:
+            wait = min(2.0**retries_used, MAX_RETRY_WAIT_SECONDS)
+        elif wait > MAX_RETRY_WAIT_SECONDS:
+            raise LLMProviderError(
+                f"{failure} [the provider asked to wait {wait:.0f} s, more than the "
+                f"{MAX_RETRY_WAIT_SECONDS:.0f} s limit; try again later]"
+            ) from None
+        if wait >= remaining:
+            raise LLMProviderError(
+                f"{failure} [the next attempt needs a {wait:.0f} s wait, but only "
+                f"{max(remaining, 0):.1f} s of the overall deadline remain]"
+            ) from None
+        return wait
+
+    def _describe(self, error: APIError) -> str:
+        """Summarize an SDK error without the API key.
+
+        Callers raise ``from None``, because the SDK error itself carries the request and its key.
+        """
+        status = f"HTTP {error.status_code}" if error.status_code else type(error).__name__
+        return f"({status}): {str(error).replace(self._api_key, '[redacted]')}"
 
 
 def create_llm_client(settings: Settings) -> LLMClient:
@@ -139,5 +231,6 @@ def create_llm_client(settings: Settings) -> LLMClient:
         api_key=settings.require_gemini_api_key(),
         model=settings.gemini_model,
         timeout_seconds=settings.llm_timeout_seconds,
+        deadline_seconds=settings.llm_deadline_seconds,
         max_retries=settings.llm_max_retries,
     )
