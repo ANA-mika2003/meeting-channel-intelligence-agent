@@ -39,7 +39,7 @@ scheduler) and one UI process.
 |---|---|---|---|
 | Configuration | `app/config.py` | Load and validate settings; protect the API key | **Implemented** |
 | API | `app/main.py` | Routing and request validation only | **Implemented:** health endpoint only |
-| LLM adapter | `app/adapters.py` | Provider-independent structured generation | Planned (Phase 1) |
+| LLM adapter | `app/adapters.py` | Provider-independent structured generation | **Implemented;** live call not yet verified |
 | Persistence | `app/db.py` | Schema, connections, transactions | Planned |
 | Domain schemas | `app/schemas.py` | Pydantic models for records and API payloads | Planned |
 | Ingestion | `app/ingestion.py` | Consent gate, parsing, normalization, stable source IDs | Planned |
@@ -83,7 +83,7 @@ of scope), the approver identity is a self-declared name recorded for audit.
 
 | External system | Interface | Local implementation | Status |
 |---|---|---|---|
-| LLM provider | Structured generation | Gemini free tier (test double in tests) | Planned (Phase 1) |
+| LLM provider | Structured generation | Gemini free tier (test double in tests) | **Implemented;** live call not yet verified |
 | Work tracker | Only the operations M7 needs | Mock over a local table, messy seed data | Planned |
 | Chat workspace | Read exported messages | Mock reading a local export file | Planned |
 
@@ -92,6 +92,18 @@ configuration. The test for every adapter: a real integration needs one new clas
 line of wiring.
 
 The LLM adapter has no tool-calling parameter at all, so model output can only ever be data.
+
+### How a structured model call works (implemented)
+
+1. `create_llm_client(settings)` picks the provider and fails clearly if its key is missing.
+2. `generate_structured(prompt, Schema)` sends one stateless request (`store=false`, no tools) with the
+   JSON Schema generated from the Pydantic model.
+3. The SDK retries temporary failures (connection errors, rate limits, server errors) up to
+   `LLM_MAX_RETRIES` times, with `LLM_TIMEOUT_SECONDS` applied to each attempt.
+4. An unfinished answer is rejected. A finished one is validated by Pydantic in strict mode, because
+   Gemini ignores some schema rules, such as minimum text length.
+5. The caller gets a typed object, `LLMProviderError` (the call failed) or `LLMResponseError` (the answer
+   was unusable). The second keeps the raw text so the extraction service can build a corrective retry.
 
 ## Planned persistence
 

@@ -42,6 +42,21 @@ errors name the setting without echoing its value.
 **D10. `tzdata` added for Windows only.** Python on Windows has no time zone database, so
 `Asia/Kolkata` could not be loaded. APScheduler would install the same package. Approved by the owner.
 
+**D11. Gemini through the Interactions API, model `gemini-3.8-flash`.** Checked on 2026-12-22 in Google's
+documentation: the model is listed as stable, free of charge for input and output on the free tier, and
+without a shutdown date. Google recommends the Interactions API for new projects and calls
+`generateContent` legacy. *Trade-offs:* it stores requests by default, so the adapter always sends
+`store=false`. The SDK also has no public name for this API's error class, so one import comes from a
+private module, covered by offline tests that run the real SDK.
+Sources: [models](https://aistudio.google.com/docs/models),
+[pricing](https://aistudio.google.com/docs/pricing),
+[deprecations](https://aistudio.google.com/docs/deprecations),
+[Interactions API](https://aistudio.google.com/docs/interactions-overview).
+
+**D12. Two kinds of retry, kept apart.** The adapter retries temporary network and provider failures. The
+future extraction service will retry wrong *content*, because only it can explain the mistake to the
+model.
+
 ## Interpretations of ambiguous requirements
 
 | # | Ambiguity | Interpretation |
@@ -63,6 +78,10 @@ errors name the setting without echoing its value.
 
 - Gitleaks is not installed on the development machine. Commits are scanned with `detect-secrets`
   (run on demand through `uvx`, not a project dependency) and reviewed by hand.
+
+- The live Gemini call has not been verified yet: it needs the owner's API key.
+- Google's documentation gives no free-tier request limits for `gemini-3.8-flash`. The actual limits must
+  be read from the project's AI Studio page.
 
 ## Unresolved
 

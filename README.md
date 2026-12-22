@@ -4,8 +4,9 @@ Turns meeting transcripts and chat exports into traceable records. The agent is 
 actions, decisions and risks with verbatim evidence, hold them for human approval, write approved
 actions to a mock tracker, answer questions with citations and produce scheduled digests.
 
-**Current status: Phase 1 foundation in progress. Configuration and a health endpoint work. No M1–M13
-capability is built yet.**
+**Current status: Phase 1 foundation. Configuration, a health endpoint and the LLM adapter are
+implemented. No M1–M13 capability is built yet.** The adapter is tested offline against the real SDK; it has
+**not yet been run against the live Gemini service**.
 
 ## Capability status
 
@@ -54,6 +55,18 @@ uv run python -m app.main
 
 Then open <http://127.0.0.1:8000/health> or the API documentation at <http://127.0.0.1:8000/docs>. The
 health endpoint reports only that the API process is running.
+
+## Model configuration
+
+The model is `gemini-3.8-flash` through the Gemini API's free tier. Create a key at
+<https://aistudio.google.com/apikey> in a project **without billing enabled** and set `GEMINI_API_KEY` in
+`.env`. Google may use free-tier content to improve its products, so send synthetic data only.
+
+This command makes one real request to check the connection. It does not measure quality.
+
+```bash
+uv run python -m evaluation.smoke_llm
+```
 
 ## Test and lint
 
