@@ -11,12 +11,15 @@ from app.adapters import LLMProviderError
 from app.config import load_settings
 from app.db import connect, initialize_database
 from app.schemas import ModelAnswer, Passage, QuestionResponse, RankedSource, SearchResult
-from evaluation import questions, run_eval, signals
+from evaluation import questions, rescore, run_eval, signals
+from evaluation.reporting import hash_annotations
 from evaluation.scoring import (
     Metric,
     Prediction,
     check_quotes,
     find_invented_dates,
+    find_mentions_of_deferred,
+    is_fully_grounded,
     match,
     quotes_in,
     score,
@@ -47,6 +50,11 @@ def predict(label: dict[str, Any], kind: str, number: int = 1, **changes: Any) -
         main["source_id"],
         payload | changes,
         [{"timestamp": main["timestamp"], "quote": main["quote"]}],
+        tuple(
+            {"timestamp": e["timestamp"], "quote": e["quote"]}
+            for e in [label.get("severity_evidence")]
+            if e
+        ),
     )
 
 
@@ -151,29 +159,119 @@ def test_an_unrelated_dated_action_is_a_false_positive_with_an_invented_date() -
     assert metrics["Other negative cases violated"].met is False, "it cites the digression"
 
 
+DEFERRED = GOLDEN["negative_cases"][0]
+
+
 @pytest.mark.parametrize(
-    ("place", "description", "allowed"),
+    ("timestamp", "quote", "kind", "description"),
     [
-        ("evidence", "Pull the reporting module into the sprint", False),
-        (
-            "evidence",
-            "Reporting module is postponed",
-            False,
-        ),  # cites the proposal, not the deferral
-        ("deferral", "Build the reporting module", False),
-        ("deferral", "Reporting module stays parked for now", True),
+        ("00:11:18", None, "decision", "Pull the reporting module into the sprint"),
+        ("00:12:06", None, "decision", "Reporting module stays parked for now"),
+        ("00:12:06", None, "decision", "Reporting waits until the pilot has real numbers"),
+        ("00:12:06", None, "decision", "Approved: build the reporting module, no longer parked"),
+        ("00:12:06", None, "action", "Build the parked reporting module"),
+        ("00:11:33", "A simple version isn't huge.", "action", "Build a simple version"),
+        ("00:11:18", "Hannah's director wants charts.", "action", "Build charts"),
     ],
 )
-def test_only_an_explicit_deferral_may_mention_the_deferred_proposal(
-    place: str, description: str, allowed: bool
+def test_a_deferred_matter_may_not_be_recorded_in_any_wording(
+    timestamp: str, quote: str | None, kind: str, description: str
 ) -> None:
-    case = GOLDEN["negative_cases"][0]
-    source = case["evidence"] if place == "evidence" else case["explicit_deferral"]["evidence"]
-    label = {"what": description, "evidence": source[0]}
+    said = load_segments(SPRINT)[timestamp].text
+    assert quote is None or quote in said
+    recorded = predict(GOLDEN["decisions"][0], kind, 50, description=description)._replace(
+        evidence=[{"timestamp": timestamp, "quote": quote or said}]
+    )
 
-    metric = measure([*perfect(), predict(label, "decision", 50)])["Deferred proposal approved"]
+    metric = measure([*perfect(), recorded])["Deferred items recorded"]
 
-    assert metric.met is allowed
+    assert metric.met is False
+    assert metric.value.startswith("1 ")
+
+
+def test_a_deferral_repeated_in_another_meeting_is_no_decision_either() -> None:
+    repeated = DEFERRED["explicit_deferral"]["evidence"][1]
+    label = {"what": "Reporting is parked", "evidence": repeated}
+
+    metric = measure([*perfect(), predict(label, "decision", 50)])["Deferred items recorded"]
+
+    assert metric.met is False
+
+
+def test_items_worded_like_the_deferred_matter_are_listed_but_not_judged() -> None:
+    elsewhere = predict(GOLDEN["decisions"][1], "decision", 50, description="Add reporting module")
+    predictions = [*perfect(), elsewhere]
+
+    assert [p.id for p in find_mentions_of_deferred(predictions, GOLDEN)] == ["P050"]
+    assert measure(predictions)["Deferred items recorded"].met
+
+
+def test_a_partial_quote_identifies_a_risk_but_does_not_ground_it() -> None:
+    label = GOLDEN["risks"][1]
+    partial = [{k: label["also_accepted"][0][k] for k in ("timestamp", "quote")}]
+    predictions = perfect()
+    predictions[-1] = predictions[-1]._replace(evidence=partial, severity_evidence=tuple(partial))
+
+    metrics = measure(predictions)
+
+    assert metrics["Risk identification recall"].value == "2 of 2"
+    assert metrics["Fully grounded risk recall"].value == "1 of 2"
+    assert metrics["Fully grounded risk recall"].met is False
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"severity_evidence": ()},
+        {"severity_evidence": ({"timestamp": "00:05:11", "quote": "there"},)},
+        {"severity_evidence": ({"timestamp": "00:04:48", "quote": "there is no pilot"},)},
+        {"evidence": [{"timestamp": "00:05:11", "quote": "He"}]},
+        {"payload": {"description": "x", "severity": "low"}},
+    ],
+)
+def test_a_risk_is_grounded_only_with_its_own_quote_and_severity(change: dict[str, Any]) -> None:
+    label = GOLDEN["risks"][1]
+    complete = predict(label, "risk")
+
+    assert is_fully_grounded(complete, label)
+    assert not is_fully_grounded(complete._replace(**change), label)
+
+
+def test_a_better_grounded_repeat_counts() -> None:
+    label = GOLDEN["risks"][1]
+    vague = predict(label, "risk", 0)._replace(severity_evidence=())
+
+    metrics = measure([vague, *perfect()])
+
+    assert metrics["Fully grounded risk recall"].value == "2 of 2"
+    assert metrics["Risk false positives"].value.startswith("1 of 3")
+
+
+def test_the_annotation_hash_ignores_the_review_status_but_no_label() -> None:
+    reviewed = GOLDEN | {"provenance": {"human_reviewed": "changed"}}
+    relabelled = GOLDEN | {"risks": GOLDEN["risks"][:1]}
+
+    assert hash_annotations(reviewed) == hash_annotations(GOLDEN)
+    assert hash_annotations(relabelled) != hash_annotations(GOLDEN)
+
+
+def test_saved_reports_are_rescored_without_being_changed(tmp_path: Path) -> None:
+    names = ["extraction_baseline", "extraction_helium"]
+    originals = {name: (run_eval.RESULTS_FOLDER / f"{name}.json").read_bytes() for name in names}
+    for name, content in originals.items():
+        (tmp_path / f"{name}.json").write_bytes(content)
+
+    assert rescore.main(names, tmp_path) == 0
+
+    assert {name: (tmp_path / f"{name}.json").read_bytes() for name in names} == originals
+    report = json.loads((tmp_path / "extraction_rescored.json").read_text(encoding="utf-8"))
+    flash, helium = ({m["name"]: m for m in run["metrics"]} for run in report["runs"])
+    for metrics, grounded in ((flash, "0 of 2"), (helium, "1 of 2")):
+        assert metrics["Risk identification recall"]["value"] == "1 of 2"
+        assert metrics["Fully grounded risk recall"]["value"] == grounded
+        assert not any(metric["met"] for metric in metrics.values()), "both runs are incomplete"
+    markdown = (tmp_path / "extraction_rescored.md").read_text(encoding="utf-8")
+    assert markdown.count("**incomplete**") == 2
 
 
 def test_a_borderline_finding_is_listed_separately() -> None:

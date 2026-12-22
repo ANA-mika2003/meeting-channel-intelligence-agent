@@ -41,7 +41,9 @@ from evaluation.scoring import (
     Metric,
     Prediction,
     QuoteCheck,
+    as_prediction,
     check_quotes,
+    find_mentions_of_deferred,
     quotes_in,
     score,
 )
@@ -62,20 +64,6 @@ def load_all_proposals(database: Path) -> list[Proposal]:
         if page.next_cursor is None:
             return items
         cursor = int(page.next_cursor)
-
-
-def as_prediction(proposal: Proposal) -> Prediction:
-    return Prediction(
-        id=f"P{proposal.proposal_id:03}",
-        kind=proposal.kind,
-        source_id=proposal.source_id,
-        payload=proposal.payload.model_dump(),
-        evidence=[
-            {"timestamp": e.timestamp, "quote": e.quote}
-            for e in proposal.evidence
-            if e.field == "evidence"
-        ],
-    )
 
 
 def load_calls(database: Path) -> list[dict[str, Any]]:
@@ -253,6 +241,9 @@ def build_details(
         "Unmatched predictions (false positives)": unmatched,
         "Negative cases violated": [f"{case}: {summarize(p)}" for case, p in forbidden],
         "Acceptable extra findings (borderline)": borderline,
+        "Worded like a deferred matter, to check by hand": [
+            summarize(p) for p in find_mentions_of_deferred(predictions, golden)
+        ],
         "Verified findings that were not proposed": aside,
     }
 
@@ -305,7 +296,7 @@ def main() -> int:
     names = {source.source_id for source in sources}
     proposals = [p for p in load_all_proposals(database) if p.source_id in names]
     calls = [call for call in load_calls(database) if call["source_id"] in names]
-    metrics, details = build_details([as_prediction(p) for p in proposals], runs)
+    metrics, details = build_details([as_prediction(p.model_dump()) for p in proposals], runs)
     metrics += quote_metrics(check_stored_quotes(proposals), check_raw_quotes(calls))
     if not complete:  # what was not processed could still break a target
         metrics = [m._replace(met=None) if m.met else m for m in metrics]

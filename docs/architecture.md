@@ -257,7 +257,9 @@ calls it, and so does an upload of a new meeting. **Seeding never does**, so `se
    valid evidence of its own is dropped and reported.
 6. **Combine.** Findings from the same words in two chunks are merged by rule. If several chunks had findings, one more
    call asks which items repeat or overturn each other. Its answers are suggestions: a merge is refused if the
-   owners differ, and only a verified later deferral can overturn a decision.
+   owners differ, and only a verified later deferral can overturn a decision. A decision whose own words put the
+   matter off is held back, whatever standing the model gave it. If only a later statement suggests that, the decision
+   gets a question for the reviewer.
 7. **Store.** Model answers, pending proposals and the outcome are written in one transaction. Ideas, deferrals and
    withdrawals are not proposed, but stay in the run with their quotes.
 
@@ -536,8 +538,10 @@ memory. Both numbers are small. Evidence lookups use dictionaries, so each takes
 | Invented dates | Predictions with a concrete date where the label says `UNSPECIFIED`, or with no matching label | 0 |
 | Date accuracy | Correct dates / matched actions whose label has a concrete date | Reported |
 | Decision recall | Matched decision labels / 3 | 3 of 3 |
-| Deferred proposal approved | Predicted actions or decisions that treat the reporting module as approved | 0 |
-| Risk recall and severity | Matched risk labels / 2; matched risks with the expected severity | 2 of 2; reported |
+| Deferred items recorded | Predicted actions or decisions that cite the discussion of the reporting module, in any wording | 0 |
+| Risk identification recall | Matched risk labels / 2; a partial quote is enough | 2 of 2 |
+| Fully grounded risk recall | Matched risk labels with the expected severity and quotes for both the risk and its severity / 2 | 2 of 2 |
+| Risk severity | Matched risks with the expected severity | Reported |
 | Retrieval | Answerable questions with an expected source ID among the first three *distinct* source IDs / 5 | 5 of 5 |
 | Exact retrieval | The same, but each chat message counts as a source of its own | Reported |
 | Evidence retrieval | Required passages in the top three results / all required passages, per question | Reported |
@@ -563,9 +567,18 @@ memory. Both numbers are small. Evidence lookups use dictionaries, so each takes
   own, and for the exact segment or message. *Changed on 2026-12-22 by the project owner's decision, after the first
   measurement:* until then, the target itself used single chat messages, and 4 of 5 questions met it. One hit is not enough to answer a cross-source question, so coverage of *all*
   its required sources and passages is reported too, for retrieval and for the citations in the answer.
-- **Deferral is not approval.** A prediction citing one of the proposal segments counts as an approval. One
-  citing a deferral segment also does, unless its description uses deferral wording such as "postponed" or
-  "parked". An explicit deferral is reported separately, neither rewarded nor penalized.
+- **Deferred items** may not be recorded as an action or a decision, not even as "postponed". Every prediction that cites a
+  segment from the first proposal to the deferral counts, whatever its wording. Predictions that only sound like the
+  matter and cite something else are listed for a person to check. The transcript itself stays searchable, so
+  questions about the deferral can still be answered. *Changed on 2026-12-22 by the project owner's decision, after the
+  first measurements:* until then, a description with a word such as "parked" was accepted, which let a false approval
+  with that word pass. No saved result depended on it.
+- **Risks** are counted twice. *Identified* follows the matching rules above, where a partial quote is enough. *Fully
+  grounded* follows the brief, which wants a severity "defensible from the quote alone": the severity must be the expected one,
+  and the quotes must contain at least half of the words of the labelled evidence and of the labelled severity evidence.
+  *Added on 2026-12-22, after the first measurements.*
+- **Hashes:** a report names the hash of the whole labels file and a second one of the labels without their review status.
+  The second one shows that two reports used the same labels.
 - **Chat evidence retention:** approvals, sign-offs and confirmations belong to the class `decision`. If the
   classifier called them noise, they would be discarded and the questions could no longer be answered.
 - **Chat:** a missing or invalid class counts as a miss for the true class, and the precision target is not met while a
@@ -640,7 +653,7 @@ The ten phases are fixed by the project owner. Only one phase is implemented at 
 | M2 | MUST | Consent gate | 3 | Refused source yields no model call and no items |
 | M3 | MUST | Actions | 4 | Recall ≥ 0.7; owner accuracy ≥ 0.9; 0 fabricated quotes; 0 invented dates |
 | M4 | MUST | Decisions | 4 | All 3 golden decisions found; deferred proposal absent |
-| M5 | SHOULD | Risks | 4 | Both golden risks found; severity supported by the quote |
+| M5 | SHOULD | Risks | 4 | Both golden risks found and fully grounded |
 | M6 | MUST | Approval queue | 5 | Pending and rejected writes fail at service and API level |
 | M7 | MUST | Tracker writes | 5 | 3 approvals and 2 re-runs leave exactly 3 items; all attempts logged |
 | M8 | MUST | Cited Q&A | 6 | Correct source in top 3 for 5 questions; the sixth is "not found" |

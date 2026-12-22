@@ -69,8 +69,8 @@ client is built for each call (about 0.3 seconds).
 transcript is never opened. With a single file, the content would have to be parsed to find the consent flag.
 
 **D15. Golden labels are written from the sources, before any extraction exists.** They were produced with an AI
-assistant and **have not been reviewed by a person yet**. An independent AI review accepted them, which is
-not human verification. The same assistant wrote the conversations and the
+assistant. An independent AI review accepted them, which is not human verification; the project owner's own review followed
+later (D65). The same assistant wrote the conversations and the
 labels, so both may share blind spots, and scores could look better than on real meetings. The labels
 live in `data/golden.json`, which only tests and evaluation may read.
 
@@ -253,6 +253,29 @@ proposal. *Alternative:* a login, which is out of scope. A program on this compu
 **D64. The start of a tracker write is stored before the write.** This closes the gap that an attempt of a killed process
 left no log entry. *Trade-off:* one more small transaction per write, and the entry appears only after a minute.
 
+**D65. The project owner reviewed the labels by hand on 2026-12-22.** They read the four meeting metadata and transcript
+pairs, the chat export and `golden.json`, and accepted the labels without a change. All model runs up to that day were
+measured against the same labels but name the old review status, and those reports stay as they were. The file holds
+the hash of the reviewed labels, and a test fails if a label changes without a new review:
+
+| Hash | Before the review was recorded | After |
+|---|---|---|
+| Whole file (`golden_sha256`) | `8eb93999…` | differs, because the review status is part of the file |
+| Labels only (`golden_annotations_sha256`) | `3871b645…` | the same |
+
+**D66. The quoted words can overrule the model about what was put off.** The brief wants a matter that was proposed and then
+put off kept out of the decision log. Before, this depended on the model calling it `deferred`. Now the backend also holds
+a decision back if its own quote puts the matter off without a new date, or if the same words support a finding that was
+put off. The finding stays in the run with its quote, and the transcript stays searchable. If only a later statement hints at
+it, the decision is kept with a question for the reviewer. *Trade-off:* these are English word rules. They miss "let's
+leave it until autumn", and only the model and the reviewer can catch that.
+
+**D67. Scoring was made stricter after the first measurements.** Made-up predictions showed that a false approval passed if it
+contained the word "parked", and that one partial quote counted as a found risk. Deferred items now fail in any
+wording, and risks are counted as identified and as fully grounded. Changing rules after seeing results is a danger, so
+the old reports are kept, and the saved proposals were [scored again](../evaluation/results/extraction_rescored.md)
+without a model. The rules became stricter, never easier.
+
 ## Interpretations of ambiguous requirements
 
 | # | Ambiguity | Interpretation |
@@ -264,7 +287,7 @@ left no log entry. *Trade-off:* one more small transaction per write, and the en
 | A5 | Two direct-message *records* in one place, a direct-message *thread* in another | One direct-message channel containing at least two messages; all are excluded |
 | A6 | Approver identity is required, but authentication is out of scope | A self-declared approver name is recorded for audit |
 | A7 | A source can lack consent and also be malformed | Consent is checked first, so nothing is parsed without it |
-| A8 | A deferral can itself be called a decision ("we decided to defer") | Approving the deferred proposal is always wrong. An explicit "postponed" record is reported separately, because a strict reading of the brief would keep it out of the decision log too |
+| A8 | A deferral can itself be called a decision ("we decided to defer") | Approving the deferred proposal is always wrong. Since D66, an explicit "postponed" record counts as wrong too, because a strict reading of the brief would keep it out of the decision log too |
 | A9 | The brief does not define which messages belong to a day's digest | Same local calendar day in `APP_TIMEZONE`, up to the run time. What comes after the run is in no scheduled digest, because the next one starts at midnight. A manual digest with a later time shows it |
 | A10 | Consent could apply to a chat export or to each channel | Both must be `true`. Direct messages are excluded even then |
 
@@ -309,7 +332,7 @@ left no log entry. *Trade-off:* one more small transaction per write, and the en
   results on new questions may be worse.
 - **Citations:** a literal quote with a shared topic word does not prove that a claim is true. The model can still
   misread a correct quote, and nothing checks numbers or dates in a claim against it.
-- **Put-off matters** are recognized by a few English words, such as "parked" or "postponed". "Let's leave it until
+- **Put-off matters** in answers are recognized by a few English words, such as "parked" or "postponed". "Let's leave it until
   autumn" is not noticed by the rules, only by the model.
 - An approved record that later discussion contradicts is still shown as approved, until a person changes it.
 - **Chat consent:** an export is one file, so a refused or excluded message is briefly in server memory. It is not
@@ -345,4 +368,3 @@ left no log entry. *Trade-off:* one more small transaction per write, and the en
 ## Unresolved
 
 - Consent withdrawn after ingestion is not handled: stored sources cannot be deleted yet.
-- The golden labels need the owner's review.

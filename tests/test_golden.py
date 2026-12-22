@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from app.config import PROJECT_ROOT
+from evaluation.reporting import hash_annotations
 from tests.dataset import (
     channels_by_id,
     load_chat,
@@ -405,11 +406,14 @@ def test_ineligible_digest_items_are_real_but_out_of_scope() -> None:
 # --- Separation from the application --------------------------------------------------
 
 
-def test_labels_do_not_claim_human_review() -> None:
-    provenance = load_golden()["provenance"]
+def test_the_human_review_covers_exactly_these_labels() -> None:
+    """If this fails, a label changed after the review: the owner has to review it again."""
+    golden = load_golden()
+    provenance = golden["provenance"]
 
-    assert provenance["human_reviewed"] is False
-    assert provenance["review_status"] == "pending_project_owner_review"
+    assert provenance["human_reviewed"] is True
+    assert provenance["review_status"] == "reviewed_by_project_owner"
+    assert provenance["reviewed_annotations_sha256"] == hash_annotations(golden)
 
 
 @pytest.mark.parametrize("term", ["golden", *load_meetings(), load_chat()["source_id"]])

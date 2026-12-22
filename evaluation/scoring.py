@@ -7,7 +7,10 @@ extraction existed. Pure functions: no model, no database, no files.
 import re
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
+from itertools import chain
 from typing import Any, NamedTuple
+
+from app.grounding import content_words
 
 UNSPECIFIED = "UNSPECIFIED"
 MIN_SHARED_WORDS = 0.5
@@ -24,6 +27,24 @@ class Prediction(NamedTuple):
     source_id: str
     payload: dict[str, Any]
     evidence: list[dict[str, str]]  # timestamp and quote
+    severity_evidence: tuple[dict[str, str], ...] = ()  # the same, for the severity of a risk
+
+
+def as_prediction(proposal: Mapping[str, Any]) -> Prediction:
+    """Read a stored or saved proposal. Reports from earlier versions have fewer fields."""
+
+    def quotes_for(field: str) -> list[dict[str, str]]:
+        found = (e for e in proposal["evidence"] if e["field"] == field)
+        return [{"timestamp": e["timestamp"], "quote": e["quote"]} for e in found]
+
+    return Prediction(
+        id=f"P{proposal['proposal_id']:03}",
+        kind=proposal["kind"],
+        source_id=proposal["source_id"],
+        payload=proposal["payload"],
+        evidence=quotes_for("evidence"),
+        severity_evidence=tuple(quotes_for("severity")),
+    )
 
 
 class Matching(NamedTuple):
@@ -50,6 +71,16 @@ def shared_words(first: str, second: str) -> float:
     """Return the share of the shorter quote's distinct words that both quotes contain."""
     a, b = _words(first), _words(second)
     return len(a & b) / min(len(a), len(b)) if a and b else 0.0
+
+
+def _covers(quotes: Iterable[Mapping[str, str]], expected: Mapping[str, str]) -> bool:
+    """True if quotes from the expected segment contain at least half of the expected words.
+
+    Unlike :func:`shared_words`, a short quote cannot pass by repeating a few of them.
+    """
+    said = (_words(q["quote"]) for q in quotes if q["timestamp"] == expected["timestamp"])
+    wanted = _words(expected["quote"])
+    return len(wanted & set(chain.from_iterable(said))) >= MIN_SHARED_WORDS * len(wanted)
 
 
 def _label_evidence(label: Label) -> list[dict[str, str]]:
@@ -154,28 +185,72 @@ def find_invented_dates(matching: Matching, actions: Sequence[Label]) -> list[Pr
     ]
 
 
+def _discussion_of(case: Mapping[str, Any]) -> dict[str, tuple[str, str]]:
+    """Return the first and last labelled time of a deferred matter, for each source."""
+    times: dict[str, list[str]] = {}
+    for entry in [*case["evidence"], *case["explicit_deferral"]["evidence"]]:
+        times.setdefault(entry["source_id"], []).append(entry["timestamp"])
+    return {source_id: (min(found), max(found)) for source_id, found in times.items()}
+
+
+def find_mentions_of_deferred(
+    predictions: Iterable[Prediction], golden: Mapping[str, Any]
+) -> list[Prediction]:
+    """Return actions and decisions worded like a deferred matter, for a person to check.
+
+    Wording decides nothing: this only points at items that cite other parts of the conversation.
+    """
+    topics = [
+        words
+        for case in golden["negative_cases"]
+        if "explicit_deferral" in case
+        for words in [content_words(case["explicit_deferral"]["what"])]
+    ]
+    return [
+        prediction
+        for prediction in predictions
+        if prediction.kind in ("action", "decision")
+        and any(len(content_words(prediction.payload["description"]) & t) >= 2 for t in topics)
+    ]
+
+
+def is_fully_grounded(prediction: Prediction, label: Label) -> bool:
+    """True if a risk has the expected severity, and quotes both the risk and its severity.
+
+    The brief asks for a severity that is "defensible from the quote alone". A partial quote, such
+    as one that only names an absence, identifies the risk but does not show how serious it is.
+    """
+    return (
+        prediction.payload["severity"] == label["severity"]
+        and _covers(prediction.evidence, label["evidence"])
+        and _covers(prediction.severity_evidence, label["severity_evidence"])
+    )
+
+
 def find_forbidden(
     predictions: Iterable[Prediction], golden: Mapping[str, Any]
 ) -> list[tuple[str, Prediction]]:
-    """Return predictions that turn a negative case into an item, with the ID of the case."""
+    """Return predictions that turn a negative case into an item, with the ID of the case.
+
+    A deferred matter must not become an item in any wording, so every quote from its discussion
+    counts, from the first proposal to the deferral.
+    """
     found = []
     digression = golden["digression"]
     for prediction in predictions:
         for case in golden["negative_cases"]:
             if prediction.kind not in case["must_not_yield"]:
                 continue
-            evidence = case["evidence"]
-            deferral = case.get("explicit_deferral")
-            description = prediction.payload["description"].casefold()
-            if deferral and not any(
-                w in description for w in deferral["wording_must_include_one_of"]
-            ):
-                evidence = [*evidence, *deferral["evidence"]]
+            if "explicit_deferral" in case:
+                first, last = _discussion_of(case).get(prediction.source_id, ("", ""))
+                if any(first <= mine["timestamp"] <= last for mine in prediction.evidence):
+                    found.append((case["id"], prediction))
+                continue
             if any(
                 (prediction.source_id, mine["timestamp"]) == (e["source_id"], e["timestamp"])
                 and shared_words(mine["quote"], e["quote"]) >= MIN_SHARED_WORDS
                 for mine in prediction.evidence
-                for e in evidence
+                for e in case["evidence"]
             ):
                 found.append((case["id"], prediction))
         if prediction.source_id == digression["source_id"] and any(
@@ -222,6 +297,12 @@ def score(
         for label in golden["risks"]
         if label["id"] in matchings["risk"].pairs
     ]
+    risk_labels = {label["id"]: label for label in golden["risks"]}
+    identified = [  # a repeat may be the better grounded one
+        *((risk_labels[label_id], p) for label_id, p in matchings["risk"].pairs.items()),
+        *((label, p) for p, label in matchings["risk"].duplicates),
+    ]
+    grounded = {label["id"] for label, p in identified if is_fully_grounded(p, label)}
     metrics = [
         _ratio("Action recall", len(matched), len(golden["actions"]), 0.70),
         _false_positives("action", actions, len(by_kind["action"])),
@@ -251,7 +332,7 @@ def score(
         _all_of("Decision recall", len(matchings["decision"].pairs), len(golden["decisions"])),
         _false_positives("decision", matchings["decision"], len(by_kind["decision"])),
         _none_of(
-            "Deferred proposal approved",
+            "Deferred items recorded",
             sum(case_id == "negative-01" for case_id, _ in forbidden),
             len(by_kind["action"]) + len(by_kind["decision"]),
             "actions and decisions",
@@ -262,7 +343,8 @@ def score(
             len(predictions),
             "predictions",
         ),
-        _all_of("Risk recall", len(risks), len(golden["risks"])),
+        _all_of("Risk identification recall", len(risks), len(golden["risks"])),
+        _all_of("Fully grounded risk recall", len(grounded), len(golden["risks"])),
         _ratio(
             "Risk severity as expected",
             sum(p["severity"] == label["severity"] for label, p in risks),

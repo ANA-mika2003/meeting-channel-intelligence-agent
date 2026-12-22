@@ -274,8 +274,8 @@ described in [docs/architecture.md](docs/architecture.md#input-formats-sample-da
 ### Golden labels
 
 `data/golden.json` holds the expected results: 14 actions, 3 decisions, 2 risks, 6 questions, 20 chat labels,
-negative cases and one digest. The labels were written with the same AI assistant and are **still waiting for
-review by the project owner**. Only tests and evaluation may read them. Metrics and matching rules are in the
+negative cases and one digest. The labels were written with the same AI assistant. The project owner **reviewed and accepted
+them by hand** on 2026-12-22 ([docs/decisions.md](docs/decisions.md), D65). Only tests and evaluation may read them. Metrics and matching rules are in the
 [evaluation contract](docs/architecture.md#evaluation-contract), and date rules are in
 [docs/decisions.md](docs/decisions.md) (D17).
 
@@ -296,7 +296,13 @@ uv run python -m evaluation.run_eval --name my-run --suite retrieval
 uv run python -m evaluation.run_eval --name my-run --suite digest
 ```
 
-Two more suites use the real model. `chat` has one incomplete run, and **`qa` has not been run yet.**
+If the scoring rules change, saved extraction reports can be scored again without a model. The originals stay as they are:
+
+```bash
+uv run python -m evaluation.rescore extraction_baseline extraction_helium
+```
+
+Two more suites use the real model:
 
 | Command option | Measures | Model calls |
 |---|---|---|
