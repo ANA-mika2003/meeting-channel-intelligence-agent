@@ -53,9 +53,9 @@ scheduler) and one UI process.
 | Approval | `app/approval.py` | Edit, approve and reject; audit trail | **Implemented** |
 | Tracker | `app/tracker.py` | Execute approved actions once; log every attempt | **Implemented** |
 | Retrieval | `app/retrieval.py` | Read-only full-text search over eligible records | **Implemented** |
-| Questions | `app/qa.py` | Ask the model, verify every citation | **Implemented**, live quality not measured |
+| Questions | `app/qa.py` | Ask the model, verify every citation | **Implemented**, one complete live run |
 | Chat | `app/chat.py` | Consent per channel, exclude DMs, store signals only | **Implemented** |
-| Signals | `app/signals.py` | Batches, model calls, complete and valid classes | **Implemented**, one incomplete live run |
+| Signals | `app/signals.py` | Batches, model calls, complete and valid classes | **Implemented**, one complete live run |
 | Prompt files | `app/prompts.py` | Load a prompt with its version | **Implemented** |
 | Digest rules | `app/digest.py` | Select, rank and word approved records | **Implemented** |
 | Digest service | `app/digest_runs.py` | Make a digest once, store, list and render it | **Implemented** |
@@ -586,7 +586,7 @@ such as fabricated quotes are printed with the number of predictions checked, be
 | `qa` | Real | Chat classification and answers together. Evidence lost as noise counts as a failure |
 | `digest` | None | Whether the digest rules hold for given records. The golden labels stand in for what the models would find |
 
-The only live chat run stopped after one of two batches, so M9 has no complete quality result yet.
+Chat and answers have one complete result, [with Gemini 3.5 Flash Lite](../evaluation/results/flash_lite_run_2026-12-22.md). Extraction has none yet.
 
 ### Digest check
 

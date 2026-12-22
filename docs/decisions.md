@@ -325,9 +325,13 @@ left no log entry. *Trade-off:* one more small transaction per write, and the en
 - **Digest order:** the rules were written while the two golden cases were known, so they are not tested on unseen days.
 - **Clock changes:** if `DIGEST_TIME` lies in the hour that is skipped in spring, APScheduler decides whether the job runs
   that day. The default time zone has no clock changes.
-- **Three incomplete live runs:** with Gemini 3.8 Flash, extraction processed 2 of 7 parts and chat classification 1 of
+- **Incomplete live runs:** with Gemini 3.8 Flash, extraction processed 2 of 7 parts and chat classification 1 of
   2 batches. With Gemini Helium, extraction processed 4 of 7 parts. The free models were often overloaded (HTTP 503 or a
   timeout). [Two attempts with Gemini 4 Hydrogen](../evaluation/results/hydrogen_run_2026-12-22.md) got no answer at all.
+  [Gemini 3.5 Flash Lite](../evaluation/results/flash_lite_run_2026-12-22.md) completed chat and questions, but only 3 of 7 parts of
+  the extraction.
+- **Incomplete citations:** in that run, two of three cross-source answers cite only one of their two sources. A claim needs
+  one verified citation, and nothing checks that the citations cover every part of the claim.
 
 - **Interface:** a session belongs to one browser tab. Reloading the page forgets the name, the answer to a question and
   the outcome of a request that is still running; the backend finishes that request all the same.
