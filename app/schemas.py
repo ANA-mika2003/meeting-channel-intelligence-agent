@@ -724,3 +724,31 @@ class QuestionResponse(BaseModel):
     model: str | None = None  # null if the model was not asked
     prompt_version: str | None = None
     model_calls: int = 0
+
+
+# --- Digest ---------------------------------------------------------------------------------------
+
+
+class DigestItem(BaseModel):
+    """One line of a digest: an approved record and all its evidence, which is never empty."""
+
+    proposal_id: int
+    revision: int
+    kind: str
+    text: str
+    human_corrected_fields: list[str]  # set by a reviewer, not taken from the source
+    reviewer: str
+    approved_at: str
+    source_id: str
+    source_title: str
+    evidence: list[EvidenceRecord] = Field(min_length=1)
+
+
+class DigestContent(BaseModel):
+    """At most three, two and one items. ``left_out`` counts approved items that did not fit or
+    that repeat a quote which is already shown."""
+
+    moved: list[DigestItem]
+    needs_attention: list[DigestItem]
+    to_decide: list[DigestItem]
+    left_out: dict[str, int]
