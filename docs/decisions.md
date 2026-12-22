@@ -12,7 +12,7 @@ which is acceptable for a local application.
 
 **D3. FTS5 with BM25, no vector database.** The corpus is small, questions share vocabulary with the
 source, and keyword ranking is explainable and offline. *Trade-off:* it misses paraphrases that share
-no words. The golden retrieval questions will measure whether that matters.
+no words. On the golden questions it did not matter: all eight required passages are among the best 20. New questions may be harder.
 
 **D4. Streamlit for the interface.** The review queue matters and visual polish does not. It stays an
 HTTP client of the API, so it can be replaced without touching the backend.
@@ -22,7 +22,8 @@ starting from transcripts. *To add audio:* a local speech-to-text step in front 
 service.
 
 **D6. No real external integrations.** The brief awards nothing for them and full marks for a clean,
-swappable mock. *To add one:* a new adapter class and one changed line in the factory.
+swappable mock. *To add one:* a new adapter class, its name in the settings and one line in the factory. A slow tracker also needs
+the change described in D36.
 
 **D7. Approval is enforced in the backend.** A check in the interface can be bypassed by calling the
 API directly. The state, revision and hash checks therefore belong in the service and the database.
@@ -159,7 +160,9 @@ The approval is committed first, together with a queued job. A failed or interru
 
 **D36. The mock tracker shares the database and the transaction.** This rules out a race between edit and
 execution and leaves nothing to repair after a crash. *Trade-off:* a real tracker would be called while the
-write lock is held. It would need a separate "in progress" job state with an expiry time, as extraction runs have.
+write lock is held. The audit tried this with a stand-in that took 8 seconds: nothing was written twice, but another approval failed
+with "database is locked". A slow tracker needs a separate "in progress" job state with an expiry time, as extraction runs have.
+It is not built, because the mock answers at once.
 
 **D37. A tracker item is final.** Changing or closing tickets from here is out of scope, so editing stops once the item
 exists. Otherwise the reviewed proposal and the ticket would silently differ.
@@ -300,8 +303,9 @@ words, so it misses other wording, and in rare cases it can withhold a right ans
 **D71. Fixes are also checked on invented cases outside the sample data.** The mistakes behind D68 to D70 were found with the golden
 labels, so a better score there proves little. The suite `control` uses two short meetings about another subject, with the
 same kinds of difficulty and with traps for overcorrection: suggestions, finished work, a deferral, two similar actions,
-and a question that needs only one source. The cases were written before the first run by the same AI assistant as the fixes. That run was refused by the overloaded
-model ([report](../evaluation/results/flash_lite_run_2_2026-12-22.md)), so D68 to D70 are tested offline only.
+and a question that needs only one source. The cases were written before the first run by the same AI assistant as the fixes. That run and the next one were refused by the overloaded
+model ([second](../evaluation/results/flash_lite_run_2_2026-12-22.md) and [third report](../evaluation/results/flash_lite_run_3_2026-12-22.md)), so
+D68 to D70 are tested offline only.
 
 **D72. A day in an answer has to come from the cited words.** The acceptance audit showed that an answer could name the 18th
 with a genuine quote that says the eleventh. Now every day named in a claim must be in a quote in any format ("11 January",
@@ -320,14 +324,20 @@ shows 500 a day and 15 a minute. *Trade-offs:* the two models were never compare
 Flash Lite is the better model. It was overloaded as well: two later runs were refused. Reports name the model that they
 measured and stay as they are. A `GEMINI_MODEL` in an existing `.env` file still wins, so it has to be changed or removed there.
 
+**D74. The work was compressed into one day instead of seven.** Phases 1 to 9, the measurements and the first fixes were made on
+22 December 2026, and the fixes after the acceptance audit in the night after it. The order of the suggested plan was kept
+in the main: the labels came before the extraction, and the path from transcript to tracker before questions, chat and digest. The
+history was never rewritten, so it shows the real times. *Trade-off:* live measurements could not be repeated on another day, when
+the model may be less busy.
+
 ## Interpretations of ambiguous requirements
 
 | # | Ambiguity | Interpretation |
 |---|---|---|
 | A1 | Chat signals only need approval when they lead to a write (M9), but digests may not contain unapproved items (M10) | Stricter reading: only approved signals appear in digests |
 | A2 | Noise must not be stored, yet precision and recall are required for every class | Noise never reaches storage. Evaluation counts a message of a completed batch that was not stored as noise |
-| A3 | Sample data is called "supplied", but candidates must create it | Synthetic data will be written to the stated shape and disclosed as AI-generated |
-| A4 | Three golden decisions and two golden risks are expected but missing from the sample-data description | They will be planted and labelled in the synthetic transcripts |
+| A3 | Sample data is called "supplied", but candidates must create it | Synthetic data was written to the stated shape and is disclosed as AI-generated |
+| A4 | Three golden decisions and two golden risks are expected but missing from the sample-data description | They were planted and labelled in the synthetic transcripts |
 | A5 | Two direct-message *records* in one place, a direct-message *thread* in another | One direct-message channel containing at least two messages; all are excluded |
 | A6 | Approver identity is required, but authentication is out of scope | A self-declared approver name is recorded for audit |
 | A7 | A source can lack consent and also be malformed | Consent is checked first, so nothing is parsed without it |
@@ -351,9 +361,9 @@ measured and stay as they are. A `GEMINI_MODEL` in an existing `.env` file still
   (run on demand through `uvx`, not a project dependency) and reviewed by hand.
 
 - On 2026-12-22 the live model was often overloaded (HTTP 503 and timeouts) before the smoke test passed.
-  See [the recorded results](../evaluation/results/llm_smoke_2026-12-22.md). Later phases must expect this.
+  See [the recorded results](../evaluation/results/llm_smoke_2026-12-22.md). The same happened with every other model that was tried.
 - Google lists the model as free of charge, but the API does not reveal whether a key's project has billing
-  enabled. The owner must confirm that in AI Studio.
+  enabled. The owner confirmed that billing is switched off.
 - **Free-tier limits:** 500 requests a day and 15 a minute for the default model `gemini-3.5-flash-lite`, according to the owner's
   dashboard on 2026-12-22, and 20 a day for `gemini-3.8-flash`, according to the API's own error message. The daily count
   appears to include requests that were refused with HTTP 503. Both sample meetings take at least nine requests. Google can
@@ -386,7 +396,11 @@ measured and stay as they are. A `GEMINI_MODEL` in an existing `.env` file still
   the file. Edited and deleted messages are not handled; an edited one is a conflict.
 - **Chat audit:** the stored model answers show the numbers of noise messages, but not their ID, author or text.
 - A message that was noise in one export is classified again if a later export contains it, and may get another class.
-- Review and tracker writes were tested with scripted extraction results, not yet with proposals from the live model.
+- The automated tests of review and tracker writes use scripted extraction results. During the audit, the same checks were run by hand on
+  a copy of the proposals that Gemini 3.5 Flash Lite had made: three approvals and two repeats gave three items, and every attempt
+  to write a pending or rejected proposal was refused.
+- **Slow tracker:** a tracker call holds the only write lock of the database (D36). With the mock this takes no noticeable time.
+- **Platform:** installation, seeding, start and tests were checked on Windows 11 only.
 - **Digest gaps:** messages and approvals after `DIGEST_TIME` are not carried over to the next day, and slots missed while
   the backend was not running are not made up. Both need a manual digest.
 - **Digest snapshot:** a stored digest does not change if an item is edited or rejected later.

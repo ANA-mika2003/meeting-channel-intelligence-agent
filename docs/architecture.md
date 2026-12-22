@@ -2,6 +2,7 @@
 
 > **Status:** all parts in the component table exist in code. Whether a capability works well enough is a different
 > question: the README status table is the authority on that.
+> The [system overview](#system-overview) is the short version of this note. The rest is reference.
 
 ## Governing principle
 
@@ -53,7 +54,7 @@ scheduler) and one UI process.
 | Approval | `app/approval.py` | Edit, approve and reject; audit trail | **Implemented** |
 | Tracker | `app/tracker.py` | Execute approved actions once; log every attempt | **Implemented** |
 | Retrieval | `app/retrieval.py` | Read-only full-text search over eligible records | **Implemented** |
-| Questions | `app/qa.py` | Ask the model, verify every citation | **Implemented**, one complete live run |
+| Questions | `app/qa.py` | Ask the model, verify every citation | **Implemented**, one complete live run of an earlier version |
 | Chat | `app/chat.py` | Consent per channel, exclude DMs, store signals only | **Implemented** |
 | Signals | `app/signals.py` | Batches, model calls, complete and valid classes | **Implemented**, one complete live run |
 | Prompt files | `app/prompts.py` | Load a prompt with its version | **Implemented** |
@@ -158,8 +159,14 @@ wait for it.
 | Chat workspace | Read one export file (same interface as documents) | Local files and uploads | **Implemented** |
 
 Each interface lists only operations the agent uses, and one factory selects the implementation from
-configuration. The test for every adapter: a real integration needs one new class and one changed
-line of wiring.
+configuration. A real integration needs one new class, its name in the settings and one line in the factory. Agent logic,
+prompts and schema stay as they are.
+
+**One limit applies to the tracker.** The mock lives in the application database, so `execute()` calls it inside the write
+transaction. A remote tracker works there too, and the key prevents a duplicate after a lost answer. But while it answers, no other
+write is possible. In a test with a stand-in that took 8 seconds, another approval failed after about 5 seconds with "database is
+locked". Before a slow tracker is connected, the call has to move out of the transaction, which needs one more job state, "in
+progress", with an expiry time (D36). That changes `app/tracker.py` and the schema, but not the interface.
 
 The LLM adapter has no tool-calling parameter at all, so model output can only ever be data.
 
@@ -603,6 +610,7 @@ such as fabricated quotes are printed with the number of predictions checked, be
 | `digest` | None | Whether the digest rules hold for given records. The golden labels stand in for what the models would find |
 
 Extraction, chat and answers have one complete result each, [with Gemini 3.5 Flash Lite](../evaluation/results/flash_lite_run_2026-12-22.md).
+Those for extraction and answers are older than the fixes D68 to D72, and `control` has no result yet.
 
 **One database, one kind of record.** Every run gets a new database unless `--database` names one to continue. Before
 anything is stored or sent, the command refuses a database that holds the sources of the other data set (sample data or control

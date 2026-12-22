@@ -1,47 +1,119 @@
 # Meeting & Channel Intelligence Agent
 
-Turns meeting transcripts and chat exports into traceable records. The agent is designed to extract
-actions, decisions and risks with verbatim evidence, hold them for human approval, write approved
-actions to a mock tracker, answer questions with citations and produce scheduled digests.
+Turns meeting transcripts and chat exports into traceable records. The agent extracts actions, decisions and risks with
+verbatim evidence, holds them for human approval, writes approved actions to a mock tracker, answers questions with
+citations and makes a daily digest on a schedule.
 
-**Current status: Phase 9 implemented. One command starts the backend, the scheduler and a web interface. Meetings and
-chat exports can be ingested (M1, M2), proposals can be reviewed and written to a mock tracker (M6, M7), and a scheduler
-makes daily digests of approved records (M10).
-Chat classification (M9) met its targets in a complete run with Gemini 3.5 Flash Lite, and so did question answering (M8), but
-two of its three cross-source answers cite only one of two sources. Extraction (M3 to M5) was completed with the same model and
-found 13 of 14 actions, all decisions and both risks, but missed one of the two actions without an owner.** Gemini 3.5 Flash Lite
-is the default model.
+**Current status:** M1 to M10 run end to end on the sample data. M3, M5 and M8 are Partial because their quality is not good
+enough yet, and M11 to M13 are not built.
+
+**The figures below come from one complete run, on 2026-12-22.** The fixes for the weaknesses that it showed are
+[tested offline only](#what-changed-since): two later live runs were refused because the model was overloaded.
 
 ## Capability status
 
-| ID | Capability | Priority | Status | Note |
+| ID | Capability | Priority | Status | Evidence and limits |
 |---|---|---|---|---|
-| M1 | Ingest and normalize a source | MUST | Done | Upload or seed command; text transcripts with JSON metadata only (no audio, VTT or JSON transcripts) |
-| M2 | Consent gate | MUST | Done | For meetings and chat exports, there also for each channel |
-| M3 | Extract action items | MUST | Partial | [With Gemini 3.5 Flash Lite](evaluation/results/flash_lite_run_2026-12-22.md): recall 0.93 (13 of 14), all owners right, no fabricated quote. But only 1 of 2 actions without an owner was found, and the target is 2. A fix exists, but its [live check](evaluation/results/flash_lite_run_2_2026-12-22.md) was refused by the overloaded model |
-| M4 | Extract decisions | MUST | Done | Same run: 3 of 3 decisions, and the deferred one is not recorded. Two decisions were proposed twice |
-| M5 | Extract risks and blockers | SHOULD | Partial | Same run: both risks found and fully grounded. But one was also proposed a second time with a lower severity, and 2 further risks are not in the labels |
-| M6 | Review and approval queue | MUST | Done | In the interface and the API. Reviewer names are self-declared |
-| M7 | Write approved items to a tracker | MUST | Done | Actions only, to a local mock |
-| M8 | Cross-source question answering | MUST | Partial | Workbook targets met [with Gemini 3.5 Flash Lite](evaluation/results/flash_lite_run_2026-12-22.md): correct source in the top three for 5 of 5 questions (only 3 sources exist), and the sixth is not found. But 2 of 3 cross-source answers cite only one of two sources. A fix exists, but is [not proven live](evaluation/results/flash_lite_run_2_2026-12-22.md) |
-| M9 | Classify chat-channel signals | SHOULD | Done | In the interface, API and command. Precision 1.00 on 20 labelled messages [with Gemini 3.5 Flash Lite](evaluation/results/flash_lite_run_2026-12-22.md), no direct message stored |
-| M10 | Scheduled end-of-day digest | SHOULD | Done | Made while the application runs; shown in the interface and as a Markdown file |
-| M11 | Structured outcome record | SHOULD | Not built | Excluded from scope |
-| M12 | Follow-up message draft | COULD | Not built | Excluded from scope |
-| M13 | Per-person digest | COULD | Not built | Excluded from scope |
+| M1 | Ingest and normalize a source | MUST | Done | Upload or seed command. Text transcripts with JSON metadata only: no audio, VTT or JSON transcripts |
+| M2 | Consent gate | MUST | Done | Checked before a transcript is opened, for chat exports also for each channel. Withdrawing consent later is not supported |
+| M3 | Extract action items | MUST | Partial | 13 of 14 actions, all owners right, no invented quote or date. But only 1 of 2 actions without an owner was found. The fix is not proven live |
+| M4 | Extract decisions | MUST | Done | 3 of 3 decisions, and the deferred one is not recorded. Two were proposed twice. Measured before the last change to its prompt |
+| M5 | Extract risks and blockers | SHOULD | Partial | Both risks found and fully grounded. But one was proposed a second time with a lower severity, and 2 more are not in the labels |
+| M6 | Review and approval queue | MUST | Done | In the interface and the API, enforced in the database too. Reviewer names are self-declared |
+| M7 | Write approved items to a tracker | MUST | Done | Actions only, each written once, to a local mock |
+| M8 | Cross-source question answering | MUST | Partial | The right source is in the top three for 5 of 5 questions, and the sixth is "not found". But 2 of 3 cross-source answers cite only one of two sources. The fix is not proven live |
+| M9 | Classify chat-channel signals | SHOULD | Done | Precision 1.00 on 20 labelled messages, no direct message stored. A small sample |
+| M10 | Scheduled end-of-day digest | SHOULD | Done | Made by a scheduler while the application runs. Its rules were measured with simulated approvals |
+| M11 | Structured outcome record | SHOULD | Not built | Cut to finish the MUST rows. It needs a versioned schema and an export of approved items |
+| M12 | Follow-up message draft | COULD | Not built | Optional, not started |
+| M13 | Per-person digest | COULD | Not built | Optional, not started |
 
-The reasons for the exclusions are in [docs/decisions.md](docs/decisions.md).
+What each cut would take is in [docs/decisions.md](docs/decisions.md) (D8).
+
+## Measured quality
+
+Gemini 3.5 Flash Lite, all parts processed, against labels that the project owner reviewed. Reports:
+[summary](evaluation/results/flash_lite_run_2026-12-22.md), [extraction](evaluation/results/extraction_flash_lite_resumed.md),
+[the same under the stricter rules](evaluation/results/extraction_rescored.md),
+[answers](evaluation/results/qa_flash_lite.md), [chat](evaluation/results/chat_flash_lite.md),
+[digest](evaluation/results/digest_baseline.md).
+
+| Metric | Target | Measured | Met |
+|---|---|---|---|
+| M3 action recall | at least 0.70 | 0.93 (13 of 14) | yes |
+| M3 action false positives | reported | 4 of 17, of which 3 repeats | – |
+| M3 named owners right | at least 0.90 | 1.00 (12 of 12) | yes |
+| M3 actions without an owner as `UNSPECIFIED` | 2 of 2 | 1 of 2 | **no** |
+| M3 invented dates | 0 | 0 of 12 | yes |
+| M3 to M5 fabricated quotes | 0 | 0 of 77 | yes |
+| M4 decisions | 3 of 3 | 3 of 3 | yes |
+| M4 deferred matter recorded | 0 | 0 | yes |
+| M5 risks with a severity that the quote supports | 2 of 2 | 2 of 2, one also repeated with a lower severity | yes |
+| M8 right source in the top three | 5 of 5 | 5 of 5, with only 3 sources | yes |
+| M8 unanswerable question is "not found" | 1 of 1 | 1 of 1 | yes |
+| M8 required passages cited | 8 of 8 (own target) | 6 of 8 | **no** |
+| M9 precision, mean of 5 classes | at least 0.70 | 1.00 (20 messages) | yes |
+| M9 direct messages stored | 0 | 0 | yes |
+
+These do not depend on a model:
+
+| Check | Target | Result | Where |
+|---|---|---|---|
+| M6 tracker writes for pending or rejected proposals | 0 | 0, in the service, the API and the database | `tests/test_tracker.py`, `tests/test_approval.py` |
+| M7 items after 3 approvals and 2 repeated runs | 3 | 3 (9 attempts logged) | `tests/test_tracker.py` |
+| M10 digest for the golden day, sparse day, no unapproved item | 3/2/1, 0/0/1, 0 | 3/2/1, 0/0/1, 0, with **simulated** approvals | [report](evaluation/results/digest_baseline.md) |
+
+### What changed since
+
+The run showed these weaknesses, and an audit found the last one. Each fix has regression tests with scripted answers, but **none has
+a live result**, so the table above still describes the older version.
+
+| Weakness | Fix |
+|---|---|
+| Work that nobody took on was treated as a mere idea | The prompt asks for it, and the backend proposes it if the quote calls it necessary (D68) |
+| 6 of 28 proposals repeated another one | A later similar proposal asks the reviewer about it (D69) |
+| Answers cited one source where two were needed | Each part of a claim needs a source, or the answer is withheld (D70) |
+| An answer could name a wrong date next to a genuine quote | Every day in a claim has to come from the quoted words (D72) |
+
+Two attempts to measure this were refused with HTTP 503:
+[second run](evaluation/results/flash_lite_run_2_2026-12-22.md), [third run](evaluation/results/flash_lite_run_3_2026-12-22.md).
+
+## Known limitations
+
+- **Small evidence.** One model run on synthetic data: two meetings, 20 labelled messages, 6 questions. Data and labels were written
+  with the same AI assistant.
+- **Review stays necessary.** A genuine quote does not prove that a statement follows from it. A reversed meaning, or a wrong number
+  that is not a date, is not noticed.
+- **Search compares words,** not meaning, and the word rules are made for English.
+- **The free model is often overloaded.** Extraction, chat and answers then fail with a clear message and can be repeated.
+- **Local use only.** There is no login, reviewer names are not verified, and whoever can change the database file can bypass every
+  check.
+- **The tracker is a mock.** It is called while the database is locked for writing. A slow real tracker would make other
+  reviews fail during that time, so it needs one more job state (D36).
+- **Consent cannot be withdrawn** after a source was stored.
+
+The full list is in [docs/decisions.md](docs/decisions.md#limitations).
 
 ## Technology
 
-Python 3.12, uv, FastAPI, Uvicorn, Streamlit, HTTPX, Pydantic v2, the Google Gen AI SDK, APScheduler 3.x,
-python-dotenv, pytest and Ruff. SQLite comes with Python, and `tzdata` supplies the time zone database that Windows
-lacks.
+| Choice | Why |
+|---|---|
+| Python 3.12, uv | One command installs the exact locked versions |
+| Gemini API, free tier (Google Gen AI SDK) | Free, and it returns JSON for a given schema. The model is behind an interface |
+| FastAPI, Uvicorn, Pydantic v2 | Every input and every model answer is validated by a schema |
+| SQLite with FTS5 | No setup, transactions, and constraints that enforce the approval. Its word search is explainable and enough for this amount of text |
+| Streamlit, HTTPX | A review queue with little code, which talks to the API only |
+| APScheduler 3.x | A real scheduler without another service |
+| pytest, Ruff, python-dotenv, `tzdata` | Tests, lint, local settings, and the time zones that Windows lacks |
+
+There is no agent framework: the steps are fixed, so plain functions are easier to read and test. The reasons are in
+[docs/decisions.md](docs/decisions.md) (D1 to D4), and the design is one diagram at the top of
+[docs/architecture.md](docs/architecture.md#system-overview).
 
 ## Install, seed, run
 
 Prerequisites: Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). uv provides
-Python 3.12 if it is missing.
+Python 3.12 if it is missing. These commands were tested from a clean clone on Windows 11. macOS and Linux were not tested.
 
 ```bash
 uv sync --locked
@@ -91,6 +163,21 @@ starts nothing.
 The default model is `gemini-3.5-flash-lite` through the Gemini API's free tier. Create a key at
 <https://aistudio.google.com/apikey> in a project **without billing enabled** and set `GEMINI_API_KEY` in
 `.env`. Google may use free-tier content to improve its products, so send synthetic data only.
+[The connection was checked live](evaluation/results/llm_smoke_2026-12-22.md) on 2026-12-22, with the earlier default model.
+
+**Another model** can be set with `GEMINI_MODEL`. A name in an existing `.env` file wins over the default. Only Gemini 3.5 Flash
+Lite has a complete evaluation, which is why it is the default (D73).
+
+**Free-tier limits.** The project owner's dashboard showed 500 requests a day and 15 a minute for the default model. Gemini 3.8 Flash, the
+earlier default, allowed only 20 a day. The bigger problem was overload: many requests were answered with HTTP 503. The
+application works around this as follows:
+
+- up to 60 chat messages share one request, and the search, the digest and the tests need none;
+- temporary errors are repeated at most twice, within a time limit;
+- finished parts are stored and never sent again, so an interrupted extraction or chat classification can be continued;
+- evaluations were run with a fixed number of requests and stopped after two failures in a row.
+
+Billing is switched off in the project behind the key, so the Gemini API cost nothing.
 
 This command makes one real request to check the connection. It does not measure quality.
 
@@ -310,19 +397,21 @@ Three more suites use the real model:
 | `--suite control` | A few invented cases outside the sample data, to detect overcorrection | 3, at most 7 |
 
 Provider errors can add up to two repeated requests per call. Give `qa` the `--database` of a finished chat run, and
-the chat is not classified again.
+the chat is not classified again. Every other run gets a new database. One that holds control cases or simulated records is
+refused for suites that measure the sample data with a real model.
 
 Results so far:
 
 | Report | Outcome |
 |---|---|
-| [Extraction](evaluation/results/extraction_baseline.md) | **Incomplete:** 2 of 7 transcript parts were processed, 3 of 14 actions found. The report marks single figures as reached, but with this coverage no target counts as met |
+| [Extraction with Gemini 3.8 Flash](evaluation/results/extraction_baseline.md) | **Incomplete:** 2 of 7 transcript parts were processed, 3 of 14 actions found. The report marks single figures as reached, but with this coverage no target counts as met |
 | [Extraction with Gemini Helium](evaluation/results/helium_run_2026-12-22.md) | **Incomplete:** 4 of 7 parts with another model. The meeting that was processed completely gave 7 of 7 actions, 2 of 2 decisions and its risk; the other one was not answered. No target counts as met |
 | [All suites with Gemini 3.5 Flash Lite](evaluation/results/flash_lite_run_2026-12-22.md) | **Complete, in two sessions:** all 20 labelled messages right; all 6 questions with the expected outcome, but 6 of 8 required passages cited; 13 of 14 actions, 3 of 3 decisions and 2 of 2 risks, but 1 of 2 actions without an owner, and 9 of 28 proposals are repeats or not in the labels |
 | [Second run with Gemini 3.5 Flash Lite](evaluation/results/flash_lite_run_2_2026-12-22.md) | **Incomplete:** meant to check the fixes made after the first run. 1 of 7 transcript parts, then the model was overloaded. Chat, answers and control cases were not executed |
+| [Third run with Gemini 3.5 Flash Lite](evaluation/results/flash_lite_run_3_2026-12-22.md) | **Not executed:** both requests were refused as overloaded. Nothing was measured |
 | [Extraction, rescored](evaluation/results/extraction_rescored.md) | The saved proposals of all three models under the stricter rules, without a new model call. The only risk found with Gemini 3.8 Flash is not fully grounded |
 | [Chat and answers with Gemini 4 Hydrogen](evaluation/results/hydrogen_run_2026-12-22.md) | **Not executed:** two attempts, and all four requests were refused as overloaded (HTTP 503). Nothing was measured |
-| [Chat classification](evaluation/results/chat_baseline.md) | **Incomplete:** 1 of 2 batches, because 3 of 4 requests failed. The 10 labelled messages in it have the right class, the other 10 have none. No target counts as met |
+| [Chat classification with Gemini 3.8 Flash](evaluation/results/chat_baseline.md) | **Incomplete:** 1 of 2 batches, because 3 of 4 requests failed. The 10 labelled messages in it have the right class, the other 10 have none. No target counts as met |
 | [Search with chat](evaluation/results/retrieval_with_chat.md) | Correct source ID in the top three for 5 of 5 questions, which is easy with only three sources. Counting single messages it is 4 of 5. All 8 required passages are among the best 20. Every message was kept, noise included |
 | [Search in meetings only](evaluation/results/retrieval_baseline.md) | Measured before chat existed |
 | [Digest](evaluation/results/digest_baseline.md) | All targets met in both golden cases, with **simulated** proposals and approvals. It shows that the digest rules work, not that the models find the records |
@@ -343,5 +432,11 @@ uv run ruff check .
 
 ## AI-assisted development
 
-This project is developed with Claude Code (Anthropic), which writes code, tests and documentation from
-the project owner's specifications. The owner sets the scope and architecture and reviews the result.
+Two AI assistants were used:
+
+- **Claude Code** (Anthropic) wrote the code, tests, documentation, sample data and golden labels from the project owner's
+  specifications. Its commits name it as co-author.
+- **ChatGPT** (OpenAI) helped with the design and with prompting.
+
+The owner set the scope and architecture, reviewed the labels by hand and is responsible for the result. The work was done in a
+short time, on 22 December 2026 and the night after it, instead of the suggested seven days (D74).
