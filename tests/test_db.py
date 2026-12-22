@@ -139,14 +139,19 @@ def phase_4_database(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     with monkeypatch.context() as patch:
         patch.setattr(db, "MIGRATIONS", db.MIGRATIONS[:1])
         initialize_database(old)
+    copy_tables(current, old, ("sources", "segments", "ingestion_attempts", *RESULT_TABLES))
+    return old
+
+
+def copy_tables(current: Path, old: Path, tables: tuple[str, ...]) -> None:
+    """Copy rows into an older database, which decides which columns there are."""
     with connect(old) as connection:
         connection.execute("ATTACH ? AS current", (str(current),))
-        for table in ("sources", "segments", "ingestion_attempts", *RESULT_TABLES):
+        for table in tables:
             names = ", ".join(columns(connection, table))
             connection.execute(
                 f"INSERT INTO main.{table} ({names}) SELECT {names} FROM current.{table}"  # noqa: S608
             )
-    return old
 
 
 RESULT_TABLES = (
@@ -236,7 +241,9 @@ def test_a_failed_migration_changes_nothing(
         assert connection.execute("PRAGMA user_version").fetchone()[0] == 3
 
 
-def test_migration_makes_existing_records_searchable(tmp_path: Path) -> None:
+def test_migration_makes_existing_records_searchable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The backfill must give the same index as the services do."""
     path = tmp_path / "phase_5.db"
     fill_with_proposals(path)
@@ -253,13 +260,24 @@ def test_migration_makes_existing_records_searchable(tmp_path: Path) -> None:
     by_services = garden.rows(path, query)
     assert [row[0] for row in by_services].count("proposal") == 2
 
-    # Take the database back to version 4, where nothing was indexed.
-    with connect(path) as connection:
-        connection.execute("DROP TABLE search_index")
-        connection.execute("DROP TABLE search_documents")
-        connection.execute("DROP VIEW approved_records")
-        connection.execute("PRAGMA user_version = 4")
-    initialize_database(path)
+    # The same records in a version 4 database, where nothing is indexed.
+    old = tmp_path / "old.db"
+    with monkeypatch.context() as patch:
+        patch.setattr(db, "MIGRATIONS", db.MIGRATIONS[:2])
+        initialize_database(old)
+    copy_tables(path, old, ("sources", "segments", *RESULT_TABLES[:2]))
+    with connect(old) as connection:
+        # Rebuild the review step by step, as the triggers demand.
+        connection.execute("ATTACH ? AS current", (str(path),))
+        names = ", ".join(columns(connection, "proposals"))
+        source = names.replace("status", "'pending'")
+        connection.execute(
+            f"INSERT INTO main.proposals ({names}) SELECT {source} FROM current.proposals"  # noqa: S608
+        )
+    copy_tables(path, old, (*RESULT_TABLES[3:], "reviews"))
+    with connect(old) as connection:
+        connection.execute("UPDATE proposals SET status = 'approved' WHERE proposal_id IN (1, 2)")
+    initialize_database(old)
 
-    assert garden.rows(path, query) == by_services
-    assert search(path, "fence").passages[0].text
+    assert garden.rows(old, query) == by_services
+    assert search(old, "fence").passages[0].text

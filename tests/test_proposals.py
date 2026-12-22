@@ -310,10 +310,10 @@ def test_the_database_refuses_a_quote_that_is_not_in_the_segment(database: Path)
         "DELETE FROM proposals",
         "DELETE FROM model_calls",
         "DELETE FROM extraction_runs",
-        "INSERT INTO proposals SELECT 99, source_id, run_id, kind, 'x', original_json, created_at,"
-        " 'approved', 1 FROM proposals",
-        "INSERT INTO proposals SELECT 99, source_id, run_id, kind, identity_sha256, original_json,"
-        " created_at, status, 1 FROM proposals",
+        "INSERT INTO proposals SELECT 99, source_id, run_id, 'x', original_json, created_at,"
+        " 'approved', 1, kind FROM proposals",
+        "INSERT INTO proposals SELECT 99, source_id, run_id, identity_sha256, original_json,"
+        " created_at, status, 1, kind FROM proposals",
     ],
 )
 def test_stored_results_cannot_be_changed_deleted_approved_or_repeated(

@@ -1,6 +1,7 @@
 """Meeting ingestion: consent, validation, normalization and storage.
 
-This is the only way into source storage. It knows nothing about HTTP, file paths or uploads, so the
+Meetings enter source storage only here, and chat exports only through ``app/chat.py``, which uses
+the same consent check. It knows nothing about HTTP, file paths or uploads, so the
 API, the seed script and the tests all go through the same checks.
 """
 
@@ -12,7 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from app.adapters import FileSource, SourceReadError, SourceTooLargeError
 from app.db import connect, index_source, transaction
@@ -64,36 +65,59 @@ def read_consented_metadata(metadata: FileSource) -> MeetingMetadata:
     Raises:
         IngestionStoppedError: consent is not the boolean ``true``, or the metadata is invalid.
     """
+    raw, source_id = read_consented_json(
+        metadata, MAX_METADATA_BYTES, "metadata", "so the transcript was not opened"
+    )
+    return validate(MeetingMetadata, raw, "metadata", source_id)
+
+
+def read_consented_json(
+    document: FileSource, limit: int, name: str, consequence: str
+) -> tuple[dict[str, Any], str | None]:
+    """Read a JSON object and check its consent. Returns the object and its ID, if well formed.
+
+    Raises:
+        IngestionStoppedError: consent is not the boolean ``true``, or this is not a JSON object.
+    """
     invalid = IngestionOutcome.REJECTED_INVALID_METADATA
     try:
-        text = metadata.read(MAX_METADATA_BYTES).decode("utf-8-sig")
+        text = document.read(limit).decode("utf-8-sig")
         raw = json.loads(text, object_pairs_hook=_reject_duplicate_keys)
     except SourceTooLargeError as error:
-        reason = f"metadata: {error}"
+        reason = f"{name}: {error}"
         raise IngestionStoppedError(IngestionOutcome.REJECTED_TOO_LARGE, reason) from None
     except SourceReadError as error:
-        raise IngestionStoppedError(invalid, f"metadata: {error}") from None
+        raise IngestionStoppedError(invalid, f"{name}: {error}") from None
     except (ValueError, RecursionError):
         raise IngestionStoppedError(
-            invalid, "metadata: not a valid UTF-8 JSON document with unique keys"
+            invalid, f"{name}: not a valid UTF-8 JSON document with unique keys"
         ) from None
     if not isinstance(raw, dict):
-        raise IngestionStoppedError(invalid, "metadata: must be a JSON object")
+        raise IngestionStoppedError(invalid, f"{name}: must be a JSON object")
 
     source_id = _safe_source_id(raw.get("source_id"))
     # `is not True` also refuses 1 and "true", which would count as true in a normal comparison.
     if raw.get("consent") is not True:
         raise IngestionStoppedError(
             IngestionOutcome.REFUSED_WITHOUT_CONSENT,
-            "consent is not the boolean true, so the transcript was not opened",
+            f"consent is not the boolean true, {consequence}",
             source_id,
         )
+    return raw, source_id
+
+
+def validate[ModelT: BaseModel](
+    model: type[ModelT], raw: object, name: str, source_id: str | None
+) -> ModelT:
+    """Validate parsed JSON strictly, and report problems without repeating any value."""
     try:
-        # Validating the JSON text, not the dictionary, lets strict mode accept ISO dates.
-        return MeetingMetadata.model_validate_json(text)
+        # Validating JSON text, not Python objects, lets strict mode accept ISO dates.
+        return model.model_validate_json(json.dumps(raw))
     except ValidationError as error:
         problems = "; ".join(_describe_problem(item) for item in error.errors(include_url=False))
-        raise IngestionStoppedError(invalid, f"metadata: {problems}", source_id) from None
+        raise IngestionStoppedError(
+            IngestionOutcome.REJECTED_INVALID_METADATA, f"{name}: {problems}", source_id
+        ) from None
 
 
 def _safe_source_id(value: object) -> str | None:
@@ -184,7 +208,7 @@ def ingest_meeting(
         segments = parse_transcript(content, details)
     except IngestionStoppedError as stopped:
         with connect(database_path) as connection, transaction(connection):
-            return _record_attempt(
+            return record_attempt(
                 connection, stopped.source_id or source_id, stopped.outcome, stopped.reason
             )
     return _store(database_path, details, content, segments)
@@ -215,32 +239,10 @@ def _store(
     fingerprint = hashlib.sha256(canonical + b"\n" + content).hexdigest()
 
     with connect(database_path) as connection, transaction(connection):
-        # Both columns are unique, so this uses two index lookups and finds at most two rows.
-        existing = {
-            row["source_id"]: row["fingerprint"]
-            for row in connection.execute(
-                "SELECT source_id, fingerprint FROM sources"
-                " WHERE source_id = ? OR content_sha256 = ?",
-                (details.source_id, content_sha256),
-            )
-        }
-        if existing.get(details.source_id) == fingerprint:
-            return _record_attempt(
-                connection,
-                details.source_id,
-                IngestionOutcome.DUPLICATE,
-                "identical source already stored; nothing changed",
-                len(segments),
-            )
-        if existing:
-            reason = (
-                "this source ID is already stored with different content or metadata"
-                if details.source_id in existing
-                else f"the same transcript is already stored as {next(iter(existing))}"
-            )
-            return _record_attempt(
-                connection, details.source_id, IngestionOutcome.REJECTED_CONFLICT, reason
-            )
+        if existing := find_existing(connection, details.source_id, content_sha256, fingerprint):
+            outcome, reason = existing
+            count = len(segments) if outcome is IngestionOutcome.DUPLICATE else None
+            return record_attempt(connection, details.source_id, outcome, reason, count)
 
         participants = [participant.model_dump() for participant in details.participants]
         connection.execute(
@@ -261,7 +263,7 @@ def _store(
                 content_sha256,
                 fingerprint,
                 len(segments),
-                _now(),
+                utc_now(),
             ),
         )
         connection.executemany(
@@ -273,7 +275,7 @@ def _store(
             ),
         )
         index_source(connection, details.source_id)
-        return _record_attempt(
+        return record_attempt(
             connection,
             details.source_id,
             IngestionOutcome.ACCEPTED,
@@ -282,7 +284,32 @@ def _store(
         )
 
 
-def _record_attempt(
+def find_existing(
+    connection: sqlite3.Connection, source_id: str, content_sha256: str, fingerprint: str
+) -> tuple[IngestionOutcome, str] | None:
+    """Say why a source must not be stored again, or return None if it is new.
+
+    Both columns are unique, so this uses two index lookups and finds at most two rows.
+    """
+    existing = {
+        row["source_id"]: row["fingerprint"]
+        for row in connection.execute(
+            "SELECT source_id, fingerprint FROM sources WHERE source_id = ? OR content_sha256 = ?",
+            (source_id, content_sha256),
+        )
+    }
+    if existing.get(source_id) == fingerprint:
+        return IngestionOutcome.DUPLICATE, "identical source already stored; nothing changed"
+    if source_id in existing:
+        reason = "this source ID is already stored with different content or metadata"
+        return IngestionOutcome.REJECTED_CONFLICT, reason
+    if existing:
+        reason = f"the same content is already stored as {next(iter(existing))}"
+        return IngestionOutcome.REJECTED_CONFLICT, reason
+    return None
+
+
+def record_attempt(
     connection: sqlite3.Connection,
     source_id: str | None,
     outcome: IngestionOutcome,
@@ -293,7 +320,7 @@ def _record_attempt(
     cursor = connection.execute(
         "INSERT INTO ingestion_attempts (attempted_at, source_id, outcome, reason)"
         " VALUES (?, ?, ?, ?)",
-        (_now(), source_id, outcome.value, reason),
+        (utc_now(), source_id, outcome.value, reason),
     )
     return IngestionResult(
         attempt_id=cursor.lastrowid,
@@ -304,7 +331,8 @@ def _record_attempt(
     )
 
 
-def _now() -> str:
+def utc_now() -> str:
+    """Return the current time as stored in the database."""
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 

@@ -19,6 +19,21 @@ class StrictModel(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True, hide_input_in_errors=True)
 
 
+# One line of visible text: control characters could fake extra lines in a tracker item.
+_VISIBLE = r"[^\s\p{Cc}\p{Zl}\p{Zp}]"
+_LINE = rf"^{_VISIBLE}([^\p{{Cc}}\p{{Zl}}\p{{Zp}}]*{_VISIBLE})?$"
+Line = Annotated[str, Field(pattern=_LINE, max_length=1000)]
+Name = Annotated[str, Field(pattern=_LINE, max_length=100)]
+
+
+def _existing_timezone(value: str) -> str:
+    try:
+        ZoneInfo(value)
+    except (KeyError, ValueError, OSError):
+        raise ValueError("must be an IANA timezone name such as Asia/Kolkata") from None
+    return value
+
+
 class Participant(StrictModel):
     # A colon ends the speaker label in a transcript line, so a name cannot contain one.
     name: str = Field(pattern=r"^[^:\s]([^:\r\n]*[^:\s])?$", max_length=100)
@@ -39,14 +54,7 @@ class MeetingMetadata(StrictModel):
     consent: Literal[True]
     participants: list[Participant] = Field(min_length=1, max_length=100)
 
-    @field_validator("timezone")
-    @classmethod
-    def _timezone_must_exist(cls, value: str) -> str:
-        try:
-            ZoneInfo(value)
-        except (KeyError, ValueError, OSError):
-            raise ValueError("must be an IANA timezone name such as Asia/Kolkata") from None
-        return value
+    _timezone_must_exist = field_validator("timezone")(_existing_timezone)
 
     @model_validator(mode="after")
     def _values_must_agree(self) -> Self:
@@ -57,6 +65,49 @@ class MeetingMetadata(StrictModel):
         if len(names) != len(set(names)):
             raise ValueError("participant names must be unique")
         return self
+
+
+MAX_MESSAGE_CHARACTERS = 4000
+
+
+class ChatExport(StrictModel):
+    """A chat export without its channels and messages, which are checked one by one."""
+
+    source_id: Identifier
+    source_type: Literal["chat_export"]
+    exported_at: AwareDatetime
+    timezone: str
+    consent: Literal[True]
+
+    _timezone_must_exist = field_validator("timezone")(_existing_timezone)
+
+
+class ChatChannel(StrictModel):
+    """A project channel with consent. No other channel is ever turned into this model."""
+
+    channel_id: Identifier
+    name: Name
+    channel_type: Literal["project"]
+    consent: Literal[True]
+    members: list[Name] = Field(min_length=1, max_length=1000)
+
+
+class ChatMessage(StrictModel):
+    """One message. ``thread_id`` is the ID of the first message of the thread, for replies only."""
+
+    message_id: Identifier
+    channel_id: Identifier
+    thread_id: Identifier | None
+    author: Name
+    timestamp: AwareDatetime
+    text: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARACTERS)
+
+    @field_validator("text")
+    @classmethod
+    def _must_not_be_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("must not be blank")
+        return value
 
 
 class IngestionOutcome(StrEnum):
@@ -379,11 +430,6 @@ class ProposalDetail(Proposal):
 # --- Human review. Reviewers may change these fields only. Everything derived from the source, such
 # --- as the speaker, the quoted deadline and the evidence, has no field here and stays as it is.
 
-# One line of visible text: control characters could fake extra lines in a tracker item.
-_VISIBLE = r"[^\s\p{Cc}\p{Zl}\p{Zp}]"
-_LINE = rf"^{_VISIBLE}([^\p{{Cc}}\p{{Zl}}\p{{Zp}}]*{_VISIBLE})?$"
-Line = Annotated[str, Field(pattern=_LINE, max_length=1000)]
-Name = Annotated[str, Field(pattern=_LINE, max_length=100)]
 Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 

@@ -374,9 +374,102 @@ CREATE VIEW approved_records AS
     WHERE p.status = 'approved';"""
 SCHEMA_5 = f"{_SEARCH_TABLES}{_INDEX_SEGMENTS};{_INDEX_APPROVED};\n"
 
+# Version 6 adds chat. A chat message is stored as a segment, so evidence, approval and search work
+# for it as they do for meetings; chat_messages holds what only a message has. Three columns accept
+# new values. SQLite cannot change a CHECK, so each of them is replaced by a copy.
+SCHEMA_6 = """
+ALTER TABLE sources DROP COLUMN source_type;
+ALTER TABLE sources ADD COLUMN source_type TEXT NOT NULL DEFAULT 'meeting'
+    CHECK (source_type IN ('meeting', 'chat_export'));
+
+DROP TRIGGER proposals_facts_no_update;
+DROP TRIGGER jobs_need_an_approval;
+-- The default is the one kind that can never become a tracker item by mistake.
+ALTER TABLE proposals ADD COLUMN new_kind TEXT NOT NULL DEFAULT 'signal'
+    CHECK (new_kind IN ('action', 'decision', 'risk', 'signal'));
+UPDATE proposals SET new_kind = kind;
+ALTER TABLE proposals DROP COLUMN kind;
+ALTER TABLE proposals RENAME COLUMN new_kind TO kind;
+CREATE TRIGGER proposals_facts_no_update BEFORE UPDATE OF
+    proposal_id, source_id, run_id, kind, identity_sha256, original_json, created_at ON proposals
+    BEGIN SELECT RAISE(ABORT, 'proposals cannot be changed'); END;
+CREATE TRIGGER jobs_need_an_approval BEFORE INSERT ON execution_jobs
+    WHEN NEW.status <> 'queued' OR NOT EXISTS (
+        SELECT 1 FROM proposals AS p JOIN reviews AS v
+            ON v.proposal_id = p.proposal_id AND v.revision = p.current_revision
+        WHERE p.proposal_id = NEW.proposal_id AND v.review_id = NEW.review_id
+          AND p.kind = 'action' AND p.status = 'approved' AND v.decision = 'approved'
+    )
+    BEGIN SELECT RAISE(ABORT, 'only an approved action can be executed'); END;
+
+DROP TRIGGER calls_no_update;
+ALTER TABLE model_calls ADD COLUMN new_step TEXT NOT NULL DEFAULT 'extraction'
+    CHECK (new_step IN ('extraction', 'reconciliation', 'classification'));
+UPDATE model_calls SET new_step = step;
+ALTER TABLE model_calls DROP COLUMN step;
+ALTER TABLE model_calls RENAME COLUMN new_step TO step;
+CREATE TRIGGER calls_no_update BEFORE UPDATE ON model_calls
+    BEGIN SELECT RAISE(ABORT, 'model output cannot be changed'); END;
+
+-- Direct messages and channels without consent cannot be stored at all.
+CREATE TABLE chat_channels (
+    source_id    TEXT NOT NULL REFERENCES sources (source_id),
+    channel_id   TEXT NOT NULL,
+    name         TEXT NOT NULL,
+    channel_type TEXT NOT NULL CHECK (channel_type = 'project'),
+    consent      INTEGER NOT NULL CHECK (consent = 1),
+    PRIMARY KEY (source_id, channel_id)
+) STRICT, WITHOUT ROWID;
+
+-- Only messages that were classified as a signal. Noise and unclassified messages are not stored.
+-- A message has one row, even if several exports contain it. The first message of its thread may
+-- have been noise, so thread_id is not a foreign key.
+CREATE TABLE chat_messages (
+    segment_id TEXT PRIMARY KEY REFERENCES segments (segment_id),
+    source_id  TEXT NOT NULL,
+    channel_id TEXT NOT NULL,
+    message_id TEXT NOT NULL,
+    thread_id  TEXT,
+    sent_at    TEXT NOT NULL,
+    UNIQUE (channel_id, message_id),
+    FOREIGN KEY (source_id, channel_id) REFERENCES chat_channels (source_id, channel_id)
+) STRICT;
+
+CREATE TRIGGER chat_channels_no_update BEFORE UPDATE ON chat_channels
+    BEGIN SELECT RAISE(ABORT, 'stored channels cannot be changed'); END;
+CREATE TRIGGER chat_channels_no_delete BEFORE DELETE ON chat_channels
+    BEGIN SELECT RAISE(ABORT, 'stored channels cannot be deleted'); END;
+CREATE TRIGGER chat_messages_no_update BEFORE UPDATE ON chat_messages
+    BEGIN SELECT RAISE(ABORT, 'stored messages cannot be changed'); END;
+CREATE TRIGGER chat_messages_no_delete BEFORE DELETE ON chat_messages
+    BEGIN SELECT RAISE(ABORT, 'stored messages cannot be deleted'); END;
+
+DROP VIEW approved_records;
+CREATE VIEW approved_records AS
+    SELECT p.proposal_id, p.source_id, r.revision,
+        coalesce(
+            r.payload_json ->> 'speaker',
+            r.payload_json ->> 'stated_by',
+            r.payload_json ->> 'author'
+        ) AS speaker,
+        replace(
+            (r.payload_json ->> 'description')
+            || ' ' || coalesce(r.payload_json ->> 'owner', '')
+            || ' ' || coalesce(r.payload_json ->> 'due_date', '')
+            || ' ' || coalesce(r.payload_json ->> 'rationale', '')
+            || ' ' || coalesce(r.payload_json ->> 'alternatives', '')
+            || ' ' || coalesce(r.payload_json ->> 'affected_area', '')
+            || ' ' || coalesce(r.payload_json ->> 'severity_reason', ''),
+            'UNSPECIFIED', ''
+        ) AS body
+    FROM proposals AS p JOIN proposal_revisions AS r
+        ON r.proposal_id = p.proposal_id AND r.revision = p.current_revision
+    WHERE p.status = 'approved';
+"""
+
 # Each entry brings a database to the given version. New databases run all of them, so a migrated
 # database and a new one always have the same schema.
-MIGRATIONS = ((3, SCHEMA_3), (4, SCHEMA_4), (5, SCHEMA_5))
+MIGRATIONS = ((3, SCHEMA_3), (4, SCHEMA_4), (5, SCHEMA_5), (6, SCHEMA_6))
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 

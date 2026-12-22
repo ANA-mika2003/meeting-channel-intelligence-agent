@@ -11,7 +11,7 @@ import sqlite3
 import time
 from collections import defaultdict
 from collections.abc import Callable, Sequence
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -23,6 +23,7 @@ from app.config import ConfigurationError, Settings
 from app.db import connect, transaction
 from app.extraction import Extraction, ModelSession, extract_findings, load_prompts
 from app.grounding import Candidate, content_words
+from app.ingestion import utc_now
 from app.schemas import (
     EvidenceRecord,
     ExtractionRun,
@@ -54,6 +55,10 @@ class SourceNotFoundError(ProcessingError):
 
 class ConsentMissingError(ProcessingError):
     """The stored source has no valid consent, so nothing derived from it may be used."""
+
+
+class WrongSourceTypeError(ProcessingError):
+    """This kind of source is processed in another way."""
 
 
 class AlreadyRunningError(ProcessingError):
@@ -100,7 +105,7 @@ def process_source(
     parts are processed.
 
     Raises:
-        SourceNotFoundError, ConsentMissingError, AlreadyRunningError
+        SourceNotFoundError, ConsentMissingError, WrongSourceTypeError, AlreadyRunningError
     """
     prompts = load_prompts()
     claim = _claim_run(database_path, source_id, settings, prompts.version, prompts.sha256)
@@ -163,6 +168,8 @@ def _claim_run(
     now = time.time()
     with connect(database_path) as connection, transaction(connection):
         source = require_consent(connection, source_id)
+        if source["source_type"] != "meeting":
+            raise WrongSourceTypeError("this source is not a meeting; upload a chat export again")
         connection.execute(
             "UPDATE extraction_runs SET status = 'failed', finished_at = ?,"
             " problems_json = '[\"interrupted before it finished\"]'"
@@ -336,11 +343,6 @@ def canonical_json(value: Any) -> str:
 def sha256_text(text: str) -> str:
     """Return the SHA-256 hash of a text as hexadecimal digits."""
     return hashlib.sha256(text.encode()).hexdigest()
-
-
-def utc_now() -> str:
-    """Return the current time as stored in the database."""
-    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 # --- Reading ------------------------------------------------------------------------------------

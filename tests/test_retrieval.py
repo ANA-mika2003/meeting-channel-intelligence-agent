@@ -285,7 +285,7 @@ def test_a_failed_upload_leaves_nothing_in_the_index(
     def fail(*_: object) -> None:
         raise sqlite3.OperationalError("disk full")
 
-    monkeypatch.setattr("app.ingestion._record_attempt", fail)
+    monkeypatch.setattr("app.ingestion.record_attempt", fail)
     with pytest.raises(sqlite3.OperationalError):
         store(database, "tulip-one", "Tulips.")
 
