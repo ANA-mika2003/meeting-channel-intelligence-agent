@@ -166,14 +166,22 @@ def test_gemini_retries_only_temporary_errors_and_stops(
     assert len(requests) == expected_requests
 
 
-def test_gemini_reports_a_timeout_as_a_provider_error(serve) -> None:
-    def time_out(request: httpx2.Request) -> httpx2.Response:
-        raise httpx2.ReadTimeout("too slow", request=request)
+@pytest.mark.parametrize(
+    ("transport_error", "reported_as"),
+    [(httpx2.ReadTimeout, "APITimeoutError"), (httpx2.ConnectError, "APIConnectionError")],
+)
+def test_gemini_reports_transport_failures_without_retrying(
+    serve, transport_error: type[httpx2.TransportError], reported_as: str
+) -> None:
+    def fail(request: httpx2.Request) -> httpx2.Response:
+        raise transport_error("no answer", request=request)
 
-    serve(time_out)
+    requests = serve(fail)
 
-    with pytest.raises(LLMProviderError, match="APITimeoutError"):
-        gemini().generate_structured("prompt", Note)
+    with pytest.raises(LLMProviderError, match=reported_as):
+        gemini(max_retries=2).generate_structured("prompt", Note)
+
+    assert len(requests) == 1
 
 
 def test_gemini_errors_never_contain_the_api_key(serve) -> None:

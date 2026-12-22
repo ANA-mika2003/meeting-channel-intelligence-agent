@@ -39,7 +39,7 @@ scheduler) and one UI process.
 |---|---|---|---|
 | Configuration | `app/config.py` | Load and validate settings; protect the API key | **Implemented** |
 | API | `app/main.py` | Routing and request validation only | **Implemented:** health endpoint only |
-| LLM adapter | `app/adapters.py` | Provider-independent structured generation | **Implemented;** live call not yet verified |
+| LLM adapter | `app/adapters.py` | Provider-independent structured generation | **Implemented** |
 | Persistence | `app/db.py` | Schema, connections, transactions | Planned |
 | Domain schemas | `app/schemas.py` | Pydantic models for records and API payloads | Planned |
 | Ingestion | `app/ingestion.py` | Consent gate, parsing, normalization, stable source IDs | Planned |
@@ -83,7 +83,7 @@ of scope), the approver identity is a self-declared name recorded for audit.
 
 | External system | Interface | Local implementation | Status |
 |---|---|---|---|
-| LLM provider | Structured generation | Gemini free tier (test double in tests) | **Implemented;** live call not yet verified |
+| LLM provider | Structured generation | Gemini free tier (test double in tests) | **Implemented** |
 | Work tracker | Only the operations M7 needs | Mock over a local table, messy seed data | Planned |
 | Chat workspace | Read exported messages | Mock reading a local export file | Planned |
 
@@ -98,8 +98,8 @@ The LLM adapter has no tool-calling parameter at all, so model output can only e
 1. `create_llm_client(settings)` picks the provider and fails clearly if its key is missing.
 2. `generate_structured(prompt, Schema)` sends one stateless request (`store=false`, no tools) with the
    JSON Schema generated from the Pydantic model.
-3. The SDK retries temporary failures (connection errors, rate limits, server errors) up to
-   `LLM_MAX_RETRIES` times, with `LLM_TIMEOUT_SECONDS` applied to each attempt.
+3. The SDK retries temporary HTTP errors (rate limits, server errors) up to `LLM_MAX_RETRIES` times, with
+   `LLM_TIMEOUT_SECONDS` applied to each attempt. Timeouts and connection errors are not retried.
 4. An unfinished answer is rejected. A finished one is validated by Pydantic in strict mode, because
    Gemini ignores some schema rules, such as minimum text length.
 5. The caller gets a typed object, `LLMProviderError` (the call failed) or `LLMResponseError` (the answer
@@ -121,35 +121,33 @@ default.
 
 ## Roadmap
 
-Phase 1 was specified by the project owner. **Phases 2–10 are a proposed split** and will follow the
-owner's instruction for each phase. Evaluation begins with the first extraction capability, not at
-the end.
+The ten phases are fixed by the project owner. Only one phase is implemented at a time.
 
 | Phase | Focus | Capabilities |
 |---|---|---|
-| 1 | Foundation: configuration, health endpoint, LLM adapter | — |
-| 2 | Synthetic data, database schema, ingestion, consent gate | M1, M2 |
-| 3 | Action extraction and the first evaluation metrics | M3 |
-| 4 | Approval queue and enforcement | M6 |
-| 5 | Tracker adapter, mock and idempotent writes | M7 |
-| 6 | Decision and risk extraction | M4, M5 |
-| 7 | Search and cited question answering | M8 |
-| 8 | Chat ingestion and signal classification | M9 |
-| 9 | Scheduled digest | M10 |
-| 10 | Full evaluation, hardening, packaging, demo preparation | All |
+| 1 | Project foundation: configuration, health endpoint, LLM adapter | — |
+| 2 | Synthetic datasets and golden evaluation labels | — |
+| 3 | Secure ingestion and consent | M1, M2 |
+| 4 | Grounded extraction of actions, decisions and risks | M3, M4, M5 |
+| 5 | Human approval and mock tracker | M6, M7 |
+| 6 | Historical question answering and retrieval | M8 |
+| 7 | Chat intelligence | M9 |
+| 8 | Scheduled digest | M10 |
+| 9 | Streamlit integration and security hardening | All |
+| 10 | Final evaluation, packaging, documentation and demo | All |
 
 ## Requirement traceability
 
 | ID | Priority | Requirement | Phase | Main acceptance check |
 |---|---|---|---|---|
-| M1 | MUST | Ingest and normalize | 2 | Malformed file rejected; store intact |
-| M2 | MUST | Consent gate | 2 | Refused source yields no model call and no items |
-| M3 | MUST | Actions | 3 | Recall ≥ 0.7; owner accuracy ≥ 0.9; 0 fabricated quotes; 0 invented dates |
-| M4 | MUST | Decisions | 6 | All 3 golden decisions found; deferred proposal absent |
-| M5 | SHOULD | Risks | 6 | Both golden risks found; severity supported by the quote |
-| M6 | MUST | Approval queue | 4 | Pending and rejected writes fail at service and API level |
+| M1 | MUST | Ingest and normalize | 3 | Malformed file rejected; store intact |
+| M2 | MUST | Consent gate | 3 | Refused source yields no model call and no items |
+| M3 | MUST | Actions | 4 | Recall ≥ 0.7; owner accuracy ≥ 0.9; 0 fabricated quotes; 0 invented dates |
+| M4 | MUST | Decisions | 4 | All 3 golden decisions found; deferred proposal absent |
+| M5 | SHOULD | Risks | 4 | Both golden risks found; severity supported by the quote |
+| M6 | MUST | Approval queue | 5 | Pending and rejected writes fail at service and API level |
 | M7 | MUST | Tracker writes | 5 | 3 approvals and 2 re-runs leave exactly 3 items; all attempts logged |
-| M8 | MUST | Cited Q&A | 7 | Correct source in top 3 for 5 questions; the sixth is "not found" |
-| M9 | SHOULD | Chat signals | 8 | Precision ≥ 0.7; no direct messages stored |
-| M10 | SHOULD | Scheduled digest | 9 | Clock-override run has no unapproved or uncited lines |
+| M8 | MUST | Cited Q&A | 6 | Correct source in top 3 for 5 questions; the sixth is "not found" |
+| M9 | SHOULD | Chat signals | 7 | Precision ≥ 0.7; no direct messages stored |
+| M10 | SHOULD | Scheduled digest | 8 | Clock-override run has no unapproved or uncited lines |
 | M11–M13 | SHOULD / COULD | Excluded | — | See `docs/decisions.md` |

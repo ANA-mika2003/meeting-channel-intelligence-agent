@@ -77,8 +77,9 @@ class GeminiClient:
     """:class:`LLMClient` backed by the Gemini Interactions API.
 
     ``timeout_seconds`` limits each attempt. The SDK makes at most ``max_retries`` extra attempts,
-    and only for temporary failures (connection errors, rate limits, server errors). Correcting a
-    badly formed answer is the caller's decision, because only the caller knows what to change.
+    and only for temporary HTTP errors (rate limits, server errors): timeouts and connection errors
+    fail at once. It obeys the server's ``Retry-After`` wait, which has no upper limit. Correcting
+    a badly formed answer is the caller's decision, because only the caller knows what to change.
     """
 
     def __init__(self, api_key: str, model: str, timeout_seconds: float, max_retries: int) -> None:

@@ -5,8 +5,9 @@ actions, decisions and risks with verbatim evidence, hold them for human approva
 actions to a mock tracker, answer questions with citations and produce scheduled digests.
 
 **Current status: Phase 1 foundation. Configuration, a health endpoint and the LLM adapter are
-implemented. No M1–M13 capability is built yet.** The adapter is tested offline against the real SDK; it has
-**not yet been run against the live Gemini service**.
+implemented. No M1–M13 capability is built yet.** The adapter passed a
+[live connection check](evaluation/results/llm_smoke_2026-12-22.md) on 2026-12-22, after an earlier attempt
+timed out while the model was overloaded.
 
 ## Capability status
 

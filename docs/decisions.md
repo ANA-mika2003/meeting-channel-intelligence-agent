@@ -53,7 +53,7 @@ Sources: [models](https://aistudio.google.com/docs/models),
 [deprecations](https://aistudio.google.com/docs/deprecations),
 [Interactions API](https://aistudio.google.com/docs/interactions-overview).
 
-**D12. Two kinds of retry, kept apart.** The adapter retries temporary network and provider failures. The
+**D12. Two kinds of retry, kept apart.** The adapter retries temporary HTTP errors from the provider. The
 future extraction service will retry wrong *content*, because only it can explain the mistake to the
 model.
 
@@ -79,12 +79,16 @@ model.
 - Gitleaks is not installed on the development machine. Commits are scanned with `detect-secrets`
   (run on demand through `uvx`, not a project dependency) and reviewed by hand.
 
-- The live Gemini call has not been verified yet: it needs the owner's API key.
+- On 2026-12-22 the live model was often overloaded (HTTP 503 and timeouts) before the smoke test passed.
+  See [the recorded results](../evaluation/results/llm_smoke_2026-12-22.md). Later phases must expect this.
+- Google lists the model as free of charge, but the API does not reveal whether a key's project has billing
+  enabled. The owner must confirm that in AI Studio.
 - Google's documentation gives no free-tier request limits for `gemini-3.8-flash`. The actual limits must
   be read from the project's AI Studio page.
 
 ## Unresolved
 
-- The split of phases 2–10 in `docs/architecture.md` is proposed, not confirmed.
+- The SDK waits as long as the provider's `Retry-After` header asks, with no upper limit, so one call could
+  block for a long time. Proposed fix: a short retry loop in the adapter that caps the wait.
 - The rule for resolving relative dates ("by end of next week") must be documented with M3.
 - Chunk size and overlap will be chosen and documented with M3.
