@@ -11,11 +11,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app import __version__, approval, ingestion, proposals, tracker
+from app import __version__, approval, ingestion, proposals, qa, tracker
 from app.adapters import LLMClient, StreamSource, create_llm_client
 from app.config import ConfigurationError, Settings, load_settings
 from app.db import initialize_database
 from app.schemas import (
+    AnswerStatus,
     ApprovalRequest,
     ApprovalResult,
     EditRequest,
@@ -28,6 +29,8 @@ from app.schemas import (
     Proposal,
     ProposalDetail,
     ProposalStatus,
+    QuestionRequest,
+    QuestionResponse,
     RejectionRequest,
     RunStatus,
     Segment,
@@ -324,6 +327,29 @@ def create_app(settings: Settings | None = None, llm_client: LLMClient | None = 
     ) -> Page[WriteAttempt]:
         """List every attempt to write to the tracker, whatever came of it, newest first."""
         return tracker.list_write_attempts(database_path, limit, before)
+
+    @app.post(
+        "/qa/query",
+        tags=["questions"],
+        responses={
+            409: {"description": "The evidence changed while the question was being answered"},
+            502: {"model": QuestionResponse, "description": "No usable answer from the model"},
+            503: {"description": EXTRACTION_ERRORS[503]},
+        },
+    )
+    def answer_question(request: QuestionRequest, response: Response) -> QuestionResponse:
+        """Answer a question from stored sources, with a verified citation for every claim.
+
+        `not_found` is a normal answer: the available sources do not contain what was asked. This
+        changes nothing. It calls the model, unless the search finds no passage at all.
+        """
+        try:
+            result = qa.answer_question(database_path, request, settings, get_llm_client)
+        except ConfigurationError as error:
+            raise HTTPException(503, str(error)) from None
+        if result.status is AnswerStatus.FAILED:
+            response.status_code = 502
+        return result
 
     return app
 
