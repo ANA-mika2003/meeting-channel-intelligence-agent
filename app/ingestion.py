@@ -15,7 +15,7 @@ from typing import Any, NamedTuple
 from pydantic import TypeAdapter, ValidationError
 
 from app.adapters import FileSource, SourceReadError, SourceTooLargeError
-from app.db import connect, transaction
+from app.db import connect, index_source, transaction
 from app.schemas import (
     Identifier,
     IngestionAttempt,
@@ -272,6 +272,7 @@ def _store(
                 for ordinal, segment in enumerate(segments, start=1)
             ),
         )
+        index_source(connection, details.source_id)
         return _record_attempt(
             connection,
             details.source_id,

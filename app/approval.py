@@ -13,7 +13,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from app.db import connect, transaction
+from app.db import connect, index_proposal, transaction
 from app.grounding import add_open_questions
 from app.proposals import (
     ProcessingError,
@@ -109,6 +109,7 @@ def edit_proposal(database_path: Path, proposal_id: int, request: EditRequest) -
             "UPDATE proposals SET current_revision = ?, status = 'pending' WHERE proposal_id = ?",
             (revision, proposal_id),
         )
+        index_proposal(connection, proposal_id)
         return _reload(connection, proposal_id)
 
 
@@ -257,6 +258,7 @@ def _record_review(
         "UPDATE proposals SET status = ? WHERE proposal_id = ?",
         (decision.value, proposal.proposal_id),
     )
+    index_proposal(connection, proposal.proposal_id)
     return cursor.lastrowid or 0
 
 

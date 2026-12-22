@@ -309,9 +309,74 @@ CREATE TRIGGER write_attempts_no_delete BEFORE DELETE ON write_attempts
     BEGIN SELECT RAISE(ABORT, 'the write log cannot be deleted'); END;
 """
 
+# What can be found by a search. The migration and the services use the same two statements, so
+# older and newer records are indexed alike. A turn such as "Let's not do that today" does not name
+# its topic, so the turns before and after it are indexed as its context.
+_INDEX_SEGMENTS = """
+INSERT INTO search_documents (record_type, record_id, source_id, speaker, body, context)
+    SELECT 'segment', segment_id, source_id, speaker, text,
+        coalesce(lag(text) OVER (PARTITION BY source_id ORDER BY ordinal), '') || ' '
+        || coalesce(lead(text) OVER (PARTITION BY source_id ORDER BY ordinal), '')
+    FROM segments"""
+_INDEX_APPROVED = """
+INSERT INTO search_documents (record_type, record_id, source_id, revision, speaker, body)
+    SELECT 'proposal', proposal_id, source_id, revision, speaker, body FROM approved_records"""
+
+# Version 5 adds full-text search. search_documents is derived data and can be rebuilt at any time.
+# Another kind of record, such as a chat message, needs only its own rows in it.
+_SEARCH_TABLES = """
+CREATE TABLE search_documents (
+    document_id INTEGER PRIMARY KEY,
+    record_type TEXT NOT NULL,
+    record_id   TEXT NOT NULL,
+    source_id   TEXT NOT NULL REFERENCES sources (source_id),
+    revision    INTEGER, -- the approved revision; empty for original source content
+    speaker     TEXT NOT NULL,
+    body        TEXT NOT NULL,
+    context     TEXT NOT NULL DEFAULT '', -- neighbouring text; helps to find, is never evidence
+    UNIQUE (record_type, record_id)
+) STRICT;
+
+-- The index stores no text of its own. The triggers keep it equal to search_documents.
+CREATE VIRTUAL TABLE search_index USING fts5(
+    body, speaker, context, content='search_documents', content_rowid='document_id',
+    tokenize='porter unicode61 remove_diacritics 2'
+);
+CREATE TRIGGER search_documents_added AFTER INSERT ON search_documents
+    BEGIN
+        INSERT INTO search_index (rowid, body, speaker, context)
+            VALUES (NEW.document_id, NEW.body, NEW.speaker, NEW.context);
+    END;
+CREATE TRIGGER search_documents_removed AFTER DELETE ON search_documents
+    BEGIN
+        INSERT INTO search_index (search_index, rowid, body, speaker, context)
+            VALUES ('delete', OLD.document_id, OLD.body, OLD.speaker, OLD.context);
+    END;
+CREATE TRIGGER search_documents_no_update BEFORE UPDATE ON search_documents
+    BEGIN SELECT RAISE(ABORT, 'search documents are replaced, not changed'); END;
+
+-- The searchable text of every approved proposal, in its approved revision.
+CREATE VIEW approved_records AS
+    SELECT p.proposal_id, p.source_id, r.revision,
+        coalesce(r.payload_json ->> 'speaker', r.payload_json ->> 'stated_by') AS speaker,
+        replace(
+            (r.payload_json ->> 'description')
+            || ' ' || coalesce(r.payload_json ->> 'owner', '')
+            || ' ' || coalesce(r.payload_json ->> 'due_date', '')
+            || ' ' || coalesce(r.payload_json ->> 'rationale', '')
+            || ' ' || coalesce(r.payload_json ->> 'alternatives', '')
+            || ' ' || coalesce(r.payload_json ->> 'affected_area', '')
+            || ' ' || coalesce(r.payload_json ->> 'severity_reason', ''),
+            'UNSPECIFIED', ''
+        ) AS body
+    FROM proposals AS p JOIN proposal_revisions AS r
+        ON r.proposal_id = p.proposal_id AND r.revision = p.current_revision
+    WHERE p.status = 'approved';"""
+SCHEMA_5 = f"{_SEARCH_TABLES}{_INDEX_SEGMENTS};{_INDEX_APPROVED};\n"
+
 # Each entry brings a database to the given version. New databases run all of them, so a migrated
 # database and a new one always have the same schema.
-MIGRATIONS = ((3, SCHEMA_3), (4, SCHEMA_4))
+MIGRATIONS = ((3, SCHEMA_3), (4, SCHEMA_4), (5, SCHEMA_5))
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 
@@ -375,3 +440,20 @@ def _run_script(connection: sqlite3.Connection, script: str) -> None:
         if sqlite3.complete_statement(statement):
             connection.execute(statement)
             statement = ""
+
+
+def index_source(connection: sqlite3.Connection, source_id: str) -> None:
+    """Make a newly stored source searchable, within the transaction that stores it."""
+    connection.execute(f"{_INDEX_SEGMENTS} WHERE source_id = ?", (source_id,))
+
+
+def index_proposal(connection: sqlite3.Connection, proposal_id: int) -> None:
+    """Make the index agree with a proposal after its status or revision changed.
+
+    Its earlier entry is always removed. Only an approved proposal gets a new one.
+    """
+    connection.execute(
+        "DELETE FROM search_documents WHERE record_type = 'proposal' AND record_id = ?",
+        (str(proposal_id),),
+    )
+    connection.execute(f"{_INDEX_APPROVED} WHERE proposal_id = ?", (proposal_id,))

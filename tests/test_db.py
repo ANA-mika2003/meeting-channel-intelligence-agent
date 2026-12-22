@@ -9,6 +9,7 @@ from app.approval import approve
 from app.db import connect, initialize_database, transaction
 from app.ingestion import ingest_meeting
 from app.proposals import get_proposal, process_source
+from app.retrieval import search
 from app.schemas import ApprovalRequest
 from tests import test_proposals as garden
 
@@ -233,3 +234,32 @@ def test_a_failed_migration_changes_nothing(
     assert (schema(phase_4_database), contents(phase_4_database)) == before
     with connect(phase_4_database) as connection:
         assert connection.execute("PRAGMA user_version").fetchone()[0] == 3
+
+
+def test_migration_makes_existing_records_searchable(tmp_path: Path) -> None:
+    """The backfill must give the same index as the services do."""
+    path = tmp_path / "phase_5.db"
+    fill_with_proposals(path)
+    for proposal_id in (1, 2):
+        proposal = get_proposal(path, proposal_id)
+        request = ApprovalRequest(
+            expected_revision=1, payload_sha256=proposal.payload_sha256, reviewer="Rae"
+        )
+        approve(path, proposal_id, request)
+    query = (
+        "SELECT record_type, record_id, source_id, revision, speaker, body, context"
+        " FROM search_documents ORDER BY 1, 2"
+    )
+    by_services = garden.rows(path, query)
+    assert [row[0] for row in by_services].count("proposal") == 2
+
+    # Take the database back to version 4, where nothing was indexed.
+    with connect(path) as connection:
+        connection.execute("DROP TABLE search_index")
+        connection.execute("DROP TABLE search_documents")
+        connection.execute("DROP VIEW approved_records")
+        connection.execute("PRAGMA user_version = 4")
+    initialize_database(path)
+
+    assert garden.rows(path, query) == by_services
+    assert search(path, "fence").passages[0].text

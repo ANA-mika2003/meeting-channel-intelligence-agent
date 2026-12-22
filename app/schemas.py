@@ -498,3 +498,124 @@ class ApprovalResult(BaseModel):
 
     proposal: ProposalDetail
     execution: WriteAttempt | None
+
+
+# --- Search and questions ---------------------------------------------------------------------
+
+
+class ApprovedRecord(BaseModel):
+    """The approved proposal behind a passage. The reviewer's name is self-declared."""
+
+    proposal_id: int
+    revision: int
+    kind: str
+    values: dict[str, str]
+    human_corrected_fields: list[str]  # set by a reviewer, not taken from the source
+    reviewer: str
+    approved_at: str
+
+
+class Passage(BaseModel):
+    """One search result, with everything about its origin read from storage.
+
+    ``text`` is literal source text. For an approved record, it is the main quote behind it.
+    """
+
+    rank: int
+    score: float  # BM25: lower is better, and only comparable within one search
+    record_type: Literal["segment", "proposal"]
+    source_id: str
+    source_title: str
+    segment_id: str
+    timestamp: str
+    spoken_at: str
+    speaker: str
+    text: str
+    approved_record: ApprovedRecord | None = None
+
+
+class RankedSource(BaseModel):
+    """A source at the position of its best passage."""
+
+    rank: int
+    source_id: str
+    title: str
+
+
+class SearchResult(BaseModel):
+    sources: list[RankedSource]
+    passages: list[Passage]
+
+
+class QuestionRequest(StrictModel):
+    question: Annotated[str, Field(pattern=_LINE, min_length=3, max_length=500)]
+
+
+# What the model returns. It can only point to passages that it was shown, by their number.
+
+
+class ModelCitation(StrictModel):
+    passage: int
+    quote: str = Field(min_length=1, max_length=2000)
+
+
+class ModelClaim(StrictModel):
+    text: Text
+    citations: list[ModelCitation]
+
+
+class ModelAnswer(StrictModel):
+    """An empty list means that the passages do not answer the question."""
+
+    claims: list[ModelClaim]
+
+
+class Basis(StrEnum):
+    """How well established the supporting evidence is."""
+
+    DISCUSSION = "discussion"  # said in a source, not confirmed by a review
+    APPROVED_RECORD = "approved_record"  # approved by a reviewer and backed by the source
+    HUMAN_CORRECTION = "human_correction"  # set by a reviewer; the source does not say it
+
+
+class Citation(BaseModel):
+    """Verified support for a claim. Only the choice of passage and words comes from the model.
+
+    ``quote`` is always literal source text. ``record_excerpt`` is what an approved record says.
+    """
+
+    basis: Basis
+    source_id: str
+    source_title: str
+    segment_id: str
+    timestamp: str
+    spoken_at: str
+    speaker: str
+    quote: str
+    approved_record: ApprovedRecord | None
+    record_excerpt: str | None
+
+
+class Claim(BaseModel):
+    text: str
+    citations: list[Citation]
+
+
+class AnswerStatus(StrEnum):
+    ANSWERED = "answered"  # every claim has verified citations
+    NOT_FOUND = "not_found"  # the available sources do not answer the question
+    FAILED = "failed"  # no usable answer was obtained; says nothing about the sources
+
+
+class QuestionResponse(BaseModel):
+    """An answer with its evidence. ``sources`` and ``passages`` show what the search found."""
+
+    status: AnswerStatus
+    answer: str | None
+    claims: list[Claim]
+    sources: list[RankedSource]
+    passages: list[Passage]
+    problem: str | None = None
+    model: str | None = None  # null if the model was not asked
+    prompt_version: str | None = None
+    model_calls: int = 0
