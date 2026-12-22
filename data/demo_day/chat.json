@@ -1,0 +1,36 @@
+{
+  "source_type": "chat_export",
+  "consent": true,
+  "channels": [
+    {
+      "channel_id": "meridian-rollout",
+      "name": "Meridian rollout",
+      "channel_type": "project",
+      "consent": true,
+      "members": ["Hannah Whitlock", "Marek Nowak", "Olu Adeyemi", "Priya Nair", "Samira Haddad"]
+    },
+    {
+      "channel_id": "dm-hannah-priya",
+      "name": "Hannah Whitlock, Priya Nair",
+      "channel_type": "direct_message",
+      "consent": true,
+      "members": ["Hannah Whitlock", "Priya Nair"]
+    }
+  ],
+  "messages": [
+    {"number": 1, "minutes_ago": 50, "author": "Olu Adeyemi", "text": "morning. is it only me or is the coffee worse today"},
+    {"number": 2, "minutes_ago": 48, "author": "Marek Nowak", "text": "It was never good."},
+    {"number": 3, "minutes_ago": 40, "author": "Olu Adeyemi", "text": "The label printer in Rotterdam has been offline since seven, so nobody can print gate passes. We're stuck until it's back."},
+    {"number": 4, "minutes_ago": 35, "author": "Hannah Whitlock", "text": "@Samira could you send me the final driver leaflet, please? I need it for the print shop."},
+    {"number": 5, "minutes_ago": 28, "author": "Marek Nowak", "text": "We talked it through here: the training is in the canteen, not in the gate office. That's settled."},
+    {"number": 6, "minutes_ago": 20, "author": "Samira Haddad", "text": "Do we let hauliers change a booking on the day itself, or do we block that? We still have to choose."},
+    {"number": 7, "minutes_ago": 15, "author": "Hannah Whitlock", "text": "lunch?"},
+    {
+      "number": 8,
+      "minutes_ago": 12,
+      "channel_id": "dm-hannah-priya",
+      "author": "Hannah Whitlock",
+      "text": "Between us, the board is nervous about the budget. Please keep that to yourself."
+    }
+  ]
+}

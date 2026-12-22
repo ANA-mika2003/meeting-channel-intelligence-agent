@@ -1,0 +1,13 @@
+{
+  "source_type": "meeting",
+  "title": "Gate training check-in",
+  "minutes_ago": 60,
+  "duration_seconds": 100,
+  "channel_id": "meridian-rollout",
+  "consent": true,
+  "participants": [
+    {"name": "Priya Nair", "role": "Delivery lead", "organization": "Harbor team"},
+    {"name": "Samira Haddad", "role": "Product owner", "organization": "Harbor team"},
+    {"name": "Marek Nowak", "role": "Depot operations manager", "organization": "Meridian Freight"}
+  ]
+}

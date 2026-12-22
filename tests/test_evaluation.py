@@ -1,6 +1,7 @@
 """The scorer itself: perfect predictions pass, and every kind of mistake is counted."""
 
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -531,3 +532,17 @@ def test_the_leak_check_finds_planted_direct_messages(tmp_path: Path) -> None:
         )
     leaks, metric = signals.find_leaks(path, [], exclusion)
     assert (leaks, metric.met) == (["dm-0002"], False)
+
+
+@pytest.mark.parametrize("suite", run_eval.SUITES)
+def test_no_suite_may_use_the_database_of_the_application(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, suite: str
+) -> None:
+    """Some suites store simulated records and approvals."""
+    path = tmp_path / "app.db"
+    monkeypatch.setenv("DATABASE_PATH", str(path))
+    arguments = ["run_eval", "--name", "x", "--suite", suite, "--database"]
+    monkeypatch.setattr(sys, "argv", [*arguments, str(tmp_path / "sub" / ".." / "app.db")])
+
+    assert run_eval.main() == 2
+    assert not path.exists()

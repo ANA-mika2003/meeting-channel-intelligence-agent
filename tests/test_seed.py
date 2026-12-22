@@ -3,14 +3,19 @@
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
 import seed
 from app import adapters
-from app.db import connect
-from app.ingestion import list_attempts, list_segments, list_sources
+from app.adapters import LocalFileSource
+from app.chat import read_chat_export
+from app.config import load_settings
+from app.db import connect, initialize_database
+from app.ingestion import ingest_meeting, list_attempts, list_segments, list_sources
 from tests.dataset import load_golden, load_meetings, load_segments
 
 opened_files: list[str] | None = None
@@ -118,7 +123,7 @@ def test_seed_command_reports_every_outcome(
 ) -> None:
     monkeypatch.setenv("DATABASE_PATH", str(database))
 
-    assert seed.main() == 0
+    assert seed.main([]) == 0
 
     output = capsys.readouterr().out
     for expected in (
@@ -137,4 +142,69 @@ def test_seed_command_fails_when_nothing_can_be_stored(
     monkeypatch.setenv("DATABASE_PATH", str(database))
     monkeypatch.setattr(seed, "MEETINGS_FOLDER", tmp_path / "empty")
 
-    assert seed.main() == 1
+    assert seed.main([]) == 1
+
+
+# --- The command ----------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def configured(database: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    settings = load_settings(environ={"DATABASE_PATH": str(database)}, env_file=None)
+    monkeypatch.setattr(seed, "load_settings", lambda: settings)
+    return database
+
+
+def test_the_command_can_be_repeated_and_says_what_is_missing(
+    configured: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert seed.main([]) == 0
+    first = capsys.readouterr().out
+    stored = stored_rows(configured)
+
+    assert seed.main([]) == 0
+
+    assert stored_rows(configured) == stored
+    assert "4 new sample items" in first
+    assert "0 new sample items" in capsys.readouterr().out
+    assert "nothing has been extracted" in first
+    assert "The chat is not stored" in first
+    with connect(configured) as connection:
+        for table in ("proposals", "extraction_runs", "chat_messages"):
+            query = f"SELECT count(*) FROM {table}"  # noqa: S608
+            assert connection.execute(query).fetchone()[0] == 0, table
+
+
+NOW = datetime(2027, 1, 5, 14, 30, tzinfo=ZoneInfo("Asia/Kolkata"))
+
+
+def test_demo_day_files_are_valid_uploads_of_the_last_hour(tmp_path: Path, database: Path) -> None:
+    metadata, transcript, export = seed.write_demo_day_files(seed.DEMO_DAY_TEMPLATES, tmp_path, NOW)
+    initialize_database(database)
+
+    meeting = ingest_meeting(database, LocalFileSource(metadata), LocalFileSource(transcript))
+    chat = read_chat_export(LocalFileSource(export))
+
+    assert (meeting.outcome, meeting.source_id) == ("accepted", "mtg-2027-01-05-1430-demo")
+    times = [
+        datetime.fromisoformat(source.started_at)
+        for source in list_sources(database, limit=10).items
+    ]
+    times += [message.timestamp for _, message in chat.messages]
+    assert all(NOW - timedelta(hours=1) <= moment <= NOW for moment in times)
+    assert (len(chat.messages), chat.excluded_channels) == (7, 1), "without the direct message"
+
+
+def test_demo_day_files_change_nothing_in_the_application(
+    configured: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(seed, "DEMO_DAY_FOLDER", tmp_path / "demo")
+
+    assert seed.main(["--demo-day"]) == 0
+
+    assert not configured.exists()
+    assert "not stored in the application" in capsys.readouterr().out
+    assert len(list((tmp_path / "demo").iterdir())) == 3

@@ -265,6 +265,15 @@ def main() -> int:
     options = parser.parse_args()
     now = datetime.now(UTC)
     database = options.database or PROJECT_ROOT / f"var/evaluation/{now:%Y%m%d-%H%M%S}.db"
+    try:
+        application_database = load_settings().database_path
+    except ConfigurationError as error:
+        print(f"NOT EXECUTED: {error}")
+        return 2
+    if database.resolve() == application_database.resolve():
+        # Several suites store simulated records, which must never mix with real ones.
+        print("NOT EXECUTED: this is the database of the application. Name another one.")
+        return 2
     if options.suite == "chat":
         return measure_chat(options.name, database, RESULTS_FOLDER)
     if options.suite == "digest":
