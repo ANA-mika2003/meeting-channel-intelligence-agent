@@ -36,10 +36,10 @@ FENCE_ID, DECISION_ID, RISK_ID = 1, 2, 3
 
 
 class ModelDouble:
-    """Plays the model for all three kinds of calls, and counts them."""
+    """Plays the model for all three kinds of calls, and remembers them."""
 
     def __init__(self) -> None:
-        self.calls = 0
+        self.prompts: list[str] = []
         self.extraction: Any = ScriptedClient(
             answer(actions=[FENCE], decisions=[PATHS], risks=[PUMP]), NO_LINKS
         )
@@ -47,8 +47,12 @@ class ModelDouble:
         self.classes: dict[str, str] = {}
         self.delay = 0.0
 
+    @property
+    def calls(self) -> int:
+        return len(self.prompts)
+
     def generate_structured(self, prompt: str, response_schema: type[BaseModel]) -> Any:
-        self.calls += 1
+        self.prompts.append(prompt)
         time.sleep(self.delay)
         if response_schema is BatchLabels:
             client: Any = SortingClient(lambda line: self.classes[line["text"]])

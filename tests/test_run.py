@@ -116,7 +116,7 @@ def test_both_parts_start_without_a_key_and_stop_together(tmp_path: Path, start:
     assert not is_listening(env["UI_PORT"])
 
 
-def test_the_interface_process_gets_no_secret(
+def test_the_interface_process_gets_no_secret_and_is_stopped(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     given: dict[str, Any] = {}
@@ -128,7 +128,8 @@ def test_the_interface_process_gets_no_secret(
         def poll(self) -> None:
             return None
 
-        def terminate(self) -> None: ...
+        def terminate(self) -> None:
+            given["stopped"] = True
 
         def wait(self, _: float) -> None: ...
 
@@ -139,7 +140,9 @@ def test_the_interface_process_gets_no_secret(
     assert settings.gemini_api_key is not None
 
     with run.running_interface(settings):
-        pass
+        assert "stopped" not in given
+
+    assert given["stopped"]
 
     assert CANARY not in str(given)
     assert given["env"]["API_BASE_URL"] == "http://127.0.0.1:8000"
