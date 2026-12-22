@@ -96,6 +96,23 @@ Every `UNSPECIFIED` owner or date also raises an open question. The original wor
 **D18. Risk severity.** *High:* stops a milestone, with no workaround mentioned. *Medium:* real harm, but the
 speaker mentions a workaround. *Low:* inconvenience only. The label must be justified by the quote alone.
 
+**D19. Consent is enforced three times.** The service refuses before opening the transcript, the schema accepts
+only `true`, and the database rejects any source without consent. A mistake in one place is caught by the next.
+
+**D20. Evidence is never repaired and never changed.** One bad line rejects the whole transcript, because guessing
+a missing speaker would invent evidence. Database triggers block updates and deletes. *Trade-off:* a
+correction needs a new source ID.
+
+**D21. Two hashes per source.** One covers the content and catches the same transcript uploaded under another
+ID, which would double every citation. The other also covers the metadata, so "identical" means that nothing
+changed at all.
+
+**D22. One database connection per operation.** FastAPI can run parts of one request on different threads, and a
+SQLite connection must stay on its own. Opening a local file is cheap, and nothing is shared.
+
+**D23. `python-multipart` added.** FastAPI needs it to accept file uploads. Approved by the owner. Oversized or
+undeclared request sizes are refused before the upload is saved to a temporary file.
+
 ## Interpretations of ambiguous requirements
 
 | # | Ambiguity | Interpretation |
@@ -118,6 +135,12 @@ speaker mentions a workaround. *Low:* inconvenience only. The label must be just
 
 ## Limitations
 
+- For uploads, the web framework receives the whole request before the application sees it. A refused
+  transcript is therefore held briefly in server memory or a temporary file, but it is never read, stored or
+  logged. For local files, a refused transcript is never opened.
+- A transcript that stops early but is well formed is accepted, because a quiet ending looks the same.
+- Two segments cannot start in the same second, because the time identifies the segment in citations.
+- Only the text format in `docs/architecture.md` is supported: no audio, VTT or JSON transcripts.
 - Gitleaks is not installed on the development machine. Commits are scanned with `detect-secrets`
   (run on demand through `uvx`, not a project dependency) and reviewed by hand.
 
@@ -130,5 +153,6 @@ speaker mentions a workaround. *Low:* inconvenience only. The label must be just
 
 ## Unresolved
 
+- Consent withdrawn after ingestion is not handled: stored sources cannot be deleted yet.
 - The golden labels need the owner's review.
 - Chunk size and overlap will be chosen and documented with M3.

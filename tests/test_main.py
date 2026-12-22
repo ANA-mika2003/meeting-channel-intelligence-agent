@@ -21,7 +21,15 @@ def test_health_works_without_credentials_and_claims_only_liveness(client: TestC
 
 
 def test_openapi_documents_only_implemented_endpoints(client: TestClient) -> None:
-    assert set(client.get("/openapi.json").json()["paths"]) == {"/health"}
+    paths = client.get("/openapi.json").json()["paths"]
+
+    assert {path: set(methods) for path, methods in paths.items()} == {
+        "/health": {"get"},
+        "/sources": {"get"},
+        "/sources/meetings": {"post"},
+        "/sources/{source_id}/segments": {"get"},
+        "/ingestion-attempts": {"get"},
+    }
     assert client.get("/docs").status_code == 200
 
 

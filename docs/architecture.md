@@ -38,11 +38,12 @@ scheduler) and one UI process.
 | Component | Module | Responsibility | Status |
 |---|---|---|---|
 | Configuration | `app/config.py` | Load and validate settings; protect the API key | **Implemented** |
-| API | `app/main.py` | Routing and request validation only | **Implemented:** health endpoint only |
+| API | `app/main.py` | Routing and request validation only | **Implemented:** health and ingestion |
 | LLM adapter | `app/adapters.py` | Provider-independent structured generation | **Implemented** |
-| Persistence | `app/db.py` | Schema, connections, transactions | Planned |
-| Domain schemas | `app/schemas.py` | Pydantic models for records and API payloads | Planned |
-| Ingestion | `app/ingestion.py` | Consent gate, parsing, normalization, stable source IDs | Planned |
+| File adapters | `app/adapters.py` | Bounded reads of local files and uploads | **Implemented** |
+| Persistence | `app/db.py` | Schema, connections, transactions | **Implemented** for sources, segments and ingestion attempts |
+| Domain schemas | `app/schemas.py` | Pydantic models for records and API payloads | **Implemented** for ingestion |
+| Ingestion | `app/ingestion.py` | Consent gate, parsing, normalization, storage, listings | **Implemented** for meetings |
 | Extraction | `app/extraction.py` | Chunk, extract, verify quotes, retry, deduplicate | Planned |
 | Approval | `app/approval.py` | Proposal state machine and audit trail | Planned |
 | Tracker | `app/tracker.py` | Execute approved actions once; log every attempt | Planned |
@@ -84,6 +85,7 @@ of scope), the approver identity is a self-declared name recorded for audit.
 | External system | Interface | Local implementation | Status |
 |---|---|---|---|
 | LLM provider | Structured generation | Gemini free tier (test double in tests) | **Implemented** |
+| Document store | Read one file, up to a size limit | Local files and uploads | **Implemented** |
 | Work tracker | Only the operations M7 needs | Mock over a local table, messy seed data | Planned |
 | Chat workspace | Read exported messages | Mock reading a local export file | Planned |
 
@@ -109,12 +111,46 @@ The LLM adapter has no tool-calling parameter at all, so model output can only e
 5. The caller gets a typed object, `LLMProviderError` (the call failed) or `LLMResponseError` (the answer
    was unusable). The second keeps the raw text so the extraction service can build a corrective retry.
 
+### How meeting ingestion works (implemented)
+
+`ingest_meeting()` is the only way into source storage. The API, the seed script and the tests all use it.
+
+1. **Metadata.** Read at most 64 KB of JSON. Duplicate keys are rejected, because a second `consent` key would
+   silently override the first.
+2. **Consent gate.** Anything but the boolean `true` is refused before the other fields are judged and before
+   the transcript is opened.
+3. **Transcript.** Read at most 2 MB of strict UTF-8 and parse it in one pass. The first problem rejects the
+   whole file. Nothing is repaired, and the text is kept exactly as written.
+4. **Store.** Source, segments and audit row are written in one transaction, or not at all.
+
+| Outcome | HTTP | Meaning |
+|---|---|---|
+| `accepted` | 201 | Stored |
+| `duplicate` | 200 | Identical metadata and content already stored; nothing changed |
+| `refused_without_consent` | 403 | Transcript never opened |
+| `rejected_conflict` | 409 | Same ID with different content or metadata, or same transcript under another ID |
+| `rejected_too_large` | 413 | A file is over its limit |
+| `rejected_invalid_metadata` | 422 | Metadata breaks the format |
+| `rejected_as_malformed` | 422 | Transcript breaks the format |
+
+Every attempt is recorded with its time, outcome, reason and source ID (only if well formed). Reasons name a field
+or line number, never the content.
+
+**Where consent is enforced:** in the service (the gate above), in the metadata schema (`consent` can only be
+`true`) and in the database (`CHECK (consent = 1)`).
+
+**Complexity**, for a transcript of *n* bytes and *s* segments: parsing takes O(n) time and memory, storing takes
+O(s log N) for the index updates in a table of N rows, and duplicate checks are two index lookups. Listings use
+indexed cursors, so a page of *k* rows costs O(log N + k) wherever it is.
+
 ## Planned persistence
 
-A single SQLite file, with the schema committed in the repository, will hold sources and refusals,
-segments, proposals with revisions, approval events, the tracker write log, chat signals and FTS5
-indexes. Foreign keys must be switched on for every connection, because SQLite leaves them off by
-default.
+A single SQLite file holds sources, segments and ingestion attempts. The schema is in `app/db.py`. Foreign keys
+are switched on for every connection, because SQLite leaves them off by default. Triggers block any change
+to stored evidence.
+
+Later phases will add proposals with revisions, approval events, the tracker write log, chat signals and FTS5
+indexes.
 
 ## Input formats (sample data)
 

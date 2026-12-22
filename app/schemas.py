@@ -68,3 +68,57 @@ class IngestionOutcome(StrEnum):
     REJECTED_AS_MALFORMED = "rejected_as_malformed"
     REJECTED_TOO_LARGE = "rejected_too_large"
     REJECTED_CONFLICT = "rejected_conflict"
+
+
+class IngestionResult(BaseModel):
+    """What happened to one ingestion attempt. ``reason`` never contains source content."""
+
+    attempt_id: int
+    source_id: str | None
+    outcome: IngestionOutcome
+    reason: str
+    segment_count: int | None = None
+
+
+class IngestionAttempt(BaseModel):
+    """One row of the audit trail."""
+
+    attempt_id: int
+    attempted_at: str
+    source_id: str | None
+    outcome: IngestionOutcome
+    reason: str
+
+
+class SourceSummary(BaseModel):
+    """A stored source, without its segments."""
+
+    source_id: str
+    source_type: str
+    title: str
+    started_at: str
+    timezone: str
+    duration_seconds: int
+    channel_id: str | None
+    segment_count: int
+    status: str
+    fingerprint: str
+    ingested_at: str
+
+
+class Segment(BaseModel):
+    """One spoken turn, exactly as it appears in the source."""
+
+    segment_id: str
+    ordinal: int
+    timestamp: str
+    start_seconds: int
+    speaker: str
+    text: str
+
+
+class Page[ItemT](BaseModel):
+    """One page of a listing. Pass ``next_cursor`` back to get the next one; null means the end."""
+
+    items: list[ItemT]
+    next_cursor: str | int | None

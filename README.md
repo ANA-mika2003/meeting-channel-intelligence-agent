@@ -69,6 +69,23 @@ This command makes one real request to check the connection. It does not measure
 uv run python -m evaluation.smoke_llm
 ```
 
+## Ingestion API
+
+| Method and path | Purpose |
+|---|---|
+| `POST /sources/meetings` | Upload a meeting as two files: `metadata` (JSON) and `transcript` (text) |
+| `GET /sources` | List stored sources |
+| `GET /sources/{source_id}/segments` | Read the normalized segments of one source |
+| `GET /ingestion-attempts` | See every attempt, including refusals and rejections |
+
+```bash
+curl -F "metadata=@meeting.json" -F "transcript=@meeting.txt" http://127.0.0.1:8000/sources/meetings
+```
+
+In Windows PowerShell, type `curl.exe` instead of `curl`. Listings return `next_cursor`: pass it as `after` (or
+`before` for attempts) to get the next page. The file format, outcomes and status codes are in
+[docs/architecture.md](docs/architecture.md#how-meeting-ingestion-works-implemented).
+
 ## Sample data
 
 All sample data is **synthetic**, written with an AI assistant (Claude Code). The people, companies and
