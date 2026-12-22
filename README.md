@@ -4,10 +4,10 @@ Turns meeting transcripts and chat exports into traceable records. The agent is 
 actions, decisions and risks with verbatim evidence, hold them for human approval, write approved
 actions to a mock tracker, answer questions with citations and produce scheduled digests.
 
-**Current status: Phase 6 implemented. Meetings can be ingested (M1, M2), and proposals can be reviewed and written to
-a mock tracker through the API (M6, M7). Extraction (M3 to M5) and question answering (M8) are implemented, but the
-quality of the model's answers has not been measured yet.** The adapter passed a
-[live connection check](evaluation/results/llm_smoke_2026-12-22.md) on 2026-12-22, after an earlier attempt
+**Current status: Phase 7 implemented. Meetings and chat exports can be ingested (M1, M2), and proposals can be reviewed
+and written to a mock tracker through the API (M6, M7). Extraction (M3 to M5), question answering (M8) and chat
+classification (M9) are implemented, but the quality of the model's answers has not been measured yet.** The adapter
+passed a [live connection check](evaluation/results/llm_smoke_2026-12-22.md) on 2026-12-22, after an earlier attempt
 timed out while the model was overloaded.
 
 ## Capability status
@@ -15,14 +15,14 @@ timed out while the model was overloaded.
 | ID | Capability | Priority | Status | Note |
 |---|---|---|---|---|
 | M1 | Ingest and normalize a source | MUST | Done | Upload or seed command; text transcripts with JSON metadata only (no audio, VTT or JSON transcripts) |
-| M2 | Consent gate | MUST | Done | For meetings; chat exports follow with M9 |
+| M2 | Consent gate | MUST | Done | For meetings and chat exports, there also for each channel |
 | M3 | Extract action items | MUST | In progress | Implemented, quality not measured yet |
 | M4 | Extract decisions | MUST | In progress | Implemented, quality not measured yet |
 | M5 | Extract risks and blockers | SHOULD | In progress | Implemented, quality not measured yet |
 | M6 | Review and approval queue | MUST | Done | API only, the interface follows in Phase 9. Reviewer names are self-declared |
 | M7 | Write approved items to a tracker | MUST | Done | Actions only, to a local mock |
-| M8 | Cross-source question answering | MUST | Partial | Search measured on meetings only. Live answers not measured, chat messages follow with M9 |
-| M9 | Classify chat-channel signals | SHOULD | Not built | Planned |
+| M8 | Cross-source question answering | MUST | Partial | Search measured on meetings and chat: correct source in the top three for 4 of 5 questions, target 5. Live answers not measured |
+| M9 | Classify chat-channel signals | SHOULD | Partial | Implemented through API and command. Precision not measured yet |
 | M10 | Scheduled end-of-day digest | SHOULD | Not built | Planned |
 | M11 | Structured outcome record | SHOULD | Not built | Excluded from scope |
 | M12 | Follow-up message draft | COULD | Not built | Excluded from scope |
@@ -122,6 +122,26 @@ curl -X POST http://127.0.0.1:8000/proposals/1/approve -H "Content-Type: applica
 
 The rules are in [docs/architecture.md](docs/architecture.md#how-review-and-tracker-writes-work-implemented).
 
+## Classify a chat export
+
+```bash
+curl -F "export=@data/chat/harbor-workspace-export.json" http://127.0.0.1:8000/sources/chats
+```
+
+Without the backend, `uv run python -m app.chat data/chat/harbor-workspace-export.json` does the same.
+
+- **Direct messages and channels without consent are left out first.** Their messages are not validated, counted,
+  stored or sent. A channel type that the application does not know rejects the whole file.
+- The other messages are **sent to Google** in batches, one call for up to 60 messages of a channel. The sample export
+  takes 2 calls.
+- Every decision, blocker, question and request becomes a `pending` proposal of the kind `signal`, with a link to its
+  message. **Noise is not stored.**
+- An approved signal never becomes a tracker item, not even a request.
+- If the model fails for a batch, its messages are reported as not classified, never treated as noise. They are not
+  stored either, so upload the same file again to finish. What is done is not sent again.
+
+How this works is described in [docs/architecture.md](docs/architecture.md#how-chat-is-classified-implemented).
+
 ## Ask questions
 
 ```bash
@@ -130,8 +150,8 @@ curl -X POST http://127.0.0.1:8000/qa/query -H "Content-Type: application/json" 
 ```
 
 - `status` is `answered`, `not_found` or `failed`. A model or quota problem is always `failed`, never `not_found`.
-- Every claim has citations with source, segment, time, speaker and a literal quote. `basis` tells whether something
-  was only discussed, is an approved record or was set by a reviewer.
+- Every claim has citations with source, segment or message ID, time, speaker and a literal quote. `basis` tells
+  whether something was only discussed, is an approved record or was set by a reviewer.
 - `sources` and `passages` show what the search found. They are **sent to Google**, so use synthetic data only.
 - A question takes one model call, or two if the first answer cannot be verified. Temporary provider errors can add
   repeated requests. If the search finds nothing, the
@@ -145,8 +165,9 @@ How this works is described in [docs/architecture.md](docs/architecture.md#how-q
 | Method and path | Purpose |
 |---|---|
 | `POST /sources/meetings` | Upload a meeting as two files: `metadata` (JSON) and `transcript` (text) |
+| `POST /sources/chats` | Upload a chat export as one file, `export` (JSON), and classify its messages |
 | `GET /sources` | List stored sources |
-| `GET /sources/{source_id}/segments` | Read the normalized segments of one source |
+| `GET /sources/{source_id}/segments` | Read the segments of a meeting, or the stored messages of a chat |
 | `GET /ingestion-attempts` | See every attempt, including refusals and rejections |
 | `POST /sources/{source_id}/extraction` | Extract from a stored source, or finish an incomplete extraction |
 | `GET /sources/{source_id}/extraction` | See the latest outcome, including failures and findings that were not proposed |
@@ -206,15 +227,26 @@ command prints how to continue without repeating the finished ones. `uv run pyte
 The search can be measured without a key or quota:
 
 ```bash
-uv run python -m evaluation.run_eval --name baseline --suite retrieval
+uv run python -m evaluation.run_eval --name my-run --suite retrieval
 ```
 
-It exits with code 1 for now, because three of the six questions need chat messages (M9).
-`--suite qa` sends the questions to the real model: at most 12 calls, plus repeats after provider errors.
-**It has not been run yet.**
+Two more suites use the real model. **They have not been run yet.**
 
-Results so far: [retrieval](evaluation/results/retrieval_baseline.md). The search found all 5 required meeting
-passages among its 12, but only 3 of them among the first three.
+| Command option | Measures | Model calls |
+|---|---|---|
+| `--suite chat` | Classification of the chat export against 20 labels | 2, at most 6 |
+| `--suite qa` | Answers to the 6 questions, over meetings and classified chat | 6, at most 12, plus those for the chat |
+
+Provider errors can add up to two repeated requests per call. Give `qa` the `--database` of a finished chat run, and
+the chat is not classified again.
+
+Results so far, for the search only:
+
+- [With chat](evaluation/results/retrieval_with_chat.md): all 8 required passages are among the best 20, also for the
+  three questions that need several sources. The correct source is in the top three for **4 of 5 questions, so the
+  target of 5 is missed**. In the fifth, two chat messages about the same matter rank before the expected meeting. No
+  classifier was involved: every message was kept, noise included.
+- [Meetings only](evaluation/results/retrieval_baseline.md), measured before chat existed.
 
 ## Test and lint
 
@@ -228,7 +260,8 @@ uv run ruff check .
 
 The finished project will need three commands: `uv sync --locked` to install, `uv run python seed.py`
 to load sample data and `uv run python run.py` to start the backend and interface together.
-**`seed.py` loads meetings and tracker items so far, and `run.py` does not exist yet.** No paid service will be required.
+**`seed.py` loads meetings and tracker items but no chat, because that needs the model, and `run.py` does not exist
+yet.** No paid service will be required.
 
 ## Documentation
 

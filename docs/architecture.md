@@ -38,12 +38,12 @@ scheduler) and one UI process.
 | Component | Module | Responsibility | Status |
 |---|---|---|---|
 | Configuration | `app/config.py` | Load and validate settings; protect the API key | **Implemented** |
-| API | `app/main.py` | Routing and request validation only | **Implemented:** health, ingestion, extraction, review, tracker, questions |
+| API | `app/main.py` | Routing and request validation only | **Implemented:** health, ingestion, chat, extraction, review, tracker, questions |
 | LLM adapter | `app/adapters.py` | Provider-independent structured generation | **Implemented** |
 | File adapters | `app/adapters.py` | Bounded reads of local files and uploads | **Implemented** |
 | Persistence | `app/db.py` | Schema, connections, transactions | **Implemented**, including the search index |
-| Domain schemas | `app/schemas.py` | Pydantic models for records and API payloads | **Implemented** up to questions |
-| Ingestion | `app/ingestion.py` | Consent gate, parsing, normalization, storage, listings | **Implemented** for meetings |
+| Domain schemas | `app/schemas.py` | Pydantic models for records and API payloads | **Implemented** up to chat |
+| Ingestion | `app/ingestion.py` | Consent gate, parsing, normalization, storage, listings | **Implemented** |
 | Chunking | `app/chunking.py` | Overlapping chunks along speaker turns | **Implemented** |
 | Extraction | `app/extraction.py` | Prompts, model calls, corrective retries, time limits | **Implemented** |
 | Grounding | `app/grounding.py` | Check evidence, owners and topics; merge repeated findings | **Implemented** |
@@ -51,9 +51,11 @@ scheduler) and one UI process.
 | Proposals | `app/proposals.py` | Runs, consent recheck, storing and reading proposals | **Implemented** |
 | Approval | `app/approval.py` | Edit, approve and reject; audit trail | **Implemented** |
 | Tracker | `app/tracker.py` | Execute approved actions once; log every attempt | **Implemented** |
-| Retrieval | `app/retrieval.py` | Read-only full-text search over eligible records | **Implemented** for meetings and approved records |
+| Retrieval | `app/retrieval.py` | Read-only full-text search over eligible records | **Implemented** |
 | Questions | `app/qa.py` | Ask the model, verify every citation | **Implemented**, live quality not measured |
-| Chat | `app/chat.py` | Exclude DMs, classify signals, discard noise | Planned |
+| Chat | `app/chat.py` | Consent per channel, exclude DMs, store signals only | **Implemented** |
+| Signals | `app/signals.py` | Batches, model calls, complete and valid classes | **Implemented**, live quality not measured |
+| Prompt files | `app/prompts.py` | Load a prompt with its version | **Implemented** |
 | Digest | `app/digest.py` | Scheduled per-channel digest | Planned |
 
 ## Planned end-to-end flow
@@ -145,7 +147,7 @@ wait for it.
 | LLM provider | Structured generation | Gemini free tier (test double in tests) | **Implemented** |
 | Document store | Read one file, up to a size limit | Local files and uploads | **Implemented** |
 | Work tracker | Create an item, list items | Mock over a local table, messy seed data | **Implemented** |
-| Chat workspace | Read exported messages | Mock reading a local export file | Planned |
+| Chat workspace | Read one export file (same interface as documents) | Local files and uploads | **Implemented** |
 
 Each interface lists only operations the agent uses, and one factory selects the implementation from
 configuration. The test for every adapter: a real integration needs one new class and one changed
@@ -171,7 +173,7 @@ The LLM adapter has no tool-calling parameter at all, so model output can only e
 
 ### How meeting ingestion works (implemented)
 
-`ingest_meeting()` is the only way into source storage. The API, the seed script and the tests all use it.
+`ingest_meeting()` is the only way for a meeting into source storage. The API, the seed script and the tests all use it.
 
 1. **Metadata.** Read at most 64 KB of JSON. Duplicate keys are rejected, because a second `consent` key would
    silently override the first.
@@ -208,10 +210,10 @@ are switched on for every connection, because SQLite leaves them off by default.
 to stored evidence.
 
 For extraction it also holds runs, model calls, proposals, revisions and evidence; for review and execution, reviews,
-execution jobs, write attempts and the mock tracker's items; for questions, the search index. Later phases will add
-chat messages and signals.
+execution jobs, write attempts and the mock tracker's items; for questions, the search index; for chat, the consented
+channels and the messages that are signals.
 
-**Migrations.** `PRAGMA user_version` holds the schema version, now 5. `MIGRATIONS` in `app/db.py` lists one script per
+**Migrations.** `PRAGMA user_version` holds the schema version, now 6. `MIGRATIONS` in `app/db.py` lists one script per
 version. A new database runs all of them and an older one only those it lacks, so both end up the same. All
 steps share one transaction: after an error, the file is as it was before.
 
@@ -263,6 +265,51 @@ give a helpful correction. Merging compares only findings that cite the same seg
 for the final sort. There are at most *c* × attempts extraction calls and one comparison, which may itself be
 repeated. The time limit ends a run in `EXTRACTION_DEADLINE_SECONDS`, whatever the length of the meeting.
 
+### How chat is classified (implemented)
+
+`ingest_chat()` in `app/chat.py` is the only way in. The API and the command `python -m app.chat` both use it. A chat
+message is stored as a segment, so evidence, review and search treat it like a spoken turn.
+
+1. **Consent of the export.** The file is one JSON document, so it must be read to find its `consent`. Anything but the
+   boolean `true` stops here.
+2. **Channels.** Only a `project` channel whose own `consent` is `true` is kept. Direct messages are excluded even with
+   consent. An unknown type rejects the file, because it could be another kind of private conversation.
+3. **Messages.** Those of excluded channels are skipped after reading only their `channel_id`. The others are
+   validated: unique ID, time with offset and not after the export, author among the members, and a `thread_id` that is
+   the first message of a thread in the same channel. One problem rejects the file, without partial repair.
+4. **Register.** The source and its channels are stored, but **no message**. An unclassified message may be noise, so
+   it exists only in memory.
+5. **Batches.** Up to `CHAT_BATCH_MESSAGES` (60) consecutive messages of one channel, and at most half of the allowed
+   prompt. A batch also shows up to 6 messages before it and 12 thread starts as context.
+6. **Ask.** Each message gets a number. The model returns a class and a confidence for each number, and nothing else.
+   IDs, authors and texts are never taken from its answer.
+7. **Check.** Every message needs exactly one valid answer, and there may be no other number. Otherwise the whole batch
+   is asked again, up to `EXTRACTION_MAX_ATTEMPTS`. After that it is **failed**, which is not the same as noise.
+8. **Store.** Signals, their pending proposals, the index entries and the outcome are written in one transaction, after
+   one more consent check. Noise is dropped.
+
+The answer reports the ingestion outcome with the codes of a meeting upload, plus `classification`, which has the form
+and the statuses of an extraction run. A finished upload that is repeated makes no call. An incomplete one is finished
+by uploading the file again: finished batches are skipped.
+
+**Signals and approval.** A signal is a proposal of the kind `signal`, whatever its class. It goes through the same
+queue as an action, and a reviewer can correct its class and wording. The approval service, the tracker service and the
+database create tracker writes only for the kind `action`, so a request in a chat can never become a ticket by itself.
+
+**No duplicates.** The hash of an export covers only eligible messages. A message is identified by channel and message
+ID across all exports. If a later export contains it again, it is not classified, stored or proposed again; if its text
+has changed, the export is a conflict. Messages that were noise are unknown, so a later export asks about them again.
+
+**What is kept from the model.** A valid answer holds only numbers, classes and confidences and is stored for audit. An
+answer in the wrong form is not stored, because it could repeat the text of a noise message.
+
+**For the digest (Phase 8).** An approved signal has its class, channel and sent time in indexed tables, so a day's
+approved signals of a channel can be selected without reading the export again.
+
+**Complexity**, for *n* messages in *b* batches: validation uses dictionaries and takes O(n), sorting O(n log n), and
+batching one pass. Checking an answer is O(size of the batch). Storing takes a fixed number of index operations per
+signal. There are at most *b* × attempts model calls, and two provider failures in a row end the run.
+
 ## Input formats (sample data)
 
 **Meeting:** two files that share the source ID as their name, so consent can be checked before the
@@ -293,8 +340,9 @@ A meeting's `channel_id` links it to a chat channel, which is how digests combin
 `search_documents` has one row per searchable record: every segment, and every proposal in its **approved** revision.
 The FTS5 table `search_index` is built on it and stores no text of its own. Ingestion and review update it in the
 same transaction as the record itself. An edit or rejection removes the proposal's row at once. Schema version 5
-fills the index for records that already existed, with the same SQL statements. Chat messages will be further rows
-with their own `record_type`; one that the search does not know is ignored.
+fills the index for records that already existed, with the same SQL statements. A stored chat message is a segment, and
+its context is the first message of its thread instead of its neighbours, which often belong to other conversations.
+A `record_type` that the search does not know is ignored.
 
 Each row has three columns that count differently: the text (1.0), the speaker's name (0.5) and the turns directly
 before and after (0.2). People say "Let's not do that today" without repeating the topic, and the neighbours name it.
@@ -306,10 +354,13 @@ Neighbouring text only helps to find a turn. It is not shown as part of it and c
    and each is quoted. So nothing in a question can act as search syntax.
 2. A record matches if it shares any term, in any word form (Porter stemming). **BM25** ranks it: rare words count
    more, and so do short texts.
-3. Every hit is checked again: the source has consent, the proposal is approved, and the revision is the current one.
-   Text, speaker and time are read from the stored source, not from the index.
-4. The best 12 passages are returned. If they come from fewer than three sources, the best passages of the next sources
-   are added, so one long meeting cannot hide the others. Sources are ranked by their best passage.
+3. Every hit is checked again: the source and its channels have consent, the proposal is approved, and the revision is
+   the current one. Text, speaker and time are read from the stored source, not from the index.
+4. The best 20 passages are returned, cut to 1000 characters. If they come from fewer than three meetings or exports, the
+   best passages of the next ones are added, so one long meeting cannot hide the others.
+5. Sources are ranked by their best passage. For chat, each message is a source of its own.
+
+A chat message that nobody has reviewed can be cited, but only as `discussion`.
 
 The connection is opened in SQLite's `query_only` mode, so a search cannot write.
 
@@ -341,7 +392,7 @@ what was really said, `record_excerpt` shows the reviewed value, and the answer 
 
 **Complexity.** For a question with *t* terms and *m* matching records, the search reads the index entries of the *t*
 terms and sorts the matches: O(m log m). This is not constant: *m* grows with the amount of stored text, and a common
-word can match a large part of it. Loading the at most 14 results and checking the citations is bounded. The model
+word can match a large part of it. Loading the at most 22 results and checking the citations is bounded. The model
 call takes by far the longest.
 
 ## Scheduling
@@ -351,8 +402,8 @@ call takes by far the longest.
 
 ## Evaluation contract
 
-> The rules were fixed here before any extraction existed. `evaluation/run_eval.py` measures extraction, retrieval
-> and answers (`--suite`); chat and digest metrics follow with their phases.
+> The rules were fixed here before any extraction existed. `evaluation/run_eval.py` measures extraction, chat, retrieval
+> and answers (`--suite`); digest metrics follow with Phase 8.
 
 The reference is `data/golden.json`: 14 actions, 3 decisions, 2 risks, 6 questions, 20 chat labels, negative
 cases and one digest. Only tests and evaluation may read it. Seeding, ingestion, extraction and retrieval never
@@ -421,19 +472,24 @@ memory. Both numbers are small. Evidence lookups use dictionaries, so each takes
   "parked". An explicit deferral is reported separately, neither rewarded nor penalized.
 - **Chat evidence retention:** approvals, sign-offs and confirmations belong to the class `decision`. If the
   classifier called them noise, they would be discarded and the questions could no longer be answered.
-- **Chat:** a missing or invalid class counts as a miss for the true class. Noise is scored from the
-  classifier's output in memory, because noise is never stored.
+- **Chat:** a missing or invalid class counts as a miss for the true class, and the precision target is not met while a
+  labelled message has no class. Noise is never stored, so the runner derives it: a message of a completed batch that is
+  not a signal was classified as noise.
 
 **Empty denominators.** A ratio with nothing to divide by is printed as `n/a (0 cases)`, never as 0 or 1, and
 does not meet its target. In the chat average, a class that was never predicted counts as precision 0. Counts
 such as fabricated quotes are printed with the number of predictions checked, because "0 of 0" proves nothing.
 
-### What can be measured before chat exists
+### What each suite measures
 
-Three of the six questions need chat messages, which are ingested from Phase 7 on. Until then, reports list their
-missing evidence as **not evaluable**, count it in every total and report no affected target as met. One question
-(qa-05) depends on chat alone: "not found" is the right answer today, but it does not count as a success.
-The `qa` suite sends the questions to the real model and has not been run.
+| Suite | Model | What it says |
+|---|---|---|
+| `extraction` | Real | Quality of actions, decisions and risks |
+| `chat` | Real | Quality of the classes, evidence kept, direct-message leakage |
+| `retrieval` | None | What the search finds if every eligible message is kept, noise included. Not a measurement of M9 |
+| `qa` | Real | Chat classification and answers together. Evidence lost as noise counts as a failure |
+
+Only a scripted stand-in has run in place of the model for chat so far, so M9 has no quality result yet.
 
 ### Digest check
 

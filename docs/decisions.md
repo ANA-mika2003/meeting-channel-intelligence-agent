@@ -186,12 +186,40 @@ answer can be lost to one bad quote.
 **D44. Questions leave no trace.** They are neither stored nor logged, and the search connection cannot write.
 *Trade-off:* there is no history of what was asked.
 
+**D45. A chat message is stored as a segment.** Evidence, approval, search and citations then work without a second
+implementation. A small table adds what only a message has. *Trade-off:* the schema change had to replace three columns,
+because SQLite cannot change their allowed values.
+
+**D46. Unclassified messages are not stored.** They could be noise, and noise must not be stored. *Trade-off:* after a
+failure, the same file has to be uploaded again.
+
+**D47. All or nothing for a batch.** One missing, repeated or invented number rejects the answer. Accepting the rest
+would need a rule for the gaps, and the obvious one, "noise", would silently delete messages. *Trade-off:* one bad entry
+costs a repeated call.
+
+**D48. An unknown channel type rejects the file.** Skipping the channel would also be safe, but nobody would notice that
+the format has changed.
+
+**D49. A signal is a kind of its own.** A chat request could have become an `action` proposal, but then approving it as
+"seen" would create a ticket. *Trade-off:* a real task from a chat has to be entered in the tracker by hand.
+
+**D50. The description of a signal is the message itself.** The model writes no text, so there is nothing to verify and a
+batch needs one short answer per message.
+
+**D51. When in doubt, not noise.** The prompt asks for the other class with low confidence, because a wrong signal costs
+a reviewer a moment and wrong noise is lost. *Trade-off:* this can lower the precision of the other classes.
+
+**D52. 20 passages instead of 12.** With chat, one needed passage was at place 17, behind bot messages such as "Build
+#1482 passed" for a question with the word "build". This was again chosen while looking at the golden questions. The
+ranking weights were left alone, although one question misses its target: fitting them to six questions would prove
+nothing.
+
 ## Interpretations of ambiguous requirements
 
 | # | Ambiguity | Interpretation |
 |---|---|---|
 | A1 | Chat signals only need approval when they lead to a write (M9), but digests may not contain unapproved items (M10) | Stricter reading: only approved signals appear in digests |
-| A2 | Noise must not be stored, yet precision and recall are required for every class | Evaluation scores the classifier's in-memory output; noise never reaches storage |
+| A2 | Noise must not be stored, yet precision and recall are required for every class | Noise never reaches storage. Evaluation counts a message of a completed batch that was not stored as noise |
 | A3 | Sample data is called "supplied", but candidates must create it | Synthetic data will be written to the stated shape and disclosed as AI-generated |
 | A4 | Three golden decisions and two golden risks are expected but missing from the sample-data description | They will be planted and labelled in the synthetic transcripts |
 | A5 | Two direct-message *records* in one place, a direct-message *thread* in another | One direct-message channel containing at least two messages; all are excluded |
@@ -245,6 +273,12 @@ answer can be lost to one bad quote.
 - **Put-off matters** are recognized by a few English words, such as "parked" or "postponed". "Let's leave it until
   autumn" is not noticed by the rules, only by the model.
 - An approved record that later discussion contradicts is still shown as approved, until a person changes it.
+- **Chat consent:** an export is one file, so a refused or excluded message is briefly in server memory. It is not
+  validated, stored, logged or sent.
+- **Chat format:** a reply whose thread started before the exported period, or an author who has left the channel, rejects
+  the file. Edited and deleted messages are not handled; an edited one is a conflict.
+- **Chat audit:** the stored model answers show the numbers of noise messages, but not their ID, author or text.
+- A message that was noise in one export is classified again if a later export contains it, and may get another class.
 - Review and tracker writes were tested with scripted extraction results, not yet with proposals from the live model.
 
 ## Unresolved
