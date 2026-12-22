@@ -184,6 +184,16 @@ def test_text_is_never_altered(text: str) -> None:
     assert parse(f"[00:00:02] Ana Lima: {text}\n") == [(2, "Ana Lima", text)]
 
 
+def test_turns_in_the_same_second_stay_separate_and_in_order() -> None:
+    transcript = "[00:00:05] Ana Lima: Yes.\n[00:00:05] Bo Chen: Yes.\n[00:00:05] Ana Lima: Good."
+
+    assert parse(transcript) == [
+        (5, "Ana Lima", "Yes."),
+        (5, "Bo Chen", "Yes."),
+        (5, "Ana Lima", "Good."),
+    ]
+
+
 def test_windows_line_endings_byte_order_mark_and_blank_lines_are_accepted() -> None:
     windows = "\ufeff" + GARDEN_TRANSCRIPT.replace("\n", "\r\n\r\n")
 
@@ -204,8 +214,7 @@ def test_windows_line_endings_byte_order_mark_and_blank_lines_are_accepted() -> 
         ("[00:00:02] ana lima: hello", "line 1: the speaker"),
         ("[00:60:00] Ana Lima: hello", "line 1: the timestamp is not a valid time"),
         ("[00:01:01] Ana Lima: hello", "line 1: the timestamp is after the end"),
-        ("[00:00:05] Ana Lima: a\n[00:00:05] Bo Chen: b", "line 2: the timestamp is not later"),
-        ("[00:00:05] Ana Lima: a\n[00:00:04] Bo Chen: b", "line 2: the timestamp is not later"),
+        ("[00:00:05] Ana Lima: a\n[00:00:04] Bo Chen: b", "line 2: the timestamp is earlier"),
         ("[00:00:02] Ana Lima: hello\n[00:00:0", "line 2: expected"),
     ],
 )

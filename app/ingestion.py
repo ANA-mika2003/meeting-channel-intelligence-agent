@@ -150,8 +150,9 @@ def parse_transcript(content: bytes, metadata: MeetingMetadata) -> list[ParsedSe
         if minutes > 59 or seconds > 59:
             raise _malformed(f"line {number}: the timestamp is not a valid time")
         start = hours * 3600 + minutes * 60 + seconds
-        if start <= previous_start:
-            raise _malformed(f"line {number}: the timestamp is not later than the previous one")
+        # Two turns may start in the same second: line order, not time, identifies a segment.
+        if start < previous_start:
+            raise _malformed(f"line {number}: the timestamp is earlier than the previous one")
         if start > metadata.duration_seconds:
             raise _malformed(f"line {number}: the timestamp is after the end of the meeting")
         if match[4] not in speakers:

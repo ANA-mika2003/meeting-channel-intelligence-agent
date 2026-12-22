@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 MAX_MEETING_SECONDS = 12 * 60 * 60
+UNSPECIFIED = "UNSPECIFIED"
 
 Identifier = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{2,99}$")]
 
@@ -122,3 +123,61 @@ class Page[ItemT](BaseModel):
 
     items: list[ItemT]
     next_cursor: str | int | None
+
+
+# --- What the model returns. Everything here is untrusted until app/grounding.py has checked it.
+# --- The model has no field for a speaker, a timestamp or a date: the backend derives all three.
+
+Text = Annotated[str, Field(min_length=1, max_length=1000)]
+Level = Literal["low", "medium", "high"]
+Standing = Literal["confirmed", "proposed", "deferred", "withdrawn"]
+
+
+class ModelQuote(StrictModel):
+    """A verbatim quote and the number of the segment it was copied from."""
+
+    segment: int
+    quote: str = Field(min_length=1, max_length=2000)
+
+
+class ModelStatement(ModelQuote):
+    """A value in the model's words together with the quote that supports it."""
+
+    value: Text
+
+
+class ModelAction(StrictModel):
+    description: Text
+    standing: Standing
+    evidence: ModelQuote
+    owner: ModelStatement | None
+    deadline: ModelQuote | None
+    confidence: Level
+
+
+class ModelDecision(StrictModel):
+    description: Text
+    standing: Standing
+    evidence: ModelQuote
+    rationale: ModelStatement | None
+    alternatives: list[ModelStatement]
+    confidence: Level
+
+
+class ModelRisk(StrictModel):
+    description: Text
+    affected_area: Text
+    evidence: ModelQuote
+    severity: Level
+    severity_reason: Text
+    severity_evidence: ModelQuote
+    owner: ModelStatement | None
+    confidence: Level
+
+
+class ChunkFindings(StrictModel):
+    """The model's answer for one chunk. Three empty lists are a valid answer."""
+
+    actions: list[ModelAction]
+    decisions: list[ModelDecision]
+    risks: list[ModelRisk]

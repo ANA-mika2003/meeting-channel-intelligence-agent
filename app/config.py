@@ -54,6 +54,12 @@ class Settings(BaseModel):
     llm_timeout_seconds: float = Field(default=60, gt=0, le=600)
     llm_deadline_seconds: float = Field(default=120, gt=0, le=600)
     llm_max_retries: int = Field(default=2, ge=0, le=5)
+    llm_max_input_tokens: int = Field(default=8000, ge=2000, le=100_000)
+
+    chunk_target_tokens: int = Field(default=1500, ge=200, le=8000)
+    chunk_overlap_percent: int = Field(default=18, ge=0, le=50)
+    extraction_max_attempts: int = Field(default=3, ge=1, le=5)
+    extraction_deadline_seconds: float = Field(default=600, gt=0, le=3600)
 
     database_path: Path = Path("var/app.db")
     api_host: str = "127.0.0.1"
@@ -70,10 +76,23 @@ class Settings(BaseModel):
         return self
 
     @model_validator(mode="after")
-    def _deadline_must_cover_one_attempt(self) -> Self:
+    def _deadlines_must_cover_what_they_contain(self) -> Self:
         if self.llm_deadline_seconds < self.llm_timeout_seconds:
             raise ValueError("LLM_DEADLINE_SECONDS must be at least LLM_TIMEOUT_SECONDS")
+        if self.extraction_deadline_seconds < self.llm_deadline_seconds:
+            raise ValueError("EXTRACTION_DEADLINE_SECONDS must be at least LLM_DEADLINE_SECONDS")
         return self
+
+    @model_validator(mode="after")
+    def _a_chunk_must_fit_into_a_request(self) -> Self:
+        if self.chunk_target_tokens * 2 > self.llm_max_input_tokens:
+            raise ValueError("CHUNK_TARGET_TOKENS must be at most half of LLM_MAX_INPUT_TOKENS")
+        return self
+
+    @property
+    def model_id(self) -> str:
+        """Provider and model, as recorded with everything a model produced."""
+        return f"{self.llm_provider}/{self.gemini_model}"
 
     def require_gemini_api_key(self) -> str:
         """Return the raw API key, or explain how to configure it.

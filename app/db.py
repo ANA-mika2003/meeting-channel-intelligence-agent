@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 # The rules that matter most are repeated here, so that no code path can bypass them: a source needs
 # consent to exist, and stored evidence can be neither changed nor deleted.
@@ -38,8 +38,7 @@ CREATE TABLE segments (
     start_seconds INTEGER NOT NULL CHECK (start_seconds >= 0),
     speaker       TEXT NOT NULL,
     text          TEXT NOT NULL,
-    UNIQUE (source_id, ordinal),
-    UNIQUE (source_id, start_seconds)
+    UNIQUE (source_id, ordinal)
 ) STRICT;
 
 -- One row per attempt, whatever the outcome. source_id is not a foreign key, because refused and
