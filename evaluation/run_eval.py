@@ -1,6 +1,10 @@
-"""Measure extraction quality against the golden labels with the real pipeline and the real model.
+"""Measure quality against the golden labels with the real pipeline.
 
-    uv run python -m evaluation.run_eval --name baseline
+    uv run python -m evaluation.run_eval --name baseline                      real model
+    uv run python -m evaluation.run_eval --name baseline --suite retrieval    no model, no key
+    uv run python -m evaluation.run_eval --name baseline --suite qa           real model
+
+The first command measures extraction. The other two are in ``evaluation/questions.py``.
 
 The sample meetings are ingested into a separate database and processed exactly as the application
 does it. Predictions are read back from storage; nothing is mocked. The report is written to
@@ -13,10 +17,8 @@ Exit codes: 0 measured completely, 1 incomplete, 2 not executed because of inval
 """
 
 import argparse
-import hashlib
 import json
 import statistics
-import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -28,6 +30,7 @@ from app.db import connect
 from app.ingestion import list_sources
 from app.proposals import list_proposals, list_runs, process_source
 from app.schemas import ExtractionRun, Proposal, RunStatus
+from evaluation.questions import describe_code_and_labels, measure_questions
 from evaluation.scoring import (
     Metric,
     Prediction,
@@ -37,7 +40,7 @@ from evaluation.scoring import (
     score,
 )
 from seed import MEETINGS_FOLDER, seed_meetings
-from tests.dataset import DATA_DIR, load_golden, load_segments
+from tests.dataset import load_golden, load_segments
 
 RESULTS_FOLDER = PROJECT_ROOT / "evaluation" / "results"
 
@@ -134,23 +137,12 @@ def quote_metrics(stored: QuoteCheck, raw: QuoteCheck) -> list[Metric]:
 
 
 def describe_setup(settings: Settings, runs: list[ExtractionRun]) -> dict[str, Any]:
-    golden_bytes = (DATA_DIR / "golden.json").read_bytes()
-    git = subprocess.run(  # noqa: S603
-        ["git", "describe", "--always", "--dirty"],  # noqa: S607
-        cwd=PROJECT_ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
     return {
         "model": sorted({run.model for run in runs}),
         "thinking_level": settings.gemini_thinking_level,
         "prompt_version": sorted({run.prompt_version for run in runs}),
         "prompt_sha256": sorted({run.prompt_sha256 for run in runs}),
-        "dataset_version": load_golden()["schema_version"],
-        "golden_sha256": hashlib.sha256(golden_bytes.replace(b"\r\n", b"\n")).hexdigest(),
-        "golden_human_reviewed": load_golden()["provenance"]["human_reviewed"],
-        "code": git.stdout.strip() or "unknown",
+        **describe_code_and_labels(),
         "chunk_target_tokens": settings.chunk_target_tokens,
         "chunk_overlap_percent": settings.chunk_overlap_percent,
         "max_attempts": settings.extraction_max_attempts,
@@ -260,10 +252,13 @@ def build_details(
 def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--name", required=True, help="name of the report, such as baseline")
+    parser.add_argument("--suite", choices=("extraction", "retrieval", "qa"), default="extraction")
     parser.add_argument("--database", type=Path, help="continue with or rescore this database")
     options = parser.parse_args()
     now = datetime.now(UTC)
     database = options.database or PROJECT_ROOT / f"var/evaluation/{now:%Y%m%d-%H%M%S}.db"
+    if options.suite != "extraction":
+        return measure_questions(options.name, options.suite, database, RESULTS_FOLDER)
     try:
         settings = load_settings()
         client = create_llm_client(settings)

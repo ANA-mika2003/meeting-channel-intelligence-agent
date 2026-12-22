@@ -7,7 +7,8 @@ from typing import Any
 import pytest
 
 from app.config import load_settings
-from evaluation import run_eval
+from app.schemas import QuestionResponse
+from evaluation import questions, run_eval
 from evaluation.scoring import (
     Metric,
     Prediction,
@@ -233,3 +234,115 @@ def test_the_runner_scores_the_real_pipeline_and_reports_failures_honestly(
     assert metrics["Fabricated quotes in stored proposals"]["met"] is False, "0 of 0 proves nothing"
     assert "INCOMPLETE" in capsys.readouterr().out
     assert "**Incomplete:**" in (tmp_path / "results/extraction_test.md").read_text("utf-8")
+
+
+# --- Questions ------------------------------------------------------------------------------------
+
+MEETINGS = {"mtg-2026-12-07-sprint-planning", "mtg-2026-12-09-client-status"}
+CASES = questions.load_cases(GOLDEN["questions"], MEETINGS)
+
+
+def respond(case: questions.Case, status: str, cite: bool = True) -> QuestionResponse:
+    """An answer that cites all stored evidence of a question, or none."""
+    citations = [
+        {
+            "basis": "discussion",
+            "source_id": source_id,
+            "source_title": "x",
+            "segment_id": "x",
+            "timestamp": time,
+            "spoken_at": "x",
+            "speaker": "x",
+            "quote": load_segments(source_id)[time].text,
+            "approved_record": None,
+            "record_excerpt": None,
+        }
+        for source_id, time in (case.stored if cite else [])
+    ]
+    return QuestionResponse(
+        status=status,
+        answer=None,
+        claims=[{"text": "x", "citations": citations}] if citations else [],
+        sources=[],
+        passages=[],
+    )
+
+
+def values(metrics: list[Metric]) -> dict[str, tuple[str, bool | None]]:
+    return {metric.name: (metric.value, metric.met) for metric in metrics}
+
+
+def test_questions_that_need_chat_are_told_apart() -> None:
+    assert {case.id for case in CASES if case.complete} == {"qa-01", "qa-03"}
+    assert {case.id for case in CASES if case.missing} == {"qa-02", "qa-04", "qa-05"}
+    assert [case.id for case in CASES if not case.answerable] == ["qa-06"]
+
+
+def test_perfect_answers_without_chat_do_not_meet_the_full_targets() -> None:
+    answers = {case.id: respond(case, "answered" if case.stored else "not_found") for case in CASES}
+
+    result = values(questions.score_answers(CASES, answers))
+
+    assert result["Technical failures"] == ("0 of 6 questions", True)
+    assert result["Unanswerable questions reported as not found"] == ("1 of 1", True)
+    assert result["Wrongly reported as not found"][1] is None
+    assert result["Citations that are not literal source text"] == ("0 (of 5 citations)", True)
+    assert result["Required passages cited"] == (
+        "5 of 5 evaluable passages; 3 of 8 not evaluable without chat",
+        None,
+    )
+    assert result["Cross-source questions, all passages cited"][0].startswith("1 of 1 evaluable")
+
+
+def test_failures_are_neither_abstentions_nor_left_out() -> None:
+    answers = {case.id: respond(case, "failed", cite=False) for case in CASES}
+
+    result = values(questions.score_answers(CASES, answers))
+
+    assert result["Technical failures"] == ("6 of 6 questions", False)
+    assert result["Unanswerable questions reported as not found"] == ("0 of 1", False)
+    assert result["Required passages cited"][1] is False
+    assert result["Citations that are not literal source text"] == ("0 (of 0 citations)", False)
+
+
+def test_an_altered_quote_in_an_answer_is_counted() -> None:
+    answers = {case.id: respond(case, "answered") for case in CASES}
+    citation = answers["qa-01"].claims[0].citations[0]
+    citation.quote = citation.quote.replace("Leeds", "Lyon")
+
+    result = values(questions.score_answers(CASES, answers))
+
+    assert result["Citations that are not literal source text"] == ("1 (of 5 citations)", False)
+
+
+def test_the_retrieval_suite_runs_without_a_model_and_admits_what_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def forbidden(*_: object) -> None:
+        raise AssertionError("the retrieval suite must not use a model")
+
+    monkeypatch.setattr(questions, "create_llm_client", forbidden)
+    monkeypatch.setattr(run_eval, "RESULTS_FOLDER", tmp_path)
+    arguments = ["run_eval", "--name", "x", "--suite", "retrieval", "--database"]
+    monkeypatch.setattr("sys.argv", [*arguments, str(tmp_path / "eval.db")])
+
+    assert run_eval.main() == 1, "incomplete without chat"
+
+    report = json.loads((tmp_path / "retrieval_x.json").read_text(encoding="utf-8"))
+    assert report["complete"] is False
+    assert all(metric["met"] is not True for metric in report["metrics"])
+    text = (tmp_path / "retrieval_x.md").read_text(encoding="utf-8")
+    assert "This is not the full M8 evaluation" in text
+    assert "hd-0024 in chat-2026-12-11-harbor-workspace: not evaluable" in text
+    assert "PASS" not in capsys.readouterr().out
+
+
+def test_the_answer_suite_needs_a_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(questions, "load_settings", lambda: load_settings({}, None))
+
+    assert questions.measure_questions("x", "qa", tmp_path / "eval.db", tmp_path) == 2
+
+    assert "NOT EXECUTED" in capsys.readouterr().out
+    assert list(tmp_path.iterdir()) == []

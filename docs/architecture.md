@@ -38,11 +38,11 @@ scheduler) and one UI process.
 | Component | Module | Responsibility | Status |
 |---|---|---|---|
 | Configuration | `app/config.py` | Load and validate settings; protect the API key | **Implemented** |
-| API | `app/main.py` | Routing and request validation only | **Implemented:** health, ingestion, extraction, review, tracker |
+| API | `app/main.py` | Routing and request validation only | **Implemented:** health, ingestion, extraction, review, tracker, questions |
 | LLM adapter | `app/adapters.py` | Provider-independent structured generation | **Implemented** |
 | File adapters | `app/adapters.py` | Bounded reads of local files and uploads | **Implemented** |
-| Persistence | `app/db.py` | Schema, connections, transactions | **Implemented** for everything up to tracker writes |
-| Domain schemas | `app/schemas.py` | Pydantic models for records and API payloads | **Implemented** up to tracker writes |
+| Persistence | `app/db.py` | Schema, connections, transactions | **Implemented**, including the search index |
+| Domain schemas | `app/schemas.py` | Pydantic models for records and API payloads | **Implemented** up to questions |
 | Ingestion | `app/ingestion.py` | Consent gate, parsing, normalization, storage, listings | **Implemented** for meetings |
 | Chunking | `app/chunking.py` | Overlapping chunks along speaker turns | **Implemented** |
 | Extraction | `app/extraction.py` | Prompts, model calls, corrective retries, time limits | **Implemented** |
@@ -51,7 +51,8 @@ scheduler) and one UI process.
 | Proposals | `app/proposals.py` | Runs, consent recheck, storing and reading proposals | **Implemented** |
 | Approval | `app/approval.py` | Edit, approve and reject; audit trail | **Implemented** |
 | Tracker | `app/tracker.py` | Execute approved actions once; log every attempt | **Implemented** |
-| Retrieval | `app/retrieval.py` | FTS5 search and cited answers | Planned |
+| Retrieval | `app/retrieval.py` | Read-only full-text search over eligible records | **Implemented** for meetings and approved records |
+| Questions | `app/qa.py` | Ask the model, verify every citation | **Implemented**, live quality not measured |
 | Chat | `app/chat.py` | Exclude DMs, classify signals, discard noise | Planned |
 | Digest | `app/digest.py` | Scheduled per-channel digest | Planned |
 
@@ -207,9 +208,10 @@ are switched on for every connection, because SQLite leaves them off by default.
 to stored evidence.
 
 For extraction it also holds runs, model calls, proposals, revisions and evidence; for review and execution, reviews,
-execution jobs, write attempts and the mock tracker's items. Later phases will add chat signals and FTS5 indexes.
+execution jobs, write attempts and the mock tracker's items; for questions, the search index. Later phases will add
+chat messages and signals.
 
-**Migrations.** `PRAGMA user_version` holds the schema version, now 4. `MIGRATIONS` in `app/db.py` lists one script per
+**Migrations.** `PRAGMA user_version` holds the schema version, now 5. `MIGRATIONS` in `app/db.py` lists one script per
 version. A new database runs all of them and an older one only those it lacks, so both end up the same. All
 steps share one transaction: after an error, the file is as it was before.
 
@@ -284,17 +286,73 @@ transcript is even opened.
 
 A meeting's `channel_id` links it to a chat channel, which is how digests combine both.
 
-## Retrieval and scheduling
+## How questions are answered (implemented)
 
-- **Retrieval:** FTS5 with BM25 ranking over segments and approved records, with bounded results
-  passed to the model. Answers whose citations do not match retrieved text are rejected.
+### The index
+
+`search_documents` has one row per searchable record: every segment, and every proposal in its **approved** revision.
+The FTS5 table `search_index` is built on it and stores no text of its own. Ingestion and review update it in the
+same transaction as the record itself. An edit or rejection removes the proposal's row at once. Schema version 5
+fills the index for records that already existed, with the same SQL statements. Chat messages will be further rows
+with their own `record_type`; one that the search does not know is ignored.
+
+Each row has three columns that count differently: the text (1.0), the speaker's name (0.5) and the turns directly
+before and after (0.2). People say "Let's not do that today" without repeating the topic, and the neighbours name it.
+Neighbouring text only helps to find a turn. It is not shown as part of it and cannot be quoted for it.
+
+### Search (`app/retrieval.py`)
+
+1. The question is split into words. Punctuation, common words and single letters are dropped, at most 32 terms stay,
+   and each is quoted. So nothing in a question can act as search syntax.
+2. A record matches if it shares any term, in any word form (Porter stemming). **BM25** ranks it: rare words count
+   more, and so do short texts.
+3. Every hit is checked again: the source has consent, the proposal is approved, and the revision is the current one.
+   Text, speaker and time are read from the stored source, not from the index.
+4. The best 12 passages are returned. If they come from fewer than three sources, the best passages of the next sources
+   are added, so one long meeting cannot hide the others. Sources are ranked by their best passage.
+
+The connection is opened in SQLite's `query_only` mode, so a search cannot write.
+
+### Answer (`app/qa.py`)
+
+1. If the search finds nothing, the answer is `not_found` and the model is not asked.
+2. The model gets the rules from `prompts/qa.md`, the question and the numbered passages in order of time. It has no
+   tools. Its answer format allows only claims, passage numbers and quotes.
+3. Before every call and once more at the end, all passages are checked for eligibility. If consent or an approval was
+   withdrawn meanwhile, the request ends with a conflict.
+4. Each citation must point to a passage that was shown, and its quote must be literally in it. It must share a topic
+   word with the claim. Source, segment, time and speaker are added from storage.
+5. If a quote says that something was put off, the claim must say so too. A claim that something was agreed is also
+   refused if a passage of the same age or newer says that it was put off.
+6. Problems go back to the model, up to `QA_MAX_ATTEMPTS` (2). If any claim is still unverified, the whole answer is
+   dropped, because a missing claim could turn the meaning around.
+
+| Status | HTTP | Meaning |
+|---|---|---|
+| `answered` | 200 | Every claim has verified citations |
+| `not_found` | 200 | The available sources do not contain the answer |
+| `failed` | 502 | The model could not be reached, or its answer could not be verified. Says nothing about the sources |
+| Conflict | 409 | The evidence changed while the question was being answered |
+| No model | 503 | There are passages, but no API key is configured |
+
+Every citation has a **basis**: `discussion` (somebody said it), `approved_record` (a reviewer approved it) or
+`human_correction` (a reviewer set this value, and the source does not say it). For a correction, `quote` still shows
+what was really said, `record_excerpt` shows the reviewed value, and the answer text is marked.
+
+**Complexity.** For a question with *t* terms and *m* matching records, the search reads the index entries of the *t*
+terms and sorts the matches: O(m log m). This is not constant: *m* grows with the amount of stored text, and a common
+word can match a large part of it. Loading the at most 14 results and checking the citations is bounded. The model
+call takes by far the longest.
+
+## Scheduling
+
 - **Scheduling:** APScheduler 3.x inside the backend process, firing at `DIGEST_TIME` in
   `APP_TIMEZONE`. A clock override lets the job be demonstrated at any time.
 
 ## Evaluation contract
 
-> The rules were fixed here before any extraction existed. `evaluation/run_eval.py` measures the extraction
-> metrics; retrieval, chat and digest metrics follow with their phases.
+> The rules were fixed here before any extraction existed. `evaluation/run_eval.py` measures extraction, retrieval
+> and answers (`--suite`); chat and digest metrics follow with their phases.
 
 The reference is `data/golden.json`: 14 actions, 3 decisions, 2 risks, 6 questions, 20 chat labels, negative
 cases and one digest. Only tests and evaluation may read it. Seeding, ingestion, extraction and retrieval never
@@ -369,6 +427,13 @@ memory. Both numbers are small. Evidence lookups use dictionaries, so each takes
 **Empty denominators.** A ratio with nothing to divide by is printed as `n/a (0 cases)`, never as 0 or 1, and
 does not meet its target. In the chat average, a class that was never predicted counts as precision 0. Counts
 such as fabricated quotes are printed with the number of predictions checked, because "0 of 0" proves nothing.
+
+### What can be measured before chat exists
+
+Three of the six questions need chat messages, which are ingested from Phase 7 on. Until then, reports list their
+missing evidence as **not evaluable**, count it in every total and report no affected target as met. One question
+(qa-05) depends on chat alone: "not found" is the right answer today, but it does not count as a success.
+The `qa` suite sends the questions to the real model and has not been run.
 
 ### Digest check
 

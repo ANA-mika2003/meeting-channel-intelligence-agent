@@ -4,9 +4,9 @@ Turns meeting transcripts and chat exports into traceable records. The agent is 
 actions, decisions and risks with verbatim evidence, hold them for human approval, write approved
 actions to a mock tracker, answer questions with citations and produce scheduled digests.
 
-**Current status: Phase 5 complete. Meetings can be ingested (M1, M2), and proposals can be reviewed and written to a
-mock tracker through the API (M6, M7). Extraction (M3 to M5) is implemented, but its quality has not been measured
-yet.** The adapter passed a
+**Current status: Phase 6 implemented. Meetings can be ingested (M1, M2), and proposals can be reviewed and written to
+a mock tracker through the API (M6, M7). Extraction (M3 to M5) and question answering (M8) are implemented, but the
+quality of the model's answers has not been measured yet.** The adapter passed a
 [live connection check](evaluation/results/llm_smoke_2026-12-22.md) on 2026-12-22, after an earlier attempt
 timed out while the model was overloaded.
 
@@ -21,7 +21,7 @@ timed out while the model was overloaded.
 | M5 | Extract risks and blockers | SHOULD | In progress | Implemented, quality not measured yet |
 | M6 | Review and approval queue | MUST | Done | API only, the interface follows in Phase 9. Reviewer names are self-declared |
 | M7 | Write approved items to a tracker | MUST | Done | Actions only, to a local mock |
-| M8 | Cross-source question answering | MUST | Not built | Planned |
+| M8 | Cross-source question answering | MUST | Partial | Search measured on meetings only. Live answers not measured, chat messages follow with M9 |
 | M9 | Classify chat-channel signals | SHOULD | Not built | Planned |
 | M10 | Scheduled end-of-day digest | SHOULD | Not built | Planned |
 | M11 | Structured outcome record | SHOULD | Not built | Excluded from scope |
@@ -122,6 +122,23 @@ curl -X POST http://127.0.0.1:8000/proposals/1/approve -H "Content-Type: applica
 
 The rules are in [docs/architecture.md](docs/architecture.md#how-review-and-tracker-writes-work-implemented).
 
+## Ask questions
+
+```bash
+curl -X POST http://127.0.0.1:8000/qa/query -H "Content-Type: application/json" \
+  -d '{"question": "Which depots are in the first launch?"}'
+```
+
+- `status` is `answered`, `not_found` or `failed`. A model or quota problem is always `failed`, never `not_found`.
+- Every claim has citations with source, segment, time, speaker and a literal quote. `basis` tells whether something
+  was only discussed, is an approved record or was set by a reviewer.
+- `sources` and `passages` show what the search found. They are **sent to Google**, so use synthetic data only.
+- A question takes one model request, or two if the first answer cannot be verified. If the search finds nothing, the
+  model is not asked.
+- A verified quote proves that the words were said. It does not prove that the claim follows from them.
+
+How this works is described in [docs/architecture.md](docs/architecture.md#how-questions-are-answered-implemented).
+
 ## API
 
 | Method and path | Purpose |
@@ -141,6 +158,7 @@ The rules are in [docs/architecture.md](docs/architecture.md#how-review-and-trac
 | `POST /tracker/recover` | Execute everything approved but not yet written, for example after a crash |
 | `GET /tracker/items` | See the items in the tracker |
 | `GET /tracker/write-attempts` | See every write attempt, including refused, failed and repeated ones |
+| `POST /qa/query` | Ask a question and get an answer with verified citations |
 
 ```bash
 curl -F "metadata=@meeting.json" -F "transcript=@meeting.txt" http://127.0.0.1:8000/sources/meetings
@@ -174,7 +192,7 @@ review by the project owner**. Only tests and evaluation may read them. Metrics 
 [evaluation contract](docs/architecture.md#evaluation-contract), and date rules are in
 [docs/decisions.md](docs/decisions.md) (D17).
 
-## Evaluate extraction quality
+## Evaluate quality
 
 ```bash
 uv run python -m evaluation.run_eval --name my-run
@@ -183,6 +201,15 @@ uv run python -m evaluation.run_eval --name my-run
 This processes both valid sample meetings with the real model in a separate database, compares the stored proposals
 with the golden labels and writes a report to `evaluation/results/`. If the model is unavailable for some parts, the
 command prints how to continue without repeating the finished ones. `uv run pytest` never calls the model.
+
+The search can be measured without a key or quota:
+
+```bash
+uv run python -m evaluation.run_eval --name baseline --suite retrieval
+```
+
+It exits with code 1 for now, because three of the six questions need chat messages (M9).
+`--suite qa` sends the questions to the real model, at most 12 requests. **It has not been run yet.**
 
 ## Test and lint
 

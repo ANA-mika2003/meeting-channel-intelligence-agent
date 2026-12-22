@@ -166,6 +166,26 @@ exists. Otherwise the reviewed proposal and the ticket would silently differ.
 
 **D38. Recovery is a request, not a startup task.** A restart should not write to another system unnoticed.
 
+**D39. Full-text search instead of embeddings.** It needs no further service, its ranking can be explained word by word,
+and it is part of SQLite. *Trade-off:* it finds words, not meanings. "Cost" does not find "price".
+
+**D40. Any shared word is a match.** Requiring all words would miss most answers, because people do not repeat the
+question. *Trade-off:* unrelated passages are found as well, so the search alone cannot tell that an answer is
+missing. The model decides that, and its empty answer means "not found".
+
+**D41. Neighbouring turns help to find a turn.** On the golden questions this moved the passage for the first launch
+from place 12 to 5. Two neighbours on each side scored slightly better still, but five questions are too few to justify
+such tuning. The number of passages was raised from 8 to 12 for the same reason: one needed passage was at place 11.
+
+**D42. The model never writes the origin of a quote.** It gives a passage number and copied words. Source, time and
+speaker come from storage, so they cannot be invented.
+
+**D43. All claims or none.** An answer with one unverifiable claim is not shown in part. *Trade-off:* a mostly correct
+answer can be lost to one bad quote.
+
+**D44. Questions leave no trace.** They are neither stored nor logged, and the search connection cannot write.
+*Trade-off:* there is no history of what was asked.
+
 ## Interpretations of ambiguous requirements
 
 | # | Ambiguity | Interpretation |
@@ -217,6 +237,14 @@ exists. Otherwise the reviewed proposal and the ticket would silently differ.
 - An attempt whose process is killed leaves no entry in the write log. The job stays queued, and its recovery is logged.
 - If a tracker stored an item but reported a failure, and the proposal was then edited, later attempts fail with a
   clear message, because the old item has other content. This cannot happen with the mock.
+- **Search:** only word forms are recognized, not synonyms, and stemming is made for English. Languages written without
+  spaces are not split into words. The weights and limits were chosen while looking at the golden questions, so
+  results on new questions may be worse.
+- **Citations:** a literal quote with a shared topic word does not prove that a claim is true. The model can still
+  misread a correct quote, and nothing checks numbers or dates in a claim against it.
+- **Put-off matters** are recognized by a few English words, such as "parked" or "postponed". "Let's leave it until
+  autumn" is not noticed by the rules, only by the model.
+- An approved record that later discussion contradicts is still shown as approved, until a person changes it.
 - Review and tracker writes were tested with scripted extraction results, not yet with proposals from the live model.
 
 ## Unresolved
