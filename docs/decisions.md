@@ -300,7 +300,8 @@ words, so it misses other wording, and in rare cases it can withhold a right ans
 **D71. Fixes are also checked on invented cases outside the sample data.** The mistakes behind D68 to D70 were found with the golden
 labels, so a better score there proves little. The suite `control` uses two short meetings about another subject, with the
 same kinds of difficulty and with traps for overcorrection: suggestions, finished work, a deferral, two similar actions,
-and a question that needs only one source. The cases were written before the first run by the same AI assistant as the fixes.
+and a question that needs only one source. The cases were written before the first run by the same AI assistant as the fixes. That run was refused by the overloaded
+model ([report](../evaluation/results/flash_lite_run_2_2026-12-22.md)), so D68 to D70 are tested offline only.
 
 ## Interpretations of ambiguous requirements
 

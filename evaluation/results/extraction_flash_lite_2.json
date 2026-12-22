@@ -1,0 +1,559 @@
+{
+ "name": "flash_lite_2",
+ "measured_at": "2026-12-22T17:46:14+00:00",
+ "complete": false,
+ "metrics": [
+  {
+   "name": "Action recall",
+   "value": "0.14 (2 of 14)",
+   "target": ">= 0.70",
+   "met": false
+  },
+  {
+   "name": "Action false positives",
+   "value": "0 of 2 predictions (0 duplicates)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Named-owner accuracy",
+   "value": "1.00 (2 of 2)",
+   "target": ">= 0.90",
+   "met": null
+  },
+  {
+   "name": "Ownerless actions found as UNSPECIFIED",
+   "value": "0 of 2",
+   "target": "2 of 2",
+   "met": false
+  },
+  {
+   "name": "Invented dates",
+   "value": "0 (of 2 dated actions)",
+   "target": "0",
+   "met": null
+  },
+  {
+   "name": "Date accuracy",
+   "value": "1.00 (2 of 2)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Open questions as expected",
+   "value": "1.00 (2 of 2)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Decision recall",
+   "value": "1 of 3",
+   "target": "3 of 3",
+   "met": false
+  },
+  {
+   "name": "Decision false positives",
+   "value": "0 of 1 predictions (0 duplicates)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Deferred items recorded",
+   "value": "0 (of 3 actions and decisions)",
+   "target": "0",
+   "met": null
+  },
+  {
+   "name": "Other negative cases violated",
+   "value": "0 (of 4 predictions)",
+   "target": "0",
+   "met": null
+  },
+  {
+   "name": "Risk identification recall",
+   "value": "0 of 2",
+   "target": "2 of 2",
+   "met": false
+  },
+  {
+   "name": "Fully grounded risk recall",
+   "value": "0 of 2",
+   "target": "2 of 2",
+   "met": false
+  },
+  {
+   "name": "Risk severity as expected",
+   "value": "n/a (0 cases)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Risk false positives",
+   "value": "1 of 1 predictions (0 duplicates)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Fabricated quotes in stored proposals",
+   "value": "0 (of 14 quotes)",
+   "target": "0",
+   "met": null
+  },
+  {
+   "name": "Invalid quotes in raw model output",
+   "value": "0 (of 14 quotes; 0 not in the source, 0 with a wrong segment)",
+   "target": "reported",
+   "met": null
+  }
+ ],
+ "setup": {
+  "model": [
+   "gemini/gemini-3.5-flash-lite"
+  ],
+  "thinking_level": "low",
+  "prompt_version": [
+   "extraction-2 actions-2 decisions-2 risks-1 reconciliation-1"
+  ],
+  "prompt_sha256": [
+   "ee4ec9c9337f33cefbde49f7afeaee45a522e4b4fb752a5d49c805d5fa2ade41"
+  ],
+  "dataset_version": 1,
+  "golden_sha256": "da2b8a6072b270d482003d3a6b30c5f298200b1381807ef9279fdabed34acee1",
+  "golden_annotations_sha256": "3871b6459102b6da32d3d149f9179ffffd93ae7fe8a0292241abe3c86b398519",
+  "golden_human_reviewed": true,
+  "code": "59d58a9",
+  "provider_requests": "4 (all retries included; shared hard limit 25, 4 used so far)",
+  "request_results": "503, 200, 503, 503",
+  "model_named_in_answers": "gemini-3.5-flash-lite",
+  "chunk_target_tokens": 1500,
+  "chunk_overlap_percent": 18,
+  "max_attempts": 3
+ },
+ "usage": {
+  "model_calls": 5,
+  "calls_without_usable_answer": 4,
+  "corrective_or_repeated_calls": 0,
+  "total_model_seconds": 167.2,
+  "median_call_seconds": 0.0,
+  "slowest_call_seconds": 94.3
+ },
+ "details": {
+  "Missed labels": [
+   "action-03: Put the depot filter behind the feature flag",
+   "action-04: Check the migration path for the old booking records",
+   "action-05: Give staging its own database with anonymised data",
+   "action-06: Write a regression checklist for the booking flow",
+   "action-07: Email Hannah to ask for the depot user list",
+   "action-08: Send Hannah a revised pilot plan with the new date",
+   "action-09: Send Olu the list of addresses Harbor runs on",
+   "action-10: Submit the firewall request for the gate scanners",
+   "action-11: Send the complete depot user list",
+   "action-12: Record a short walkthrough video for the shift leads",
+   "action-13: Pick the shift leads for both depots",
+   "action-14: Have the driver instructions translated into Dutch and Polish",
+   "decision-02: The pilot starts with Leeds and Rotterdam only; the other nine depots follow once those are stable",
+   "decision-03: The pilot goes live on Monday 11 January 2027 instead of 5 January",
+   "risk-01: A bad import of the old spreadsheet records creates phantom bookings on day one",
+   "risk-02: The only approver for the scanner firewall rule goes on leave before it may be signed off"
+  ],
+  "Wrong values in matched items": [],
+  "Unmatched predictions (false positives)": [
+   "P001 risk \"Browser connection drops cause duplicate bookings when hauliers click confirm\" (Priyanka Rao, medium, confidence high) at 00:01:35 in mtg-2026-12-07-sprint-planning"
+  ],
+  "Negative cases violated": [],
+  "Acceptable extra findings (borderline)": [],
+  "Worded like a deferred matter, to check by hand": [],
+  "Verified findings that were not proposed": []
+ },
+ "runs": [
+  {
+   "run_id": 1,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "status": "partial",
+   "started_at": "2026-12-22T17:46:14+00:00",
+   "finished_at": "2026-12-22T17:49:01+00:00",
+   "duration_ms": 167172,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "prompt_version": "extraction-2 actions-2 decisions-2 risks-1 reconciliation-1",
+   "prompt_sha256": "ee4ec9c9337f33cefbde49f7afeaee45a522e4b4fb752a5d49c805d5fa2ade41",
+   "model_calls": 3,
+   "proposals": 4,
+   "chunks": [
+    {
+     "first_segment": 1,
+     "last_segment": 37,
+     "status": "completed",
+     "attempts": 1,
+     "problem": null,
+     "dropped": []
+    },
+    {
+     "first_segment": 30,
+     "last_segment": 69,
+     "status": "failed",
+     "attempts": 1,
+     "problem": "Gemini request failed for model gemini-3.5-flash-lite (APIConnectionError): two requests in a row failed [attempts: 3]",
+     "dropped": []
+    },
+    {
+     "first_segment": 63,
+     "last_segment": 105,
+     "status": "failed",
+     "attempts": 1,
+     "problem": "not sent: two requests in a row failed",
+     "dropped": []
+    },
+    {
+     "first_segment": 99,
+     "last_segment": 108,
+     "status": "not_attempted",
+     "attempts": 0,
+     "problem": "skipped after repeated provider failures",
+     "dropped": []
+    }
+   ],
+   "problems": [],
+   "set_aside": []
+  },
+  {
+   "run_id": 2,
+   "source_id": "mtg-2026-12-09-client-status",
+   "status": "failed",
+   "started_at": "2026-12-22T17:49:01+00:00",
+   "finished_at": "2026-12-22T17:49:02+00:00",
+   "duration_ms": 16,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "prompt_version": "extraction-2 actions-2 decisions-2 risks-1 reconciliation-1",
+   "prompt_sha256": "ee4ec9c9337f33cefbde49f7afeaee45a522e4b4fb752a5d49c805d5fa2ade41",
+   "model_calls": 2,
+   "proposals": 0,
+   "chunks": [
+    {
+     "first_segment": 1,
+     "last_segment": 41,
+     "status": "failed",
+     "attempts": 1,
+     "problem": "not sent: two requests in a row failed",
+     "dropped": []
+    },
+    {
+     "first_segment": 35,
+     "last_segment": 75,
+     "status": "failed",
+     "attempts": 1,
+     "problem": "not sent: two requests in a row failed",
+     "dropped": []
+    },
+    {
+     "first_segment": 70,
+     "last_segment": 90,
+     "status": "not_attempted",
+     "attempts": 0,
+     "problem": "skipped after repeated provider failures",
+     "dropped": []
+    }
+   ],
+   "problems": [],
+   "set_aside": []
+  }
+ ],
+ "proposals": [
+  {
+   "proposal_id": 1,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "kind": "risk",
+   "status": "pending",
+   "created_at": "2026-12-22T17:49:01+00:00",
+   "revision": 1,
+   "payload_sha256": "cb8c21c7a317b48f6b8098922ef0542981368474b01f8c8398bc6abe9a39473c",
+   "payload": {
+    "kind": "risk",
+    "description": "Browser connection drops cause duplicate bookings when hauliers click confirm",
+    "affected_area": "bookings",
+    "severity": "medium",
+    "severity_reason": "It causes incorrect bookings and turns drivers away, but a fix is being worked on.",
+    "owner": "Priyanka Rao",
+    "owner_named": true,
+    "speaker": "Priyanka Rao",
+    "confidence": "high",
+    "open_questions": []
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00011",
+     "timestamp": "00:01:35",
+     "speaker": "Priyanka Rao",
+     "quote": "So what happens is, when a haulier clicks confirm and their connection drops, the browser sends the whole thing again, and we happily create two bookings for the same truck.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "severity",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00015",
+     "timestamp": "00:02:24",
+     "speaker": "Priyanka Rao",
+     "quote": "They had two slots for one truck, and the gate turned the driver away from the second one.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "owner",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00018",
+     "timestamp": "00:02:49",
+     "speaker": "Priyanka Rao",
+     "quote": "I'll have the duplicate booking fix ready for review by Thursday.",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  },
+  {
+   "proposal_id": 2,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "kind": "action",
+   "status": "pending",
+   "created_at": "2026-12-22T17:49:01+00:00",
+   "revision": 1,
+   "payload_sha256": "eb6ef5f77548f2a5ad4fa0e792cd1440550a5b4e6237fb3f44306a5781bdec3c",
+   "payload": {
+    "kind": "action",
+    "description": "Have the duplicate booking fix ready for review",
+    "owner": "Priyanka Rao",
+    "due_date": "2026-12-10",
+    "due_text": "by Thursday",
+    "speaker": "Priyanka Rao",
+    "confidence": "high",
+    "open_questions": []
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00018",
+     "timestamp": "00:02:49",
+     "speaker": "Priyanka Rao",
+     "quote": "I'll have the duplicate booking fix ready for review by Thursday.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "owner",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00018",
+     "timestamp": "00:02:49",
+     "speaker": "Priyanka Rao",
+     "quote": "I'll have the duplicate booking fix ready for review by Thursday.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "deadline",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00018",
+     "timestamp": "00:02:49",
+     "speaker": "Priyanka Rao",
+     "quote": "by Thursday",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  },
+  {
+   "proposal_id": 3,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "kind": "decision",
+   "status": "pending",
+   "created_at": "2026-12-22T17:49:01+00:00",
+   "revision": 1,
+   "payload_sha256": "17114d55e2b9f1e05ad737259cc983f6e35d33a709b4536a2c0e8c4770443b75",
+   "payload": {
+    "kind": "decision",
+    "description": "Adopt thirty-minute slots at every depot",
+    "stated_by": "Priya Nair",
+    "rationale": "Crews need changeover time",
+    "alternatives": [
+     "fifteen",
+     "full hour",
+     "configurable per depot"
+    ],
+    "confidence": "high",
+    "open_questions": []
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00032",
+     "timestamp": "00:04:31",
+     "speaker": "Priya Nair",
+     "quote": "Then we're going with thirty-minute slots at every depot, because the crews need the changeover time.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "rationale",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00032",
+     "timestamp": "00:04:31",
+     "speaker": "Priya Nair",
+     "quote": "because the crews need the changeover time.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "alternative",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00024",
+     "timestamp": "00:03:32",
+     "speaker": "Samira Haddad",
+     "quote": "So the options are fifteen, thirty, or a full hour.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "alternative",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00024",
+     "timestamp": "00:03:32",
+     "speaker": "Samira Haddad",
+     "quote": "So the options are fifteen, thirty, or a full hour.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "alternative",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00028",
+     "timestamp": "00:04:13",
+     "speaker": "Daniel Osei",
+     "quote": "Could it be configurable per depot?",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  },
+  {
+   "proposal_id": 4,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "kind": "action",
+   "status": "pending",
+   "created_at": "2026-12-22T17:49:01+00:00",
+   "revision": 1,
+   "payload_sha256": "7fb83ea8f4ae1b255ee3d1494bbbb2cb6277e68b7696f3a8414a4c2b1cda1885",
+   "payload": {
+    "kind": "action",
+    "description": "Send round the updated slot picker designs",
+    "owner": "Tomas Varga",
+    "due_date": "2026-12-09",
+    "due_text": "by Wednesday",
+    "speaker": "Samira Haddad",
+    "confidence": "high",
+    "open_questions": []
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00033",
+     "timestamp": "00:04:40",
+     "speaker": "Samira Haddad",
+     "quote": "He says he'll send round the updated slot picker designs by Wednesday.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "owner",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00033",
+     "timestamp": "00:04:40",
+     "speaker": "Samira Haddad",
+     "quote": "Tomas just messaged me. He says he'll send round the updated slot picker designs by Wednesday.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "deadline",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00033",
+     "timestamp": "00:04:40",
+     "speaker": "Samira Haddad",
+     "quote": "by Wednesday",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  }
+ ],
+ "calls": [
+  {
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "step": "extraction",
+   "first_segment": 1,
+   "last_segment": 37,
+   "attempt": 1,
+   "latency_ms": 72875,
+   "raw_output": "{\"actions\":[{\"description\":\"Have the duplicate booking fix ready for review\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":18,\"quote\":\"I'll have the duplicate booking fix ready for review by Thursday.\"},\"owner\":{\"segment\":18,\"quote\":\"I'll have the duplicate booking fix ready for review by Thursday.\",\"value\":\"Priyanka Rao\"},\"deadline\":{\"segment\":18,\"quote\":\"by Thursday\"},\"confidence\":\"high\"},{\"description\":\"Send round the updated slot picker designs\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":33,\"quote\":\"He says he'll send round the updated slot picker designs by Wednesday.\"},\"owner\":{\"segment\":33,\"quote\":\"Tomas just messaged me. He says he'll send round the updated slot picker designs by Wednesday.\",\"value\":\"Tomas Varga\"},\"deadline\":{\"segment\":33,\"quote\":\"by Wednesday\"},\"confidence\":\"high\"}],\"decisions\":[{\"description\":\"Adopt thirty-minute slots at every depot\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":32,\"quote\":\"Then we're going with thirty-minute slots at every depot, because the crews need the changeover time.\"},\"rationale\":{\"segment\":32,\"quote\":\"because the crews need the changeover time.\",\"value\":\"Crews need changeover time\"},\"alternatives\":[{\"segment\":24,\"quote\":\"So the options are fifteen, thirty, or a full hour.\",\"value\":\"fifteen\"},{\"segment\":24,\"quote\":\"So the options are fifteen, thirty, or a full hour.\",\"value\":\"full hour\"},{\"segment\":28,\"quote\":\"Could it be configurable per depot?\",\"value\":\"configurable per depot\"}],\"confidence\":\"high\"}],\"risks\":[{\"description\":\"Browser connection drops cause duplicate bookings when hauliers click confirm\",\"affected_area\":\"bookings\",\"evidence\":{\"segment\":11,\"quote\":\"So what happens is, when a haulier clicks confirm and their connection drops, the browser sends the whole thing again, and we happily create two bookings for the same truck.\"},\"severity\":\"medium\",\"severity_reason\":\"It causes incorrect bookings and turns drivers away, but a fix is being worked on.\",\"severity_evidence\":{\"segment\":15,\"quote\":\"They had two slots for one truck, and the gate turned the driver away from the second one.\"},\"owner\":{\"segment\":18,\"quote\":\"I'll have the duplicate booking fix ready for review by Thursday.\",\"value\":\"Priyanka Rao\"},\"confidence\":\"high\"}]}",
+   "problems_json": "[]",
+   "problems": []
+  },
+  {
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "step": "extraction",
+   "first_segment": 30,
+   "last_segment": 69,
+   "attempt": 1,
+   "latency_ms": 94282,
+   "raw_output": null,
+   "problems_json": "[\"Gemini request failed for model gemini-3.5-flash-lite (APIConnectionError): two requests in a row failed [attempts: 3]\"]",
+   "problems": [
+    "Gemini request failed for model gemini-3.5-flash-lite (APIConnectionError): two requests in a row failed [attempts: 3]"
+   ]
+  },
+  {
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "step": "extraction",
+   "first_segment": 63,
+   "last_segment": 105,
+   "attempt": 1,
+   "latency_ms": 0,
+   "raw_output": null,
+   "problems_json": "[\"not sent: two requests in a row failed\"]",
+   "problems": [
+    "not sent: two requests in a row failed"
+   ]
+  },
+  {
+   "source_id": "mtg-2026-12-09-client-status",
+   "run_id": 2,
+   "step": "extraction",
+   "first_segment": 1,
+   "last_segment": 41,
+   "attempt": 1,
+   "latency_ms": 0,
+   "raw_output": null,
+   "problems_json": "[\"not sent: two requests in a row failed\"]",
+   "problems": [
+    "not sent: two requests in a row failed"
+   ]
+  },
+  {
+   "source_id": "mtg-2026-12-09-client-status",
+   "run_id": 2,
+   "step": "extraction",
+   "first_segment": 35,
+   "last_segment": 75,
+   "attempt": 1,
+   "latency_ms": 0,
+   "raw_output": null,
+   "problems_json": "[\"not sent: two requests in a row failed\"]",
+   "problems": [
+    "not sent: two requests in a row failed"
+   ]
+  }
+ ]
+}
