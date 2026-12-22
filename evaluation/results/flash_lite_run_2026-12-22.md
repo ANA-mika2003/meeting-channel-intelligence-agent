@@ -4,7 +4,10 @@ One model for all suites, in one new database: chat classification (M9), then qu
 The model was set with `GEMINI_MODEL=gemini-3.5-flash-lite` for this run only. The default model, prompts, labels and code are
 unchanged.
 
-**M9 and M8 are complete. Extraction is incomplete:** the run stopped by its own rule after two failed requests in a row.
+**All three are complete.** The first session finished M9 and M8 and stopped in the extraction, by its own rule after two failed
+requests in a row. A [second session](#second-session-the-rest-of-the-extraction) 31 minutes later processed the missing parts.
+
+## First session
 
 | Item | Value |
 |---|---|
@@ -15,7 +18,7 @@ unchanged.
 | Latency of an answered request | 1.3 to 10.5 s, median 5.4 s |
 | Quota | No quota error. The project owner's dashboard shows 500 requests a day and 15 a minute |
 
-## Workbook targets
+### Workbook targets after the first session
 
 | Capability | Coverage | Workbook target | Result | Met |
 |---|---|---|---|---|
@@ -28,7 +31,7 @@ unchanged.
 | M4 | 3 of 7 parts | 3 of 3 decisions, deferral not recorded | 2 of 3, deferral set aside | no, incomplete |
 | M5 | 3 of 7 parts | 2 of 2 risks | 1 of 2 | no, incomplete |
 
-## What went wrong
+### What went wrong
 
 - **M8, citations:** all six outcomes agree with the labels, and all 9 citations are literal. But the answers cite only 6 of the
   8 passages that the labels ask for. Two of the three cross-source questions cite one source instead of two. For the
@@ -43,9 +46,53 @@ In the processed parts there were no other false positives, no fabricated quotes
 owners. No part of the client status call was processed. The last part of the sprint planning is missing too, and so is
 the comparison of repeated items.
 
+## Second session: the rest of the extraction
+
+The same database, model, settings, prompts and labels. Only files outside the application had changed since the first session.
+Finished parts were not sent again.
+
+| Item | Value |
+|---|---|
+| Time | 17:15 to 17:17 UTC |
+| Requests | 7 of at most 7: 5 answered, 2 refused with HTTP 503. Both sessions together: 25 of 25, 19 answered |
+| Coverage | 7 of 7 transcript parts |
+| Not done | The last request, which compares the findings of the client status call with each other, was refused |
+
+| Capability, [report](extraction_flash_lite_resumed.md) | Workbook target | Result | Met |
+|---|---|---|---|
+| M3 | Action recall at least 0.70 | 0.93 (13 of 14) | yes |
+| M3 | No fabricated quote | 0 of 77 | yes |
+| M3 | Ownerless actions as `UNSPECIFIED`, 2 of 2 | 1 of 2 | **no** |
+| M4 | 3 of 3 decisions, deferral not recorded | 3 of 3, deferral set aside twice | yes |
+| M5 | 2 of 2 risks, severity defensible from the quote | 2 of 2 | yes, see below |
+
+All 12 named owners are right and no date was invented. What went wrong:
+
+- **Missed ownerless action:** "the driver instructions still have to be translated" was not extracted at all. The model reported
+  the language problem behind it as a risk instead. The other ownerless action was found only through the closing recap,
+  because its first mention was again treated as a mere proposal.
+- **Repeats:** 6 of the 28 proposals repeat another one: 5 from the client status call, whose comparison was refused, and one decision
+  that was made in the other meeting. The reviewer would have to reject them.
+- **Severity:** the firewall risk was reported twice. The report pairs the label with the version that quotes only the leave and
+  calls it `medium`, and counts the version with the expected severity and the full quote as the repeat.
+- **One deadline** was left open: "tomorrow, as soon as that lands" was taken as conditional.
+- **Vague action:** "Handle the old records" is an unlabelled extra.
+
+### Review of the unlabelled risks
+
+Read against the transcript by the AI assistant, not by a person. The labels are unchanged, so both still count as unmatched.
+
+| Risk | Assessment |
+|---|---|
+| The browser sends a booking twice when the connection drops | Plausible. A real defect with a stated consequence: a driver was turned away. It was not fixed yet, but its repair is already an action |
+| Many drivers do not read English | Plausible. A stated obstacle with a consequence. It belongs to the translation action that was missed |
+
+Neither is invented: both have literal quotes. They are extra work for the reviewer rather than errors of fact.
+
 ## What this does not show
 
 - The samples are small: 20 labelled messages and 6 questions. A perfect figure here is no promise for other data.
+- The extraction took two sessions, and only one model run exists. Another run could give other results.
 - The default model, `gemini-3.8-flash`, has no complete result for any of these capabilities.
 - The reports say that the labels are not reviewed by a person. The project owner reviewed and accepted them on the same day,
   before this run. The labels file will say so after the evaluations.
@@ -72,3 +119,10 @@ the comparison of repeated items.
 | 16 | extraction | 16:43:09 | HTTP 200 | 6.3 |
 | 17 | extraction | 16:43:22 | HTTP 503 | 1.9 |
 | 18 | extraction | 16:44:24 | HTTP 503 | 2.1 |
+| 19 | extraction | 17:15:05 | HTTP 503 | 3.0 |
+| 20 | extraction | 17:16:08 | HTTP 200 | 5.8 |
+| 21 | extraction | 17:16:14 | HTTP 200 | 3.1 |
+| 22 | extraction | 17:16:27 | HTTP 200 | 3.2 |
+| 23 | extraction | 17:16:40 | HTTP 200 | 4.0 |
+| 24 | extraction | 17:16:53 | HTTP 200 | 2.8 |
+| 25 | extraction | 17:17:06 | HTTP 503 | 1.3 |
