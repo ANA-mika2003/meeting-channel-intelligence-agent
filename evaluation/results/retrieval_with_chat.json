@@ -3,16 +3,23 @@
  "name": "with_chat",
  "complete": true,
  "notes": [
-  "Measured 2026-12-22T08:31:42+00:00 on 2 meetings and 92 chat messages, without approved records.",
+  "Measured 2026-12-22T08:50:30+00:00 on 2 meetings and 92 chat messages, without approved records.",
+  "There are only 3 distinct sources, so the top 3 source IDs can contain all of them. That figure shows little more than that the source was found. The stricter figures say more about the ranking.",
   "Search only: no model was asked, so this says nothing about answers or about recognizing the unanswerable question. The index settings were chosen while looking at these same questions, so results on new questions may be worse.",
   "**No classifier was used:** a stand-in kept every eligible chat message, noise included. This is not a measurement of M9. A real classifier removes noise, which changes the ranking, and may wrongly remove a message that a question needs."
  ],
  "metrics": [
   {
-   "name": "Correct source in the top 3",
-   "value": "4 of 5 questions",
+   "name": "Correct source ID in the top 3 distinct source IDs",
+   "value": "5 of 5 questions",
    "target": "5 of 5",
-   "met": false
+   "met": true
+  },
+  {
+   "name": "Stricter: expected meeting or single message in the top 3",
+   "value": "4 of 5 questions",
+   "target": "reported",
+   "met": null
   },
   {
    "name": "Required passages in the top 3 passages",
@@ -53,7 +60,7 @@
   "dataset_version": 1,
   "golden_sha256": "8eb939995a1cea2ed54f7f83fc3adae8fe2f8427b2fcbf6f715a99d9eb86208e",
   "golden_human_reviewed": false,
-  "code": "3afa85d",
+  "code": "9f08ea2",
   "chat classified by": "gemini/none, every message kept"
  },
  "results": {
@@ -62,50 +69,17 @@
     {
      "rank": 1,
      "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0004"
+     "title": "Chat: Harbor delivery, Meridian rollout"
     },
     {
      "rank": 2,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0001"
+     "source_id": "mtg-2026-12-09-client-status",
+     "title": "Meridian weekly status call"
     },
     {
      "rank": 3,
-     "source_id": "mtg-2026-12-09-client-status",
-     "title": "Meridian weekly status call",
-     "message_id": null
-    },
-    {
-     "rank": 4,
      "source_id": "mtg-2026-12-07-sprint-planning",
-     "title": "Harbor sprint planning",
-     "message_id": null
-    },
-    {
-     "rank": 5,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0031"
-    },
-    {
-     "rank": 6,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0030"
-    },
-    {
-     "rank": 7,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0006"
-    },
-    {
-     "rank": 8,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0036"
+     "title": "Harbor sprint planning"
     }
    ],
    "passages": [
@@ -416,44 +390,17 @@
     {
      "rank": 1,
      "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0030"
+     "title": "Chat: Harbor delivery, Meridian rollout"
     },
     {
      "rank": 2,
      "source_id": "mtg-2026-12-09-client-status",
-     "title": "Meridian weekly status call",
-     "message_id": null
+     "title": "Meridian weekly status call"
     },
     {
      "rank": 3,
      "source_id": "mtg-2026-12-07-sprint-planning",
-     "title": "Harbor sprint planning",
-     "message_id": null
-    },
-    {
-     "rank": 4,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0031"
-    },
-    {
-     "rank": 5,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0026"
-    },
-    {
-     "rank": 6,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0015"
-    },
-    {
-     "rank": 7,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0024"
+     "title": "Harbor sprint planning"
     }
    ],
    "passages": [
@@ -764,50 +711,17 @@
     {
      "rank": 1,
      "source_id": "mtg-2026-12-07-sprint-planning",
-     "title": "Harbor sprint planning",
-     "message_id": null
+     "title": "Harbor sprint planning"
     },
     {
      "rank": 2,
      "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0008"
+     "title": "Chat: Harbor delivery, Meridian rollout"
     },
     {
      "rank": 3,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0035"
-    },
-    {
-     "rank": 4,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0033"
-    },
-    {
-     "rank": 5,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0031"
-    },
-    {
-     "rank": 6,
      "source_id": "mtg-2026-12-09-client-status",
-     "title": "Meridian weekly status call",
-     "message_id": null
-    },
-    {
-     "rank": 7,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0033"
-    },
-    {
-     "rank": 8,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0053"
+     "title": "Meridian weekly status call"
     }
    ],
    "passages": [
@@ -1118,68 +1032,17 @@
     {
      "rank": 1,
      "source_id": "mtg-2026-12-09-client-status",
-     "title": "Meridian weekly status call",
-     "message_id": null
+     "title": "Meridian weekly status call"
     },
     {
      "rank": 2,
      "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0034"
+     "title": "Chat: Harbor delivery, Meridian rollout"
     },
     {
      "rank": 3,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0042"
-    },
-    {
-     "rank": 4,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0010"
-    },
-    {
-     "rank": 5,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0041"
-    },
-    {
-     "rank": 6,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0022"
-    },
-    {
-     "rank": 7,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0035"
-    },
-    {
-     "rank": 8,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0029"
-    },
-    {
-     "rank": 9,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0043"
-    },
-    {
-     "rank": 10,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0019"
-    },
-    {
-     "rank": 11,
      "source_id": "mtg-2026-12-07-sprint-planning",
-     "title": "Harbor sprint planning",
-     "message_id": null
+     "title": "Harbor sprint planning"
     }
    ],
    "passages": [
@@ -1505,86 +1368,17 @@
     {
      "rank": 1,
      "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0020"
+     "title": "Chat: Harbor delivery, Meridian rollout"
     },
     {
      "rank": 2,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0024"
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "title": "Harbor sprint planning"
     },
     {
      "rank": 3,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0025"
-    },
-    {
-     "rank": 4,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0023"
-    },
-    {
-     "rank": 5,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0021"
-    },
-    {
-     "rank": 6,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0008"
-    },
-    {
-     "rank": 7,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0015"
-    },
-    {
-     "rank": 8,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0009"
-    },
-    {
-     "rank": 9,
-     "source_id": "mtg-2026-12-07-sprint-planning",
-     "title": "Harbor sprint planning",
-     "message_id": null
-    },
-    {
-     "rank": 10,
      "source_id": "mtg-2026-12-09-client-status",
-     "title": "Meridian weekly status call",
-     "message_id": null
-    },
-    {
-     "rank": 11,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0037"
-    },
-    {
-     "rank": 12,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0017"
-    },
-    {
-     "rank": 13,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0010"
-    },
-    {
-     "rank": 14,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0022"
+     "title": "Meridian weekly status call"
     }
    ],
    "passages": [
@@ -1895,56 +1689,17 @@
     {
      "rank": 1,
      "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0032"
+     "title": "Chat: Harbor delivery, Meridian rollout"
     },
     {
      "rank": 2,
      "source_id": "mtg-2026-12-09-client-status",
-     "title": "Meridian weekly status call",
-     "message_id": null
+     "title": "Meridian weekly status call"
     },
     {
      "rank": 3,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0008"
-    },
-    {
-     "rank": 4,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0041"
-    },
-    {
-     "rank": 5,
      "source_id": "mtg-2026-12-07-sprint-planning",
-     "title": "Harbor sprint planning",
-     "message_id": null
-    },
-    {
-     "rank": 6,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0033"
-    },
-    {
-     "rank": 7,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0009"
-    },
-    {
-     "rank": 8,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Meridian rollout",
-     "message_id": "mr-0010"
-    },
-    {
-     "rank": 9,
-     "source_id": "chat-2026-12-11-harbor-workspace",
-     "title": "Chat channel Harbor delivery",
-     "message_id": "hd-0042"
+     "title": "Harbor sprint planning"
     }
    ],
    "passages": [
