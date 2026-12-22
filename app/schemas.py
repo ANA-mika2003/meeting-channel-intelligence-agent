@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 from zoneinfo import ZoneInfo
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -254,3 +254,80 @@ class RiskPayload(StrictModel):
 
 
 Payload = Annotated[ActionPayload | DecisionPayload | RiskPayload, Field(discriminator="kind")]
+
+
+class RunStatus(StrEnum):
+    """How an extraction ended. Only ``empty`` means that the source contains nothing to propose."""
+
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"  # every chunk was processed and nothing was dropped
+    EMPTY = "empty"  # as above, but nothing was found
+    PARTIAL = "partial"  # some chunks, items or comparisons failed; valid proposals are stored
+    FAILED = "failed"  # no chunk could be processed
+
+
+class EvidenceRecord(BaseModel):
+    """A verified quote. Speaker and time come from the stored segment."""
+
+    field: str
+    segment_id: str
+    timestamp: str
+    speaker: str
+    quote: str
+
+
+class SetAsideFinding(BaseModel):
+    """A verified finding that is not proposed, such as a decision that was put off."""
+
+    reason: str
+    payload: Payload
+    evidence: list[EvidenceRecord]
+
+
+class ExtractionRun(BaseModel):
+    """The outcome of processing one source."""
+
+    run_id: int
+    source_id: str
+    status: RunStatus
+    started_at: str
+    finished_at: str | None
+    duration_ms: int | None
+    model: str
+    prompt_version: str
+    prompt_sha256: str
+    model_calls: int
+    proposals: int
+    chunks: list[ChunkReport]
+    problems: list[str]
+    set_aside: list[SetAsideFinding]
+
+
+class MeetingUploadResult(IngestionResult):
+    """Ingestion outcome plus, for a new source, what extraction did with it."""
+
+    extraction: ExtractionRun | None = None
+    extraction_problem: str | None = None
+
+
+class Proposal(BaseModel):
+    """A pending proposal with its current values and the evidence for them."""
+
+    proposal_id: int
+    source_id: str
+    run_id: int
+    kind: str
+    status: str
+    created_at: str
+    revision: int
+    payload_sha256: str
+    payload: Payload
+    evidence: list[EvidenceRecord]
+
+
+class ProposalDetail(Proposal):
+    """A proposal together with where it came from."""
+
+    model: str
+    prompt_version: str
+    original_output: list[dict[str, Any]]

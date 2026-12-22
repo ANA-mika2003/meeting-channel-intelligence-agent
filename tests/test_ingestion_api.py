@@ -47,7 +47,10 @@ def test_upload_then_inspect_source_segments_and_audit_trail(client: TestClient)
         "outcome": "accepted",
         "reason": "stored",
         "segment_count": 2,
+        "extraction": None,
+        "extraction_problem": response.json()["extraction_problem"],
     }
+    assert "GEMINI_API_KEY is not set" in response.json()["extraction_problem"]
     [source] = client.get("/sources").json()["items"]
     assert (source["source_id"], source["segment_count"]) == ("garden-club-01", 2)
     page = client.get("/sources/garden-club-01/segments", params={"limit": 1}).json()

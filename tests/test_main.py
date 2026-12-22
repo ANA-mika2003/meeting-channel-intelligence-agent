@@ -29,6 +29,9 @@ def test_openapi_documents_only_implemented_endpoints(client: TestClient) -> Non
         "/sources/meetings": {"post"},
         "/sources/{source_id}/segments": {"get"},
         "/ingestion-attempts": {"get"},
+        "/sources/{source_id}/extraction": {"get", "post"},
+        "/proposals": {"get"},
+        "/proposals/{proposal_id}": {"get"},
     }
     assert client.get("/docs").status_code == 200
 

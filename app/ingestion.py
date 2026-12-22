@@ -339,7 +339,7 @@ def list_segments(
         ):
             return None
     items = [
-        Segment.model_validate(dict(row) | {"timestamp": _format_offset(row["start_seconds"])})
+        Segment.model_validate(dict(row) | {"timestamp": format_offset(row["start_seconds"])})
         for row in rows[:limit]
     ]
     return Page(items=items, next_cursor=items[-1].ordinal if len(rows) > limit else None)
@@ -359,5 +359,6 @@ def list_attempts(
     return Page(items=items, next_cursor=items[-1].attempt_id if len(rows) > limit else None)
 
 
-def _format_offset(seconds: int) -> str:
+def format_offset(seconds: int) -> str:
+    """Return an offset from the start of a meeting as HH:MM:SS."""
     return f"{seconds // 3600:02}:{seconds // 60 % 60:02}:{seconds % 60:02}"

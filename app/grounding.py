@@ -73,6 +73,17 @@ class Candidate(NamedTuple):
     def main(self) -> Evidence:
         return self.evidence[0]
 
+    @classmethod
+    def stored(
+        cls,
+        proposal_id: int,
+        payload: ActionPayload | DecisionPayload | RiskPayload,
+        evidence: Iterable[tuple[str, Segment, str]],
+    ) -> "Candidate":
+        """Rebuild a stored proposal, so that new findings can be compared with it."""
+        verified = tuple(Evidence(*entry) for entry in evidence)
+        return cls(payload, "confirmed", verified, (), proposal_id)
+
 
 class Checked(NamedTuple):
     """Result of checking one item.
@@ -91,7 +102,7 @@ class Checked(NamedTuple):
         return type(self.item).__name__, self.item.evidence.segment, self.item.evidence.quote
 
 
-def _content_words(text: str) -> set[str]:
+def content_words(text: str) -> set[str]:
     """Return the first five letters of every meaningful word, as a simple form of stemming."""
     words = re.findall(r"[^\W_]{4,}", text.casefold())
     return {word[:5] for word in words if word not in STOP_WORDS}
@@ -230,13 +241,13 @@ class EvidenceChecker:
         found = self._quote("evidence", item.evidence, problems)
         if found is None:
             return None
-        topic = _content_words(item.description)
-        if topic & _content_words(found.quote):
+        topic = content_words(item.description)
+        if topic & content_words(found.quote):
             return found
         problems.append(
             "evidence: the quote shares no word with the description; quote the words that state it"
         )
-        return found if topic & _content_words(found.segment.text) else None
+        return found if topic & content_words(found.segment.text) else None
 
     def _owner(
         self, claim: ModelStatement | None, problems: list[str]
@@ -314,7 +325,7 @@ def add_open_questions[PayloadT: ActionPayload | DecisionPayload | RiskPayload](
 
 
 def _is_similar(first: str, second: str) -> bool:
-    a, b = _content_words(first), _content_words(second)
+    a, b = content_words(first), content_words(second)
     return bool(a and b) and len(a & b) / min(len(a), len(b)) >= SAMENESS
 
 
@@ -368,6 +379,7 @@ def merge(first: Candidate, second: Candidate) -> Candidate | None:
         payload=add_open_questions(a.model_copy(update=changes), extra),
         evidence=tuple(dict.fromkeys(first.evidence + second.evidence)),
         originals=first.originals + second.originals,
+        proposal_id=first.proposal_id or second.proposal_id,
     )
 
 
