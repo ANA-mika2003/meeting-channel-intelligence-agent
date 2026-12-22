@@ -1,0 +1,766 @@
+{
+ "name": "baseline",
+ "measured_at": "2026-12-22T08:04:24+00:00",
+ "complete": false,
+ "metrics": [
+  {
+   "name": "Action recall",
+   "value": "0.21 (3 of 14)",
+   "target": ">= 0.70",
+   "met": false
+  },
+  {
+   "name": "Action false positives",
+   "value": "0 of 3 predictions (0 duplicates)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Named-owner accuracy",
+   "value": "1.00 (3 of 3)",
+   "target": ">= 0.90",
+   "met": true
+  },
+  {
+   "name": "Ownerless actions found as UNSPECIFIED",
+   "value": "0 of 2",
+   "target": "2 of 2",
+   "met": false
+  },
+  {
+   "name": "Invented dates",
+   "value": "0 (of 3 dated actions)",
+   "target": "0",
+   "met": true
+  },
+  {
+   "name": "Date accuracy",
+   "value": "1.00 (3 of 3)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Open questions as expected",
+   "value": "1.00 (3 of 3)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Decision recall",
+   "value": "2 of 3",
+   "target": "3 of 3",
+   "met": false
+  },
+  {
+   "name": "Decision false positives",
+   "value": "0 of 2 predictions (0 duplicates)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Deferred proposal approved",
+   "value": "0 (of 5 actions and decisions)",
+   "target": "0",
+   "met": true
+  },
+  {
+   "name": "Other negative cases violated",
+   "value": "0 (of 6 predictions)",
+   "target": "0",
+   "met": true
+  },
+  {
+   "name": "Risk recall",
+   "value": "1 of 2",
+   "target": "2 of 2",
+   "met": false
+  },
+  {
+   "name": "Risk severity as expected",
+   "value": "1.00 (1 of 1)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Risk false positives",
+   "value": "0 of 1 predictions (0 duplicates)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Fabricated quotes in stored proposals",
+   "value": "0 (of 21 quotes)",
+   "target": "0",
+   "met": true
+  },
+  {
+   "name": "Invalid quotes in raw model output",
+   "value": "0 (of 21 quotes; 0 not in the source, 0 with a wrong segment)",
+   "target": "reported",
+   "met": null
+  }
+ ],
+ "setup": {
+  "model": [
+   "gemini/gemini-3.8-flash"
+  ],
+  "thinking_level": "low",
+  "prompt_version": [
+   "extraction-1 actions-1 decisions-1 risks-1 reconciliation-1"
+  ],
+  "prompt_sha256": [
+   "eef4f1ef96e607ea2ccd046c8d0cace0481cb1df37175b698cf21ea404d642b2"
+  ],
+  "dataset_version": 1,
+  "golden_sha256": "8eb939995a1cea2ed54f7f83fc3adae8fe2f8427b2fcbf6f715a99d9eb86208e",
+  "golden_human_reviewed": false,
+  "code": "d0c2bc0",
+  "chunk_target_tokens": 1500,
+  "chunk_overlap_percent": 18,
+  "max_attempts": 3
+ },
+ "usage": {
+  "model_calls": 10,
+  "calls_without_usable_answer": 8,
+  "corrective_or_repeated_calls": 0,
+  "total_model_seconds": 655.0,
+  "median_call_seconds": 39.0,
+  "slowest_call_seconds": 149.4
+ },
+ "details": {
+  "Missed labels": [
+   "action-03: Put the depot filter behind the feature flag",
+   "action-04: Check the migration path for the old booking records",
+   "action-05: Give staging its own database with anonymised data",
+   "action-06: Write a regression checklist for the booking flow",
+   "action-07: Email Hannah to ask for the depot user list",
+   "action-09: Send Olu the list of addresses Harbor runs on",
+   "action-10: Submit the firewall request for the gate scanners",
+   "action-11: Send the complete depot user list",
+   "action-12: Record a short walkthrough video for the shift leads",
+   "action-13: Pick the shift leads for both depots",
+   "action-14: Have the driver instructions translated into Dutch and Polish",
+   "decision-02: The pilot starts with Leeds and Rotterdam only; the other nine depots follow once those are stable",
+   "risk-01: A bad import of the old spreadsheet records creates phantom bookings on day one"
+  ],
+  "Wrong values in matched items": [],
+  "Unmatched predictions (false positives)": [],
+  "Negative cases violated": [],
+  "Acceptable extra findings (borderline)": [],
+  "Verified findings that were not proposed": []
+ },
+ "runs": [
+  {
+   "run_id": 1,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "status": "failed",
+   "started_at": "2026-12-22T07:15:07+00:00",
+   "finished_at": "2026-12-22T07:18:12+00:00",
+   "duration_ms": 184907,
+   "model": "gemini/gemini-3.8-flash",
+   "prompt_version": "extraction-1 actions-1 decisions-1 risks-1 reconciliation-1",
+   "prompt_sha256": "eef4f1ef96e607ea2ccd046c8d0cace0481cb1df37175b698cf21ea404d642b2",
+   "model_calls": 2,
+   "proposals": 0,
+   "chunks": [
+    {
+     "first_segment": 1,
+     "last_segment": 37,
+     "status": "failed",
+     "attempts": 1,
+     "problem": "Gemini request failed for model gemini-3.8-flash (HTTP 503): Error code: 503 - {'error': {'message': 'gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.', 'code': 'service_unavailable'}} [attempts: 3]",
+     "dropped": []
+    },
+    {
+     "first_segment": 30,
+     "last_segment": 69,
+     "status": "failed",
+     "attempts": 1,
+     "problem": "Gemini request failed for model gemini-3.8-flash (HTTP 429): Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-3.8-flash (limit: 20 requests per day on Free Tier). Please retry in 41m54s or upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}} [the provider asked to wait 2514 s, more than the 30 s limit; try again later]",
+     "dropped": []
+    },
+    {
+     "first_segment": 63,
+     "last_segment": 105,
+     "status": "not_attempted",
+     "attempts": 0,
+     "problem": "skipped after repeated provider failures",
+     "dropped": []
+    },
+    {
+     "first_segment": 99,
+     "last_segment": 108,
+     "status": "not_attempted",
+     "attempts": 0,
+     "problem": "skipped after repeated provider failures",
+     "dropped": []
+    }
+   ],
+   "problems": [],
+   "set_aside": []
+  },
+  {
+   "run_id": 3,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "status": "partial",
+   "started_at": "2026-12-22T08:04:24+00:00",
+   "finished_at": "2026-12-22T08:06:17+00:00",
+   "duration_ms": 112906,
+   "model": "gemini/gemini-3.8-flash",
+   "prompt_version": "extraction-1 actions-1 decisions-1 risks-1 reconciliation-1",
+   "prompt_sha256": "eef4f1ef96e607ea2ccd046c8d0cace0481cb1df37175b698cf21ea404d642b2",
+   "model_calls": 3,
+   "proposals": 3,
+   "chunks": [
+    {
+     "first_segment": 1,
+     "last_segment": 37,
+     "status": "completed",
+     "attempts": 1,
+     "problem": null,
+     "dropped": []
+    },
+    {
+     "first_segment": 30,
+     "last_segment": 69,
+     "status": "failed",
+     "attempts": 1,
+     "problem": "Gemini request failed for model gemini-3.8-flash (HTTP 503): Error code: 503 - {'error': {'message': 'gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.', 'code': 'service_unavailable'}} [attempts: 2]",
+     "dropped": []
+    },
+    {
+     "first_segment": 63,
+     "last_segment": 105,
+     "status": "failed",
+     "attempts": 1,
+     "problem": "Gemini request failed for model gemini-3.8-flash (HTTP 503): Error code: 503 - {'error': {'message': 'gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.', 'code': 'service_unavailable'}} [attempts: 2]",
+     "dropped": []
+    },
+    {
+     "first_segment": 99,
+     "last_segment": 108,
+     "status": "not_attempted",
+     "attempts": 0,
+     "problem": "skipped after repeated provider failures",
+     "dropped": []
+    }
+   ],
+   "problems": [],
+   "set_aside": []
+  },
+  {
+   "run_id": 2,
+   "source_id": "mtg-2026-12-09-client-status",
+   "status": "failed",
+   "started_at": "2026-12-22T07:18:12+00:00",
+   "finished_at": "2026-12-22T07:18:26+00:00",
+   "duration_ms": 13656,
+   "model": "gemini/gemini-3.8-flash",
+   "prompt_version": "extraction-1 actions-1 decisions-1 risks-1 reconciliation-1",
+   "prompt_sha256": "eef4f1ef96e607ea2ccd046c8d0cace0481cb1df37175b698cf21ea404d642b2",
+   "model_calls": 2,
+   "proposals": 0,
+   "chunks": [
+    {
+     "first_segment": 1,
+     "last_segment": 41,
+     "status": "failed",
+     "attempts": 1,
+     "problem": "Gemini request failed for model gemini-3.8-flash (HTTP 429): Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-3.8-flash (limit: 20 requests per day on Free Tier). Please retry in 41m41s or upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}} [the provider asked to wait 2501 s, more than the 30 s limit; try again later]",
+     "dropped": []
+    },
+    {
+     "first_segment": 35,
+     "last_segment": 75,
+     "status": "failed",
+     "attempts": 1,
+     "problem": "Gemini request failed for model gemini-3.8-flash (HTTP 429): Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-3.8-flash (limit: 20 requests per day on Free Tier). Please retry in 41m41s or upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}} [the provider asked to wait 2501 s, more than the 30 s limit; try again later]",
+     "dropped": []
+    },
+    {
+     "first_segment": 70,
+     "last_segment": 90,
+     "status": "not_attempted",
+     "attempts": 0,
+     "problem": "skipped after repeated provider failures",
+     "dropped": []
+    }
+   ],
+   "problems": [],
+   "set_aside": []
+  },
+  {
+   "run_id": 4,
+   "source_id": "mtg-2026-12-09-client-status",
+   "status": "partial",
+   "started_at": "2026-12-22T08:06:17+00:00",
+   "finished_at": "2026-12-22T08:12:01+00:00",
+   "duration_ms": 343562,
+   "model": "gemini/gemini-3.8-flash",
+   "prompt_version": "extraction-1 actions-1 decisions-1 risks-1 reconciliation-1",
+   "prompt_sha256": "eef4f1ef96e607ea2ccd046c8d0cace0481cb1df37175b698cf21ea404d642b2",
+   "model_calls": 3,
+   "proposals": 3,
+   "chunks": [
+    {
+     "first_segment": 1,
+     "last_segment": 41,
+     "status": "completed",
+     "attempts": 1,
+     "problem": null,
+     "dropped": []
+    },
+    {
+     "first_segment": 35,
+     "last_segment": 75,
+     "status": "failed",
+     "attempts": 1,
+     "problem": "Gemini request failed for model gemini-3.8-flash (HTTP 503): Error code: 503 - {'error': {'message': 'gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.', 'code': 'service_unavailable'}} [attempts: 2]",
+     "dropped": []
+    },
+    {
+     "first_segment": 70,
+     "last_segment": 90,
+     "status": "failed",
+     "attempts": 1,
+     "problem": "Gemini request failed for model gemini-3.8-flash (HTTP 503): Error code: 503 - {'error': {'message': 'gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.', 'code': 'service_unavailable'}} [attempts: 2]",
+     "dropped": []
+    }
+   ],
+   "problems": [],
+   "set_aside": []
+  }
+ ],
+ "proposals": [
+  {
+   "proposal_id": 1,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 3,
+   "kind": "action",
+   "status": "pending",
+   "created_at": "2026-12-22T08:06:17+00:00",
+   "revision": 1,
+   "payload_sha256": "eb6ef5f77548f2a5ad4fa0e792cd1440550a5b4e6237fb3f44306a5781bdec3c",
+   "payload": {
+    "kind": "action",
+    "description": "Have the duplicate booking fix ready for review",
+    "owner": "Priyanka Rao",
+    "due_date": "2026-12-10",
+    "due_text": "by Thursday",
+    "speaker": "Priyanka Rao",
+    "confidence": "high",
+    "open_questions": []
+   },
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00018",
+     "timestamp": "00:02:49",
+     "speaker": "Priyanka Rao",
+     "quote": "I'll have the duplicate booking fix ready for review by Thursday."
+    },
+    {
+     "field": "owner",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00018",
+     "timestamp": "00:02:49",
+     "speaker": "Priyanka Rao",
+     "quote": "I'll have the duplicate booking fix ready for review by Thursday."
+    },
+    {
+     "field": "deadline",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00018",
+     "timestamp": "00:02:49",
+     "speaker": "Priyanka Rao",
+     "quote": "by Thursday"
+    }
+   ]
+  },
+  {
+   "proposal_id": 2,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 3,
+   "kind": "decision",
+   "status": "pending",
+   "created_at": "2026-12-22T08:06:17+00:00",
+   "revision": 1,
+   "payload_sha256": "5c5d7b05c6399ce2343ed41d0455545420331616e9c125c8d6efd545cb05f59e",
+   "payload": {
+    "kind": "decision",
+    "description": "Use thirty-minute slots at every depot",
+    "stated_by": "Priya Nair",
+    "rationale": "Dock crews need changeover time between trucks.",
+    "alternatives": [
+     "Fifteen-minute slots",
+     "One-hour slots",
+     "Configurable slot length per depot"
+    ],
+    "confidence": "high",
+    "open_questions": []
+   },
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00032",
+     "timestamp": "00:04:31",
+     "speaker": "Priya Nair",
+     "quote": "Then we're going with thirty-minute slots at every depot, because the crews need the changeover time. That's settled."
+    },
+    {
+     "field": "rationale",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00032",
+     "timestamp": "00:04:31",
+     "speaker": "Priya Nair",
+     "quote": "because the crews need the changeover time"
+    },
+    {
+     "field": "alternative",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00024",
+     "timestamp": "00:03:32",
+     "speaker": "Samira Haddad",
+     "quote": "So the options are fifteen, thirty, or a full hour."
+    },
+    {
+     "field": "alternative",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00024",
+     "timestamp": "00:03:32",
+     "speaker": "Samira Haddad",
+     "quote": "So the options are fifteen, thirty, or a full hour."
+    },
+    {
+     "field": "alternative",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00028",
+     "timestamp": "00:04:13",
+     "speaker": "Daniel Osei",
+     "quote": "Could it be configurable per depot?"
+    }
+   ]
+  },
+  {
+   "proposal_id": 3,
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 3,
+   "kind": "action",
+   "status": "pending",
+   "created_at": "2026-12-22T08:06:17+00:00",
+   "revision": 1,
+   "payload_sha256": "7fb83ea8f4ae1b255ee3d1494bbbb2cb6277e68b7696f3a8414a4c2b1cda1885",
+   "payload": {
+    "kind": "action",
+    "description": "Send round the updated slot picker designs",
+    "owner": "Tomas Varga",
+    "due_date": "2026-12-09",
+    "due_text": "by Wednesday",
+    "speaker": "Samira Haddad",
+    "confidence": "high",
+    "open_questions": []
+   },
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00033",
+     "timestamp": "00:04:40",
+     "speaker": "Samira Haddad",
+     "quote": "He says he'll send round the updated slot picker designs by Wednesday."
+    },
+    {
+     "field": "owner",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00033",
+     "timestamp": "00:04:40",
+     "speaker": "Samira Haddad",
+     "quote": "Tomas just messaged me. He says he'll send round the updated slot picker designs by Wednesday."
+    },
+    {
+     "field": "deadline",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00033",
+     "timestamp": "00:04:40",
+     "speaker": "Samira Haddad",
+     "quote": "by Wednesday"
+    }
+   ]
+  },
+  {
+   "proposal_id": 4,
+   "source_id": "mtg-2026-12-09-client-status",
+   "run_id": 4,
+   "kind": "decision",
+   "status": "pending",
+   "created_at": "2026-12-22T08:12:01+00:00",
+   "revision": 1,
+   "payload_sha256": "4fa225078cc25b2f8ef2920761ca15b617d962a3aa027b6d07ab1bc5eae0fb5b",
+   "payload": {
+    "kind": "decision",
+    "description": "Schedule the pilot go-live for Monday 11 January instead of 5 January",
+    "stated_by": "Hannah Whitlock",
+    "rationale": "To avoid overlapping with the annual depot stock count happening the first week of January",
+    "alternatives": [
+     "5 January",
+     "Before Christmas / before the stock count",
+     "Wait until February"
+    ],
+    "confidence": "high",
+    "open_questions": []
+   },
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-09-client-status:00034",
+     "timestamp": "00:04:10",
+     "speaker": "Hannah Whitlock",
+     "quote": "The pilot goes live on Monday the eleventh of January instead of the fifth, so that we're clear of the stock count."
+    },
+    {
+     "field": "rationale",
+     "segment_id": "mtg-2026-12-09-client-status:00034",
+     "timestamp": "00:04:10",
+     "speaker": "Hannah Whitlock",
+     "quote": "so that we're clear of the stock count"
+    },
+    {
+     "field": "alternative",
+     "segment_id": "mtg-2026-12-09-client-status:00022",
+     "timestamp": "00:02:44",
+     "speaker": "Hannah Whitlock",
+     "quote": "the fifth of January"
+    },
+    {
+     "field": "alternative",
+     "segment_id": "mtg-2026-12-09-client-status:00027",
+     "timestamp": "00:03:19",
+     "speaker": "Hannah Whitlock",
+     "quote": "squeeze it in before the stock count, which is basically Christmas"
+    },
+    {
+     "field": "alternative",
+     "segment_id": "mtg-2026-12-09-client-status:00027",
+     "timestamp": "00:03:19",
+     "speaker": "Hannah Whitlock",
+     "quote": "wait until February when the second shift is fully staffed"
+    }
+   ]
+  },
+  {
+   "proposal_id": 5,
+   "source_id": "mtg-2026-12-09-client-status",
+   "run_id": 4,
+   "kind": "action",
+   "status": "pending",
+   "created_at": "2026-12-22T08:12:01+00:00",
+   "revision": 1,
+   "payload_sha256": "e97b856f0ae0ef1d5baa645e06bb7046838a3728321ce8a6c18a60c0ead3feca",
+   "payload": {
+    "kind": "action",
+    "description": "Send a revised pilot plan with the new date",
+    "owner": "Priya Nair",
+    "due_date": "2026-12-14",
+    "due_text": "by Monday",
+    "speaker": "Priya Nair",
+    "confidence": "high",
+    "open_questions": []
+   },
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-09-client-status:00035",
+     "timestamp": "00:04:23",
+     "speaker": "Priya Nair",
+     "quote": "I'll send you a revised pilot plan with the new date in it by Monday."
+    },
+    {
+     "field": "owner",
+     "segment_id": "mtg-2026-12-09-client-status:00035",
+     "timestamp": "00:04:23",
+     "speaker": "Priya Nair",
+     "quote": "I'll send you a revised pilot plan with the new date in it by Monday."
+    },
+    {
+     "field": "deadline",
+     "segment_id": "mtg-2026-12-09-client-status:00035",
+     "timestamp": "00:04:23",
+     "speaker": "Priya Nair",
+     "quote": "by Monday"
+    }
+   ]
+  },
+  {
+   "proposal_id": 6,
+   "source_id": "mtg-2026-12-09-client-status",
+   "run_id": 4,
+   "kind": "risk",
+   "status": "pending",
+   "created_at": "2026-12-22T08:12:01+00:00",
+   "revision": 1,
+   "payload_sha256": "7ff4a4813d9426b9387a40d6a2b5651f551e3d757af020410d610461275f2497",
+   "payload": {
+    "kind": "risk",
+    "description": "Gate scanners cannot communicate externally without a firewall rule requiring sign-off from Victor, who will be on leave from 18 December until mid-January",
+    "affected_area": "Gate scanner network connectivity for the pilot",
+    "severity": "high",
+    "severity_reason": "The firewall rule required for gate scanners cannot be signed off while the security lead is on leave through the scheduled pilot go-live, and no workaround is provided.",
+    "owner": "UNSPECIFIED",
+    "owner_named": false,
+    "speaker": "Olu Adeyemi",
+    "confidence": "high",
+    "open_questions": [
+     {
+      "field": "owner",
+      "question": "Who will deal with this risk: Gate scanners cannot communicate externally without a firewall rule requiring sign-off from Victor, who will be on leave from 18 December until mid-January?"
+     }
+    ]
+   },
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "mtg-2026-12-09-client-status:00040",
+     "timestamp": "00:04:48",
+     "speaker": "Olu Adeyemi",
+     "quote": "So, the gate scanners sit on a locked-down network. They can't talk to anything outside unless we open a firewall rule, and that needs sign-off from our security lead, Victor. And Victor's on leave from the eighteenth until the middle of January."
+    },
+    {
+     "field": "severity",
+     "segment_id": "mtg-2026-12-09-client-status:00040",
+     "timestamp": "00:04:48",
+     "speaker": "Olu Adeyemi",
+     "quote": "They can't talk to anything outside unless we open a firewall rule, and that needs sign-off from our security lead, Victor. And Victor's on leave from the eighteenth until the middle of January."
+    }
+   ]
+  }
+ ],
+ "calls": [
+  {
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "step": "extraction",
+   "first_segment": 1,
+   "last_segment": 37,
+   "attempt": 1,
+   "latency_ms": 149391,
+   "raw_output": null,
+   "problems_json": "[\"Gemini request failed for model gemini-3.8-flash (HTTP 503): Error code: 503 - {'error': {'message': 'gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.', 'code': 'service_unavailable'}} [attempts: 3]\"]",
+   "problems": [
+    "Gemini request failed for model gemini-3.8-flash (HTTP 503): Error code: 503 - {'error': {'message': 'gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.', 'code': 'service_unavailable'}} [attempts: 3]"
+   ]
+  },
+  {
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 1,
+   "step": "extraction",
+   "first_segment": 30,
+   "last_segment": 69,
+   "attempt": 1,
+   "latency_ms": 35500,
+   "raw_output": null,
+   "problems_json": "[\"Gemini request failed for model gemini-3.8-flash (HTTP 429): Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-3.8-flash (limit: 20 requests per day on Free Tier). Please retry in 41m54s or upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}} [the provider asked to wait 2514 s, more than the 30 s limit; try again later]\"]",
+   "problems": [
+    "Gemini request failed for model gemini-3.8-flash (HTTP 429): Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-3.8-flash (limit: 20 requests per day on Free Tier). Please retry in 41m54s or upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}} [the provider asked to wait 2514 s, more than the 30 s limit; try again later]"
+   ]
+  },
+  {
+   "source_id": "mtg-2026-12-09-client-status",
+   "run_id": 2,
+   "step": "extraction",
+   "first_segment": 1,
+   "last_segment": 41,
+   "attempt": 1,
+   "latency_ms": 13062,
+   "raw_output": null,
+   "problems_json": "[\"Gemini request failed for model gemini-3.8-flash (HTTP 429): Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-3.8-flash (limit: 20 requests per day on Free Tier). Please retry in 41m41s or upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}} [the provider asked to wait 2501 s, more than the 30 s limit; try again later]\"]",
+   "problems": [
+    "Gemini request failed for model gemini-3.8-flash (HTTP 429): Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-3.8-flash (limit: 20 requests per day on Free Tier). Please retry in 41m41s or upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}} [the provider asked to wait 2501 s, more than the 30 s limit; try again later]"
+   ]
+  },
+  {
+   "source_id": "mtg-2026-12-09-client-status",
+   "run_id": 2,
+   "step": "extraction",
+   "first_segment": 35,
+   "last_segment": 75,
+   "attempt": 1,
+   "latency_ms": 594,
+   "raw_output": null,
+   "problems_json": "[\"Gemini request failed for model gemini-3.8-flash (HTTP 429): Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-3.8-flash (limit: 20 requests per day on Free Tier). Please retry in 41m41s or upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}} [the provider asked to wait 2501 s, more than the 30 s limit; try again later]\"]",
+   "problems": [
+    "Gemini request failed for model gemini-3.8-flash (HTTP 429): Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-3.8-flash (limit: 20 requests per day on Free Tier). Please retry in 41m41s or upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}} [the provider asked to wait 2501 s, more than the 30 s limit; try again later]"
+   ]
+  },
+  {
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 3,
+   "step": "extraction",
+   "first_segment": 1,
+   "last_segment": 37,
+   "attempt": 1,
+   "latency_ms": 38578,
+   "raw_output": "{\"actions\":[{\"description\":\"Have the duplicate booking fix ready for review\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":18,\"quote\":\"I'll have the duplicate booking fix ready for review by Thursday.\"},\"owner\":{\"segment\":18,\"quote\":\"I'll have the duplicate booking fix ready for review by Thursday.\",\"value\":\"Priyanka Rao\"},\"deadline\":{\"segment\":18,\"quote\":\"by Thursday\"},\"confidence\":\"high\"},{\"description\":\"Send round the updated slot picker designs\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":33,\"quote\":\"He says he'll send round the updated slot picker designs by Wednesday.\"},\"owner\":{\"segment\":33,\"quote\":\"Tomas just messaged me. He says he'll send round the updated slot picker designs by Wednesday.\",\"value\":\"Tomas Varga\"},\"deadline\":{\"segment\":33,\"quote\":\"by Wednesday\"},\"confidence\":\"high\"}],\"decisions\":[{\"description\":\"Use thirty-minute slots at every depot\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":32,\"quote\":\"Then we're going with thirty-minute slots at every depot, because the crews need the changeover time. That's settled.\"},\"rationale\":{\"segment\":32,\"quote\":\"because the crews need the changeover time\",\"value\":\"Dock crews need changeover time between trucks.\"},\"alternatives\":[{\"segment\":24,\"quote\":\"So the options are fifteen, thirty, or a full hour.\",\"value\":\"Fifteen-minute slots\"},{\"segment\":24,\"quote\":\"So the options are fifteen, thirty, or a full hour.\",\"value\":\"One-hour slots\"},{\"segment\":28,\"quote\":\"Could it be configurable per depot?\",\"value\":\"Configurable slot length per depot\"}],\"confidence\":\"high\"}],\"risks\":[]}",
+   "problems_json": "[]",
+   "problems": []
+  },
+  {
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 3,
+   "step": "extraction",
+   "first_segment": 30,
+   "last_segment": 69,
+   "attempt": 1,
+   "latency_ms": 39500,
+   "raw_output": null,
+   "problems_json": "[\"Gemini request failed for model gemini-3.8-flash (HTTP 503): Error code: 503 - {'error': {'message': 'gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.', 'code': 'service_unavailable'}} [attempts: 2]\"]",
+   "problems": [
+    "Gemini request failed for model gemini-3.8-flash (HTTP 503): Error code: 503 - {'error': {'message': 'gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.', 'code': 'service_unavailable'}} [attempts: 2]"
+   ]
+  },
+  {
+   "source_id": "mtg-2026-12-07-sprint-planning",
+   "run_id": 3,
+   "step": "extraction",
+   "first_segment": 63,
+   "last_segment": 105,
+   "attempt": 1,
+   "latency_ms": 34812,
+   "raw_output": null,
+   "problems_json": "[\"Gemini request failed for model gemini-3.8-flash (HTTP 503): Error code: 503 - {'error': {'message': 'gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.', 'code': 'service_unavailable'}} [attempts: 2]\"]",
+   "problems": [
+    "Gemini request failed for model gemini-3.8-flash (HTTP 503): Error code: 503 - {'error': {'message': 'gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.', 'code': 'service_unavailable'}} [attempts: 2]"
+   ]
+  },
+  {
+   "source_id": "mtg-2026-12-09-client-status",
+   "run_id": 4,
+   "step": "extraction",
+   "first_segment": 1,
+   "last_segment": 41,
+   "attempt": 1,
+   "latency_ms": 104453,
+   "raw_output": "{\"actions\":[{\"description\":\"Send a revised pilot plan with the new date\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":35,\"quote\":\"I'll send you a revised pilot plan with the new date in it by Monday.\"},\"owner\":{\"segment\":35,\"quote\":\"I'll send you a revised pilot plan with the new date in it by Monday.\",\"value\":\"Priya Nair\"},\"deadline\":{\"segment\":35,\"quote\":\"by Monday\"},\"confidence\":\"high\"}],\"decisions\":[{\"description\":\"Schedule the pilot go-live for Monday 11 January instead of 5 January\",\"standing\":\"confirmed\",\"evidence\":{\"segment\":34,\"quote\":\"The pilot goes live on Monday the eleventh of January instead of the fifth, so that we're clear of the stock count.\"},\"rationale\":{\"segment\":34,\"quote\":\"so that we're clear of the stock count\",\"value\":\"To avoid overlapping with the annual depot stock count happening the first week of January\"},\"alternatives\":[{\"segment\":22,\"quote\":\"the fifth of January\",\"value\":\"5 January\"},{\"segment\":27,\"quote\":\"squeeze it in before the stock count, which is basically Christmas\",\"value\":\"Before Christmas / before the stock count\"},{\"segment\":27,\"quote\":\"wait until February when the second shift is fully staffed\",\"value\":\"Wait until February\"}],\"confidence\":\"high\"}],\"risks\":[{\"description\":\"Gate scanners cannot communicate externally without a firewall rule requiring sign-off from Victor, who will be on leave from 18 December until mid-January\",\"affected_area\":\"Gate scanner network connectivity for the pilot\",\"evidence\":{\"segment\":40,\"quote\":\"So, the gate scanners sit on a locked-down network. They can't talk to anything outside unless we open a firewall rule, and that needs sign-off from our security lead, Victor. And Victor's on leave from the eighteenth until the middle of January.\"},\"severity\":\"high\",\"severity_reason\":\"The firewall rule required for gate scanners cannot be signed off while the security lead is on leave through the scheduled pilot go-live, and no workaround is provided.\",\"severity_evidence\":{\"segment\":40,\"quote\":\"They can't talk to anything outside unless we open a firewall rule, and that needs sign-off from our security lead, Victor. And Victor's on leave from the eighteenth until the middle of January.\"},\"owner\":null,\"confidence\":\"high\"}]}",
+   "problems_json": "[]",
+   "problems": []
+  },
+  {
+   "source_id": "mtg-2026-12-09-client-status",
+   "run_id": 4,
+   "step": "extraction",
+   "first_segment": 35,
+   "last_segment": 75,
+   "attempt": 1,
+   "latency_ms": 125407,
+   "raw_output": null,
+   "problems_json": "[\"Gemini request failed for model gemini-3.8-flash (HTTP 503): Error code: 503 - {'error': {'message': 'gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.', 'code': 'service_unavailable'}} [attempts: 2]\"]",
+   "problems": [
+    "Gemini request failed for model gemini-3.8-flash (HTTP 503): Error code: 503 - {'error': {'message': 'gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.', 'code': 'service_unavailable'}} [attempts: 2]"
+   ]
+  },
+  {
+   "source_id": "mtg-2026-12-09-client-status",
+   "run_id": 4,
+   "step": "extraction",
+   "first_segment": 70,
+   "last_segment": 90,
+   "attempt": 1,
+   "latency_ms": 113671,
+   "raw_output": null,
+   "problems_json": "[\"Gemini request failed for model gemini-3.8-flash (HTTP 503): Error code: 503 - {'error': {'message': 'gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.', 'code': 'service_unavailable'}} [attempts: 2]\"]",
+   "problems": [
+    "Gemini request failed for model gemini-3.8-flash (HTTP 503): Error code: 503 - {'error': {'message': 'gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.', 'code': 'service_unavailable'}} [attempts: 2]"
+   ]
+  }
+ ]
+}
