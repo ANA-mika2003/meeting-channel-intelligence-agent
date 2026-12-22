@@ -73,7 +73,8 @@ simply, simplify it or delete it.
 
 - Write tests alongside the implementation. Deterministic tests need no API key and no network.
 - Keep deterministic system tests (`tests/`) separate from LLM quality evaluation (`evaluation/`).
-- Never hardcode golden answers. Never expose golden labels to production extraction or QA.
+- Never hardcode golden answers or fixture IDs in application code. Golden labels are for tests and
+  evaluation only: seeding, ingestion, extraction, retrieval and prompts never load them.
 - Never fabricate or hand-edit evaluation results. Report real failures and limitations.
 - Run the full regression suite after every phase:
 

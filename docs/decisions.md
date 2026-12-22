@@ -65,6 +65,35 @@ received: in a local test, a 1.5-second timeout let a slow response run for 7.4 
 adapter must be called from ordinary code or a worker thread, not from inside a running event loop, and a new
 client is built for each call (about 0.3 seconds).
 
+**D14. Transcript and metadata are separate files.** Consent is read from the metadata file, so a refused
+transcript is never opened. With a single file, the content would have to be parsed to find the consent flag.
+
+**D15. Golden labels are written from the sources, before any extraction exists.** They were produced with an AI
+assistant and **have not been reviewed by a person yet**. The same assistant wrote the conversations and the
+labels, so both may share blind spots, and scores could look better than on real meetings. The labels
+live in `data/golden.json`, which only tests and evaluation may read.
+
+**D16. Matching ignores owner, date and severity, and is one to one.** See the
+[evaluation contract](architecture.md#evaluation-contract). Matching on those fields would hide errors, and
+allowing repeats would let duplicates raise recall.
+
+**D17. Relative dates.** They are resolved against the meeting's local date, never today's date:
+
+| Wording | Resolves to |
+|---|---|
+| "today", "tomorrow (morning)" | The meeting date, or the day after |
+| "by Thursday" | The next such weekday strictly after the meeting date |
+| "end of next week" | Friday of the following week |
+| "by the eighteenth" | The next such day of the month, on or after the meeting date |
+| "sometime next week" | `UNSPECIFIED`: too vague |
+| "before we touch production" | `UNSPECIFIED`: depends on an event |
+| No deadline | `UNSPECIFIED` |
+
+Every `UNSPECIFIED` owner or date also raises an open question. The original wording is kept.
+
+**D18. Risk severity.** *High:* stops a milestone, with no workaround mentioned. *Medium:* real harm, but the
+speaker mentions a workaround. *Low:* inconvenience only. The label must be justified by the quote alone.
+
 ## Interpretations of ambiguous requirements
 
 | # | Ambiguity | Interpretation |
@@ -76,6 +105,8 @@ client is built for each call (about 0.3 seconds).
 | A5 | Two direct-message *records* in one place, a direct-message *thread* in another | One direct-message channel containing at least two messages; all are excluded |
 | A6 | Approver identity is required, but authentication is out of scope | A self-declared approver name is recorded for audit |
 | A7 | A source can lack consent and also be malformed | Consent is checked first, so nothing is parsed without it |
+| A8 | A deferral can itself be called a decision ("we decided to defer") | The deferred proposal never becomes a decision record. Question answering can still explain that it was postponed |
+| A9 | The brief does not define which messages belong to a day's digest | Same local calendar day in the channel's timezone, up to the run time. Messages sent after the run need a rule in Phase 8 |
 
 ## Assumptions
 
@@ -96,5 +127,5 @@ client is built for each call (about 0.3 seconds).
 
 ## Unresolved
 
-- The rule for resolving relative dates ("by end of next week") must be documented with M3.
+- The golden labels need the owner's review.
 - Chunk size and overlap will be chosen and documented with M3.

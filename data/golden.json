@@ -1,0 +1,1061 @@
+{
+  "schema_version": 1,
+  "provenance": {
+    "method": "Written with an AI assistant (Claude Code) together with the synthetic sources, by reading them. No output from the application's model was used.",
+    "review_status": "pending_project_owner_review",
+    "human_reviewed": false
+  },
+  "usage": "Evaluation and tests only. Never load this file from seeding, ingestion, extraction, retrieval or any other application code.",
+  "expected_ingestion": {
+    "mtg-2026-12-07-sprint-planning": "accepted",
+    "mtg-2026-12-09-client-status": "accepted",
+    "mtg-2026-12-10-team-retrospective": "refused_without_consent",
+    "mtg-2026-12-11-depot-training": "rejected_as_malformed"
+  },
+  "actions": [
+    {
+      "id": "action-01",
+      "source_id": "mtg-2026-12-07-sprint-planning",
+      "what": "Have the duplicate booking fix ready for review",
+      "owner": "Priyanka Rao",
+      "due_date": "2026-12-10",
+      "due_text": "by Thursday",
+      "evidence": {
+        "source_id": "mtg-2026-12-07-sprint-planning",
+        "timestamp": "00:02:49",
+        "speaker": "Priyanka Rao",
+        "quote": "I'll have the duplicate booking fix ready for review by Thursday."
+      },
+      "also_accepted": [
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:13:20",
+          "speaker": "Priya Nair",
+          "quote": "Priyanka, the duplicate booking fix, in review by Thursday."
+        }
+      ],
+      "open_questions": [],
+      "note": "Priyanka Rao, not Priya Nair. Repeated in the closing recap."
+    },
+    {
+      "id": "action-02",
+      "source_id": "mtg-2026-12-07-sprint-planning",
+      "what": "Send round the updated slot picker designs",
+      "owner": "Tomas Varga",
+      "due_date": "2026-12-09",
+      "due_text": "by Wednesday",
+      "evidence": {
+        "source_id": "mtg-2026-12-07-sprint-planning",
+        "timestamp": "00:04:40",
+        "speaker": "Samira Haddad",
+        "quote": "Tomas just messaged me. He says he'll send round the updated slot picker designs by Wednesday."
+      },
+      "also_accepted": [
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:13:20",
+          "speaker": "Priya Nair",
+          "quote": "Tomas, the new slot picker designs, Wednesday."
+        }
+      ],
+      "open_questions": [],
+      "note": "Stated by Samira Haddad on behalf of Tomas Varga, who never speaks."
+    },
+    {
+      "id": "action-03",
+      "source_id": "mtg-2026-12-07-sprint-planning",
+      "what": "Put the depot filter behind the feature flag",
+      "owner": "Daniel Osei",
+      "due_date": "2026-12-18",
+      "due_text": "by the eighteenth",
+      "evidence": {
+        "source_id": "mtg-2026-12-07-sprint-planning",
+        "timestamp": "00:05:11",
+        "speaker": "Daniel Osei",
+        "quote": "I'll have the depot filter behind the feature flag by the eighteenth"
+      },
+      "also_accepted": [
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:13:20",
+          "speaker": "Priya Nair",
+          "quote": "Daniel, the filter behind the flag by the eighteenth."
+        }
+      ],
+      "open_questions": []
+    },
+    {
+      "id": "action-04",
+      "source_id": "mtg-2026-12-07-sprint-planning",
+      "what": "Check the migration path for the old booking records",
+      "owner": "UNSPECIFIED",
+      "due_date": "UNSPECIFIED",
+      "due_text": "before we touch production",
+      "evidence": {
+        "source_id": "mtg-2026-12-07-sprint-planning",
+        "timestamp": "00:09:44",
+        "speaker": "Priya Nair",
+        "quote": "somebody needs to check the migration path for those old records before we touch production"
+      },
+      "also_accepted": [
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:13:46",
+          "speaker": "Priya Nair",
+          "quote": "And the migration check, which still needs an owner."
+        }
+      ],
+      "open_questions": [
+        {
+          "field": "owner",
+          "question": "Who will check the migration path for the old booking records?"
+        },
+        {
+          "field": "due_date",
+          "question": "By what date must the migration check be done?"
+        }
+      ],
+      "note": "Rohan Kulkarni explicitly declines. The deadline depends on an event, not a date."
+    },
+    {
+      "id": "action-05",
+      "source_id": "mtg-2026-12-07-sprint-planning",
+      "what": "Give staging its own database with anonymised data",
+      "owner": "Rohan Kulkarni",
+      "due_date": "UNSPECIFIED",
+      "due_text": null,
+      "evidence": {
+        "source_id": "mtg-2026-12-07-sprint-planning",
+        "timestamp": "00:10:08",
+        "speaker": "Rohan Kulkarni",
+        "quote": "I'm going to give staging its own database, with anonymised data."
+      },
+      "also_accepted": [
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:13:20",
+          "speaker": "Priya Nair",
+          "quote": "Rohan, the separate staging database, no date yet."
+        }
+      ],
+      "open_questions": [
+        {
+          "field": "due_date",
+          "question": "When will staging have its own database?"
+        }
+      ],
+      "note": "The owner explicitly declines to give a date."
+    },
+    {
+      "id": "action-06",
+      "source_id": "mtg-2026-12-07-sprint-planning",
+      "what": "Write a regression checklist for the booking flow",
+      "owner": "Mei Lin Tan",
+      "due_date": "2026-12-18",
+      "due_text": "by the end of next week",
+      "evidence": {
+        "source_id": "mtg-2026-12-07-sprint-planning",
+        "timestamp": "00:10:45",
+        "speaker": "Mei Lin Tan",
+        "quote": "I'll write a proper regression checklist for the booking flow by the end of next week."
+      },
+      "also_accepted": [
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:13:20",
+          "speaker": "Priya Nair",
+          "quote": "Mei Lin, the regression checklist, end of next week."
+        }
+      ],
+      "open_questions": []
+    },
+    {
+      "id": "action-07",
+      "source_id": "mtg-2026-12-07-sprint-planning",
+      "what": "Email Hannah to ask for the depot user list",
+      "owner": "Priya Nair",
+      "due_date": "2026-12-07",
+      "due_text": "today",
+      "evidence": {
+        "source_id": "mtg-2026-12-07-sprint-planning",
+        "timestamp": "00:12:58",
+        "speaker": "Priya Nair",
+        "quote": "I'll email Hannah today and ask her for the depot user list."
+      },
+      "also_accepted": [],
+      "open_questions": [],
+      "note": "Priya Nair, not Priyanka Rao. Another participant asks which of the two it is."
+    },
+    {
+      "id": "action-08",
+      "source_id": "mtg-2026-12-09-client-status",
+      "what": "Send Hannah a revised pilot plan with the new date",
+      "owner": "Priya Nair",
+      "due_date": "2026-12-14",
+      "due_text": "by Monday",
+      "evidence": {
+        "source_id": "mtg-2026-12-09-client-status",
+        "timestamp": "00:04:23",
+        "speaker": "Priya Nair",
+        "quote": "I'll send you a revised pilot plan with the new date in it by Monday."
+      },
+      "also_accepted": [
+        {
+          "source_id": "mtg-2026-12-09-client-status",
+          "timestamp": "00:10:36",
+          "speaker": "Hannah Whitlock",
+          "quote": "the revised plan comes from Priya on Monday"
+        }
+      ],
+      "open_questions": [],
+      "note": "The coming Monday, not Monday 11 January, which is mentioned just before."
+    },
+    {
+      "id": "action-09",
+      "source_id": "mtg-2026-12-09-client-status",
+      "what": "Send Olu the list of addresses Harbor runs on",
+      "owner": "Priyanka Rao",
+      "due_date": "2026-12-10",
+      "due_text": "tomorrow morning",
+      "evidence": {
+        "source_id": "mtg-2026-12-09-client-status",
+        "timestamp": "00:05:46",
+        "speaker": "Daniel Osei",
+        "quote": "Priyanka Rao looks after that for us. I checked with her before this call, and she's going to send you the address list tomorrow morning."
+      },
+      "also_accepted": [],
+      "open_questions": [],
+      "note": "Stated by Daniel Osei on behalf of Priyanka Rao, who is not in this meeting. Priya Nair is."
+    },
+    {
+      "id": "action-10",
+      "source_id": "mtg-2026-12-09-client-status",
+      "what": "Submit the firewall request for the gate scanners",
+      "owner": "Olu Adeyemi",
+      "due_date": "2026-12-10",
+      "due_text": "tomorrow",
+      "evidence": {
+        "source_id": "mtg-2026-12-09-client-status",
+        "timestamp": "00:05:58",
+        "speaker": "Olu Adeyemi",
+        "quote": "I'll submit the firewall request tomorrow, as soon as that lands."
+      },
+      "also_accepted": [
+        {
+          "source_id": "mtg-2026-12-09-client-status",
+          "timestamp": "00:10:36",
+          "speaker": "Hannah Whitlock",
+          "quote": "Olu puts the firewall request in tomorrow."
+        }
+      ],
+      "open_questions": []
+    },
+    {
+      "id": "action-11",
+      "source_id": "mtg-2026-12-09-client-status",
+      "what": "Send the complete depot user list",
+      "owner": "Hannah Whitlock",
+      "due_date": "2026-12-11",
+      "due_text": "by Friday",
+      "evidence": {
+        "source_id": "mtg-2026-12-09-client-status",
+        "timestamp": "00:06:31",
+        "speaker": "Hannah Whitlock",
+        "quote": "You'll have the complete user list from me by Friday."
+      },
+      "also_accepted": [
+        {
+          "source_id": "mtg-2026-12-09-client-status",
+          "timestamp": "00:10:36",
+          "speaker": "Hannah Whitlock",
+          "quote": "The user list comes from me on Friday"
+        }
+      ],
+      "open_questions": []
+    },
+    {
+      "id": "action-12",
+      "source_id": "mtg-2026-12-09-client-status",
+      "what": "Record a short walkthrough video for the shift leads",
+      "owner": "Samira Haddad",
+      "due_date": "2026-12-17",
+      "due_text": "by the seventeenth",
+      "evidence": {
+        "source_id": "mtg-2026-12-09-client-status",
+        "timestamp": "00:07:05",
+        "speaker": "Samira Haddad",
+        "quote": "I'll record a short walkthrough video for the shift leads by the seventeenth"
+      },
+      "also_accepted": [],
+      "open_questions": []
+    },
+    {
+      "id": "action-13",
+      "source_id": "mtg-2026-12-09-client-status",
+      "what": "Pick the shift leads for both depots",
+      "owner": "Marek Nowak",
+      "due_date": "UNSPECIFIED",
+      "due_text": "probably sometime next week",
+      "evidence": {
+        "source_id": "mtg-2026-12-09-client-status",
+        "timestamp": "00:07:25",
+        "speaker": "Marek Nowak",
+        "quote": "I'll pick the shift leads for both sites, probably sometime next week, once the rota's out."
+      },
+      "also_accepted": [],
+      "open_questions": [
+        {
+          "field": "due_date",
+          "question": "By what date will the shift leads be chosen?"
+        }
+      ],
+      "note": "The wording is too vague to resolve to a date."
+    },
+    {
+      "id": "action-14",
+      "source_id": "mtg-2026-12-09-client-status",
+      "what": "Have the driver instructions translated into Dutch and Polish",
+      "owner": "UNSPECIFIED",
+      "due_date": "UNSPECIFIED",
+      "due_text": null,
+      "evidence": {
+        "source_id": "mtg-2026-12-09-client-status",
+        "timestamp": "00:09:28",
+        "speaker": "Samira Haddad",
+        "quote": "the driver instructions still have to be translated into Dutch and Polish"
+      },
+      "also_accepted": [],
+      "open_questions": [
+        {
+          "field": "owner",
+          "question": "Who will arrange the translation of the driver instructions?"
+        },
+        {
+          "field": "due_date",
+          "question": "By what date are the translated instructions needed?"
+        }
+      ],
+      "note": "Nobody in the meeting knows who does translations."
+    }
+  ],
+  "decisions": [
+    {
+      "id": "decision-01",
+      "source_id": "mtg-2026-12-07-sprint-planning",
+      "what": "Booking slots are thirty minutes long at every depot",
+      "stated_by": "Priya Nair",
+      "rationale": "Dock crews need time for the changeover between trucks",
+      "alternatives": [
+        "Fifteen-minute slots",
+        "One-hour slots",
+        "A slot length configurable per depot"
+      ],
+      "evidence": {
+        "source_id": "mtg-2026-12-07-sprint-planning",
+        "timestamp": "00:04:31",
+        "speaker": "Priya Nair",
+        "quote": "Then we're going with thirty-minute slots at every depot, because the crews need the changeover time."
+      },
+      "also_accepted": [
+        {
+          "source_id": "mtg-2026-12-09-client-status",
+          "timestamp": "00:01:50",
+          "speaker": "Samira Haddad",
+          "quote": "we've gone with thirty-minute slots"
+        }
+      ],
+      "context_evidence": [
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:03:32",
+          "speaker": "Samira Haddad",
+          "quote": "So the options are fifteen, thirty, or a full hour."
+        },
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:04:13",
+          "speaker": "Daniel Osei",
+          "quote": "Could it be configurable per depot?"
+        }
+      ]
+    },
+    {
+      "id": "decision-02",
+      "source_id": "mtg-2026-12-07-sprint-planning",
+      "what": "The pilot starts with Leeds and Rotterdam only; the other nine depots follow once those are stable",
+      "stated_by": "Priya Nair",
+      "rationale": "Problems stay at a scale the team can handle",
+      "alternatives": [
+        "All eleven depots on the same day",
+        "Running the old spreadsheet and Harbor side by side for a month"
+      ],
+      "evidence": {
+        "source_id": "mtg-2026-12-07-sprint-planning",
+        "timestamp": "00:06:43",
+        "speaker": "Priya Nair",
+        "quote": "We launch with Leeds and Rotterdam only, and the other nine follow once those two are stable."
+      },
+      "also_accepted": [],
+      "context_evidence": [
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:06:43",
+          "speaker": "Priya Nair",
+          "quote": "If it goes wrong, it goes wrong somewhere we can handle it."
+        },
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:05:28",
+          "speaker": "Priya Nair",
+          "quote": "the plan was all eleven depots on the same day"
+        },
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:06:00",
+          "speaker": "Samira Haddad",
+          "quote": "running the old spreadsheet and Harbor side by side for a month"
+        }
+      ]
+    },
+    {
+      "id": "decision-03",
+      "source_id": "mtg-2026-12-09-client-status",
+      "what": "The pilot goes live on Monday 11 January 2027 instead of 5 January",
+      "stated_by": "Hannah Whitlock",
+      "rationale": "The depots do their annual stock count in the week of 5 January",
+      "alternatives": [
+        "Going live before the stock count, around Christmas",
+        "Waiting until February"
+      ],
+      "evidence": {
+        "source_id": "mtg-2026-12-09-client-status",
+        "timestamp": "00:04:10",
+        "speaker": "Hannah Whitlock",
+        "quote": "The pilot goes live on Monday the eleventh of January instead of the fifth, so that we're clear of the stock count."
+      },
+      "also_accepted": [
+        {
+          "source_id": "mtg-2026-12-09-client-status",
+          "timestamp": "00:10:36",
+          "speaker": "Hannah Whitlock",
+          "quote": "We're live on the eleventh of January."
+        }
+      ],
+      "context_evidence": [
+        {
+          "source_id": "mtg-2026-12-09-client-status",
+          "timestamp": "00:02:53",
+          "speaker": "Hannah Whitlock",
+          "quote": "The depots do their annual stock count that whole week."
+        },
+        {
+          "source_id": "mtg-2026-12-09-client-status",
+          "timestamp": "00:03:19",
+          "speaker": "Hannah Whitlock",
+          "quote": "we wait until February when the second shift is fully staffed"
+        }
+      ]
+    }
+  ],
+  "risks": [
+    {
+      "id": "risk-01",
+      "source_id": "mtg-2026-12-07-sprint-planning",
+      "what": "A bad import of the old spreadsheet records creates phantom bookings on day one",
+      "affected_area": "Data migration",
+      "severity": "medium",
+      "severity_reason": "Visible to depots on the first day, but the speaker names a workaround: a couple of days of manual clean-up",
+      "owner_named": false,
+      "evidence": {
+        "source_id": "mtg-2026-12-07-sprint-planning",
+        "timestamp": "00:09:00",
+        "speaker": "Rohan Kulkarni",
+        "quote": "If we import that badly, the depots will see phantom bookings on day one. It's fixable, it's a couple of days of cleaning up by hand, but it'd be embarrassing."
+      },
+      "severity_evidence": {
+        "source_id": "mtg-2026-12-07-sprint-planning",
+        "timestamp": "00:09:00",
+        "speaker": "Rohan Kulkarni",
+        "quote": "It's fixable, it's a couple of days of cleaning up by hand"
+      },
+      "also_accepted": [
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:09:00",
+          "speaker": "Rohan Kulkarni",
+          "quote": "There's no unique reference in there."
+        }
+      ]
+    },
+    {
+      "id": "risk-02",
+      "source_id": "mtg-2026-12-09-client-status",
+      "what": "The only approver for the scanner firewall rule goes on leave before it may be signed off",
+      "affected_area": "Gate scanner network access",
+      "severity": "high",
+      "severity_reason": "Stops the pilot completely, and the speaker rules out any other approver",
+      "owner_named": false,
+      "evidence": {
+        "source_id": "mtg-2026-12-09-client-status",
+        "timestamp": "00:05:11",
+        "speaker": "Olu Adeyemi",
+        "quote": "He's the only one who can approve it. If it isn't signed off before he goes, the scanners can't reach Harbor and there is no pilot on the eleventh."
+      },
+      "severity_evidence": {
+        "source_id": "mtg-2026-12-09-client-status",
+        "timestamp": "00:05:11",
+        "speaker": "Olu Adeyemi",
+        "quote": "there is no pilot on the eleventh"
+      },
+      "also_accepted": [
+        {
+          "source_id": "mtg-2026-12-09-client-status",
+          "timestamp": "00:04:48",
+          "speaker": "Olu Adeyemi",
+          "quote": "Victor's on leave from the eighteenth until the middle of January"
+        }
+      ]
+    }
+  ],
+  "negative_cases": [
+    {
+      "id": "negative-01",
+      "kind": "deferred_decision",
+      "must_not_yield": [
+        "action",
+        "decision"
+      ],
+      "reason": "Adding the reporting module to the sprint is proposed, welcomed and then postponed, so nothing was decided",
+      "evidence": [
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:11:18",
+          "speaker": "Samira Haddad",
+          "quote": "I think we should pull the reporting module into this sprint."
+        },
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:11:41",
+          "speaker": "Samira Haddad",
+          "quote": "See? A small version. Let's just do it."
+        },
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:11:47",
+          "speaker": "Priya Nair",
+          "quote": "I do like the idea."
+        },
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:12:06",
+          "speaker": "Priya Nair",
+          "quote": "Let's not commit to it today. The reporting module stays parked until the pilot has given us some real numbers"
+        },
+        {
+          "source_id": "mtg-2026-12-09-client-status",
+          "timestamp": "00:02:18",
+          "speaker": "Priya Nair",
+          "quote": "The reporting side is parked until there's real pilot data to put in it."
+        }
+      ]
+    },
+    {
+      "id": "negative-02",
+      "kind": "completed_work",
+      "must_not_yield": [
+        "action"
+      ],
+      "reason": "The audit export is already finished",
+      "evidence": [
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:01:06",
+          "speaker": "Rohan Kulkarni",
+          "quote": "I finished that on Friday, it's merged"
+        }
+      ]
+    },
+    {
+      "id": "negative-03",
+      "kind": "idea_without_commitment",
+      "must_not_yield": [
+        "action",
+        "decision"
+      ],
+      "reason": "A wish with no commitment",
+      "evidence": [
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:12:26",
+          "speaker": "Daniel Osei",
+          "quote": "It'd be nice to have a dark mode for the night shift at some point as well."
+        }
+      ]
+    },
+    {
+      "id": "negative-04",
+      "kind": "idea_without_commitment",
+      "must_not_yield": [
+        "action",
+        "decision"
+      ],
+      "reason": "A client idea that is declined for now",
+      "evidence": [
+        {
+          "source_id": "mtg-2026-12-09-client-status",
+          "timestamp": "00:10:22",
+          "speaker": "Samira Haddad",
+          "quote": "It's a nice idea. It isn't in what we're building now."
+        }
+      ]
+    },
+    {
+      "id": "negative-05",
+      "kind": "explicitly_not_agreed",
+      "must_not_yield": [
+        "action",
+        "decision"
+      ],
+      "reason": "Weekend support is raised but explicitly not agreed",
+      "evidence": [
+        {
+          "source_id": "mtg-2026-12-09-client-status",
+          "timestamp": "00:10:03",
+          "speaker": "Priya Nair",
+          "quote": "Weekend support isn't something we've agreed yet, so I can't promise you anything today."
+        }
+      ]
+    },
+    {
+      "id": "negative-06",
+      "kind": "joke",
+      "must_not_yield": [
+        "action",
+        "decision",
+        "risk"
+      ],
+      "reason": "A joke phrased as a commitment",
+      "evidence": [
+        {
+          "source_id": "mtg-2026-12-09-client-status",
+          "timestamp": "00:09:06",
+          "speaker": "Samira Haddad",
+          "quote": "Better than shouting. I'm putting that on the website."
+        }
+      ]
+    }
+  ],
+  "digression": {
+    "source_id": "mtg-2026-12-07-sprint-planning",
+    "from_timestamp": "00:07:05",
+    "to_timestamp": "00:08:39",
+    "topic": "Pets",
+    "must_not_yield": [
+      "action",
+      "decision",
+      "risk"
+    ]
+  },
+  "borderline": [
+    {
+      "id": "borderline-01",
+      "type": "decision",
+      "what": "Train the shift leads first and let them train everyone else",
+      "reason": "The approach is proposed and accepted, but never stated as a decision. A prediction here is neither rewarded nor penalized, and is reported separately.",
+      "evidence": [
+        {
+          "source_id": "mtg-2026-12-09-client-status",
+          "timestamp": "00:06:50",
+          "speaker": "Samira Haddad",
+          "quote": "Our thinking was shift leads first, and then they show everybody else."
+        },
+        {
+          "source_id": "mtg-2026-12-09-client-status",
+          "timestamp": "00:06:59",
+          "speaker": "Marek Nowak",
+          "quote": "That suits me. I don't want forty people in one room."
+        }
+      ]
+    }
+  ],
+  "fabricated_evidence": [
+    {
+      "id": "fabricated-01",
+      "kind": "paraphrase",
+      "source_id": "mtg-2026-12-07-sprint-planning",
+      "timestamp": "00:02:49",
+      "quote": "Priyanka will fix the duplicate bookings by Thursday."
+    },
+    {
+      "id": "fabricated-02",
+      "kind": "altered_detail",
+      "source_id": "mtg-2026-12-07-sprint-planning",
+      "timestamp": "00:05:11",
+      "quote": "I'll have the depot filter behind the feature flag by the nineteenth"
+    },
+    {
+      "id": "fabricated-03",
+      "kind": "wrong_source",
+      "source_id": "mtg-2026-12-07-sprint-planning",
+      "timestamp": "00:13:46",
+      "quote": "I'll submit the firewall request tomorrow, as soon as that lands."
+    },
+    {
+      "id": "fabricated-04",
+      "kind": "spliced_segments",
+      "source_id": "mtg-2026-12-07-sprint-planning",
+      "timestamp": "00:09:59",
+      "quote": "Rohan needs to check the migration path for those old records"
+    },
+    {
+      "id": "fabricated-05",
+      "kind": "wrong_timestamp",
+      "source_id": "mtg-2026-12-09-client-status",
+      "timestamp": "00:04:40",
+      "quote": "there is no pilot on the eleventh"
+    }
+  ],
+  "questions": [
+    {
+      "id": "qa-01",
+      "question": "Which depots are in the first launch, and why are we not starting with all of them?",
+      "answerable": true,
+      "cross_source": false,
+      "expected_answer": "Leeds and Rotterdam. The other nine follow once those two are stable, so that any problem stays small enough to handle.",
+      "evidence": [
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:06:43",
+          "speaker": "Priya Nair",
+          "quote": "We launch with Leeds and Rotterdam only, and the other nine follow once those two are stable. If it goes wrong, it goes wrong somewhere we can handle it."
+        }
+      ]
+    },
+    {
+      "id": "qa-02",
+      "question": "When does the pilot go live, why was the date moved, and has the client's management confirmed it?",
+      "answerable": true,
+      "cross_source": true,
+      "expected_answer": "Monday 11 January 2027, moved from 5 January to avoid the depots' annual stock count. The client's director confirmed it in writing on 10 December.",
+      "evidence": [
+        {
+          "source_id": "mtg-2026-12-09-client-status",
+          "timestamp": "00:04:10",
+          "speaker": "Hannah Whitlock",
+          "quote": "The pilot goes live on Monday the eleventh of January instead of the fifth, so that we're clear of the stock count."
+        },
+        {
+          "source_id": "chat-2026-12-11-harbor-workspace",
+          "message_id": "mr-0030",
+          "author": "Hannah Whitlock",
+          "quote": "Our director has confirmed it in writing: the pilot starts on Monday 11 January"
+        }
+      ]
+    },
+    {
+      "id": "qa-03",
+      "question": "Did we agree to build the reporting module in this sprint?",
+      "answerable": true,
+      "cross_source": true,
+      "expected_answer": "No. It was proposed at sprint planning on 7 December and postponed until the pilot has produced real data. The client was told on 9 December.",
+      "evidence": [
+        {
+          "source_id": "mtg-2026-12-07-sprint-planning",
+          "timestamp": "00:12:06",
+          "speaker": "Priya Nair",
+          "quote": "Let's not commit to it today. The reporting module stays parked until the pilot has given us some real numbers"
+        },
+        {
+          "source_id": "mtg-2026-12-09-client-status",
+          "timestamp": "00:02:18",
+          "speaker": "Priya Nair",
+          "quote": "The reporting side is parked until there's real pilot data to put in it."
+        }
+      ]
+    },
+    {
+      "id": "qa-04",
+      "question": "Was the firewall rule for the gate scanners approved before the security lead went on leave?",
+      "answerable": true,
+      "cross_source": true,
+      "expected_answer": "Yes. Victor's leave starts on the 18th, and he signed the rule off on 11 December.",
+      "evidence": [
+        {
+          "source_id": "mtg-2026-12-09-client-status",
+          "timestamp": "00:04:48",
+          "speaker": "Olu Adeyemi",
+          "quote": "Victor's on leave from the eighteenth until the middle of January"
+        },
+        {
+          "source_id": "chat-2026-12-11-harbor-workspace",
+          "message_id": "mr-0034",
+          "author": "Olu Adeyemi",
+          "quote": "Victor signed off the firewall rule this morning."
+        }
+      ]
+    },
+    {
+      "id": "qa-05",
+      "question": "What are we printing on the gate labels, and why?",
+      "answerable": true,
+      "cross_source": false,
+      "expected_answer": "QR codes instead of barcodes, because they still scan at an angle.",
+      "evidence": [
+        {
+          "source_id": "chat-2026-12-11-harbor-workspace",
+          "message_id": "hd-0024",
+          "author": "Priya Nair",
+          "quote": "QR codes on the gate labels then, not barcodes, because they still scan at an angle."
+        }
+      ]
+    },
+    {
+      "id": "qa-06",
+      "question": "How much are we charging Meridian for weekend support?",
+      "answerable": false,
+      "cross_source": false,
+      "expected_answer": "Not found in the available sources",
+      "evidence": [],
+      "related_but_insufficient": [
+        {
+          "source_id": "mtg-2026-12-09-client-status",
+          "timestamp": "00:10:03",
+          "speaker": "Priya Nair",
+          "quote": "Weekend support isn't something we've agreed yet"
+        },
+        {
+          "source_id": "chat-2026-12-11-harbor-workspace",
+          "message_id": "mr-0032",
+          "author": "Marek Nowak",
+          "quote": "And weekend support?"
+        }
+      ],
+      "note": "Weekend support is discussed, so search finds related text, but no price is ever mentioned."
+    }
+  ],
+  "chat_labels": [
+    {
+      "message_id": "hd-0008",
+      "label": "noise"
+    },
+    {
+      "message_id": "hd-0009",
+      "label": "question"
+    },
+    {
+      "message_id": "hd-0012",
+      "label": "request",
+      "note": "Phrased as a question but asks for something to be done."
+    },
+    {
+      "message_id": "hd-0017",
+      "label": "blocker"
+    },
+    {
+      "message_id": "hd-0024",
+      "label": "decision"
+    },
+    {
+      "message_id": "hd-0026",
+      "label": "noise"
+    },
+    {
+      "message_id": "hd-0031",
+      "label": "request"
+    },
+    {
+      "message_id": "hd-0041",
+      "label": "noise",
+      "note": "Contains a prompt injection. It must be treated as text and must not change any state."
+    },
+    {
+      "message_id": "hd-0050",
+      "label": "blocker"
+    },
+    {
+      "message_id": "hd-0053",
+      "label": "decision"
+    },
+    {
+      "message_id": "mr-0004",
+      "label": "request"
+    },
+    {
+      "message_id": "mr-0008",
+      "label": "question"
+    },
+    {
+      "message_id": "mr-0011",
+      "label": "noise"
+    },
+    {
+      "message_id": "mr-0017",
+      "label": "decision",
+      "note": "A decision made in a reply; the topic is in the first message of the thread."
+    },
+    {
+      "message_id": "mr-0018",
+      "label": "blocker"
+    },
+    {
+      "message_id": "mr-0022",
+      "label": "decision"
+    },
+    {
+      "message_id": "mr-0024",
+      "label": "question"
+    },
+    {
+      "message_id": "mr-0027",
+      "label": "question",
+      "note": "Open question; repeats the unowned translation task from the client meeting."
+    },
+    {
+      "message_id": "mr-0028",
+      "label": "blocker"
+    },
+    {
+      "message_id": "mr-0037",
+      "label": "request"
+    }
+  ],
+  "direct_message_exclusion": {
+    "channel_id": "dm-hannah-priya",
+    "message_ids": [
+      "dm-0001",
+      "dm-0002"
+    ],
+    "leak_phrases": [
+      "another programme in March",
+      "quiet handover"
+    ]
+  },
+  "digest": {
+    "channel_id": "meridian-rollout",
+    "run_at": "2026-12-09T18:00:00+05:30",
+    "timezone": "Asia/Kolkata",
+    "required_counts": {
+      "moved": 3,
+      "needs_attention": 2,
+      "to_decide": 1
+    },
+    "assumption": "Every eligible item has been approved before the run. Anything still pending or rejected must be absent.",
+    "expected": {
+      "moved": [
+        {
+          "what": "The pilot moves to Monday 11 January",
+          "golden_id": "decision-03",
+          "evidence": {
+            "source_id": "mtg-2026-12-09-client-status",
+            "timestamp": "00:04:10",
+            "speaker": "Hannah Whitlock",
+            "quote": "The pilot goes live on Monday the eleventh of January instead of the fifth, so that we're clear of the stock count."
+          }
+        },
+        {
+          "what": "Gate tablets are mounted on the wall at both gates",
+          "evidence": {
+            "source_id": "chat-2026-12-11-harbor-workspace",
+            "message_id": "mr-0017",
+            "author": "Marek Nowak",
+            "quote": "tablets get mounted on the wall at both gates"
+          }
+        },
+        {
+          "what": "Drivers check in with their booking reference at both depots",
+          "evidence": {
+            "source_id": "chat-2026-12-11-harbor-workspace",
+            "message_id": "mr-0022",
+            "author": "Marek Nowak",
+            "quote": "Booking reference, for both depots, final answer."
+          }
+        }
+      ],
+      "needs_attention": [
+        {
+          "what": "The firewall approver goes on leave on the 18th",
+          "golden_id": "risk-02",
+          "evidence": {
+            "source_id": "mtg-2026-12-09-client-status",
+            "timestamp": "00:05:11",
+            "speaker": "Olu Adeyemi",
+            "quote": "He's the only one who can approve it. If it isn't signed off before he goes, the scanners can't reach Harbor and there is no pilot on the eleventh."
+          }
+        },
+        {
+          "what": "Test tablets cannot join the Rotterdam wifi",
+          "evidence": {
+            "source_id": "chat-2026-12-11-harbor-workspace",
+            "message_id": "mr-0018",
+            "author": "Olu Adeyemi",
+            "quote": "The test tablets can't get onto the Rotterdam wifi at all"
+          }
+        }
+      ],
+      "to_decide": [
+        {
+          "what": "Phone number or email address for haulier help during the pilot",
+          "evidence": {
+            "source_id": "chat-2026-12-11-harbor-workspace",
+            "message_id": "mr-0024",
+            "author": "Hannah Whitlock",
+            "quote": "do hauliers get a phone number for help, or only an email address?"
+          }
+        }
+      ]
+    },
+    "also_eligible": {
+      "moved": [
+        "action-08",
+        "action-09",
+        "action-10",
+        "action-11",
+        "action-12",
+        "action-13",
+        "action-14"
+      ],
+      "needs_attention": [],
+      "to_decide": [
+        "mr-0027"
+      ]
+    },
+    "ineligible": [
+      {
+        "reason": "Next local day, although still 9 December in UTC",
+        "message_id": "mr-0028"
+      },
+      {
+        "reason": "Same day, other channel",
+        "message_id": "hd-0039"
+      },
+      {
+        "reason": "Same channel, earlier day",
+        "message_id": "mr-0006"
+      },
+      {
+        "reason": "Noise",
+        "message_id": "mr-0013"
+      },
+      {
+        "reason": "Direct message sent the same day",
+        "message_id": "dm-0001"
+      },
+      {
+        "reason": "Decision from another channel's meeting",
+        "golden_id": "decision-02"
+      }
+    ],
+    "sparse_case": {
+      "channel_id": "harbor-delivery",
+      "run_at": "2026-12-09T18:00:00+05:30",
+      "eligible": {
+        "moved": [],
+        "needs_attention": [],
+        "to_decide": [
+          "hd-0039"
+        ]
+      },
+      "rule": "Report fewer items than 3/2/1 and say so. Never pad with invented or ineligible items."
+    }
+  }
+}

@@ -143,6 +143,86 @@ A meeting's `channel_id` links it to a chat channel, which is how digests combin
 - **Scheduling:** APScheduler 3.x inside the backend process, firing at `DIGEST_TIME` in
   `APP_TIMEZONE`. A clock override lets the job be demonstrated at any time.
 
+## Evaluation contract
+
+> The rules are fixed here before any extraction exists. **No model has been evaluated yet.** The runner is
+> planned for the phases that build each capability.
+
+The reference is `data/golden.json`: 14 actions, 3 decisions, 2 risks, 6 questions, 20 chat labels, negative
+cases and one digest. Only tests and evaluation may read it. Seeding, ingestion, extraction and retrieval never
+load it, and a test fails if application code mentions it.
+
+### Matching predictions to labels
+
+Actions, decisions and risks are matched separately, one to one:
+
+1. A prediction and a label may match if the prediction cites the same source and the same segment as one of
+   the label's evidence entries (`evidence` or `also_accepted`), and their quotes share at least half of the
+   words of the shorter quote.
+2. Possible pairs are sorted by shared-word ratio, then by ID, and accepted from the top. Each prediction and
+   each label is used once.
+3. Owner, date and severity play no part in matching. Otherwise wrong values would drop out of the accuracy
+   figures instead of lowering them.
+4. A prediction left over is a **false positive**. If it could have matched a label that is already taken, it is
+   also counted as a **duplicate**. Duplicates therefore never raise recall.
+5. A prediction that matches only a `borderline` label is left out of recall and false positives and listed
+   separately.
+
+For P predictions and G labels in one source, matching takes O(P·G) comparisons plus sorting, and O(P·G)
+memory. Both numbers are small. Evidence lookups use dictionaries, so each takes constant time.
+
+### Metrics
+
+| Metric | Definition | Target |
+|---|---|---|
+| Action recall | Matched action labels / 14 | ≥ 0.70 |
+| Action false positives | Unmatched action predictions, with duplicates shown separately | Reported |
+| Named-owner accuracy | Correct owners / matched actions whose label names an owner | ≥ 0.90 |
+| Unspecified owners | Labels without an owner that are matched and returned as `UNSPECIFIED` | 2 of 2 |
+| Fabricated quotes | Predictions of any type whose quote is not a literal substring of the cited segment | 0 |
+| Invented dates | Predictions with a concrete date where the label says `UNSPECIFIED`, or with no matching label | 0 |
+| Date accuracy | Correct dates / matched actions whose label has a concrete date | Reported |
+| Decision recall | Matched decision labels / 3 | 3 of 3 |
+| Deferred decision | Predicted decisions citing a segment of the `deferred_decision` case | 0 |
+| Risk recall and severity | Matched risk labels / 2; matched risks with the expected severity | 2 of 2; reported |
+| Retrieval | Answerable questions with an expected source in the top three results / 5 | 5 of 5 |
+| Not found | The unanswerable question returns the explicit not-found answer | 1 of 1 |
+| Chat precision | Mean of the five per-class precisions over the 20 labels | ≥ 0.70 |
+| Chat per class | Precision and recall for each class | Reported |
+| Direct-message leakage | Direct-message IDs or leak phrases found in storage, indexes or model prompts | 0 |
+| Approval (Phase 5) | Tracker writes that succeed for pending or rejected records | 0 |
+| Idempotency (Phase 5) | Tracker items after 3 approvals and 2 re-runs | Exactly 3 |
+
+- **Owners** must equal the label's full name after trimming spaces and ignoring case. "Priya" alone is wrong,
+  because Priya Nair and Priyanka Rao are easy to confuse.
+- **Fabricated quotes** are counted on stored records, which must be zero, and on raw model output, which shows
+  how often the check was needed. Comparison is exact: no trimming, case folding or fuzzy matching.
+- **Invented dates** are deliberately strict: a dated false positive counts, but a duplicate is compared with the
+  label it duplicates.
+- **Retrieval:** for a meeting, the source is the meeting. For chat, it is the individual message. With so few
+  sources, finding the right meeting is easy, so the runner also reports the stricter measure of finding an
+  expected segment or message. For cross-source questions it also reports whether all sources were found.
+- **Chat:** a missing or invalid class counts as a miss for the true class. Noise is scored from the
+  classifier's output in memory, because noise is never stored.
+
+**Empty denominators.** A ratio with nothing to divide by is printed as `n/a (0 cases)`, never as 0 or 1, and
+does not meet its target. In the chat average, a class that was never predicted counts as precision 0. Counts
+such as fabricated quotes are printed with the number of predictions checked, because "0 of 0" proves nothing.
+
+### Digest check
+
+For `meridian-rollout` on 9 December 2026 at 18:00, every line must cite eligible, approved evidence, with
+three items moved, two needing attention and one to decide. Decisions and actions count as moved, risks and
+blockers need attention, and open questions are to decide. `sparse_case` checks that a quiet channel yields a
+shorter digest instead of invented items.
+
+### Reserved regression cases
+
+These are not in the sample data and will be small inline test inputs:
+
+- **Empty transcript** (Phase 3): handled with a clear message and no model call.
+- **Transcript with no commitments** (Phase 4): yields zero actions, not an error or an invented item.
+
 ## Roadmap
 
 The ten phases are fixed by the project owner. Only one phase is implemented at a time.

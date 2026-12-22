@@ -4,8 +4,8 @@ Turns meeting transcripts and chat exports into traceable records. The agent is 
 actions, decisions and risks with verbatim evidence, hold them for human approval, write approved
 actions to a mock tracker, answer questions with citations and produce scheduled digests.
 
-**Current status: Phase 1 foundation. Configuration, a health endpoint and the LLM adapter are
-implemented. No M1–M13 capability is built yet.** The adapter passed a
+**Current status: Phases 1 and 2. Configuration, a health endpoint, the LLM adapter, the sample data and the
+golden labels exist. No M1–M13 capability is built yet, and no model quality has been measured.** The adapter passed a
 [live connection check](evaluation/results/llm_smoke_2026-12-22.md) on 2026-12-22, after an earlier attempt
 timed out while the model was overloaded.
 
@@ -84,6 +84,16 @@ conversations are invented. It covers one week, 7 to 11 December 2026, on a fict
 
 Timestamps were calculated from the length of each line at about 130 words per minute. The formats are
 described in [docs/architecture.md](docs/architecture.md#input-formats-sample-data).
+
+### Golden labels
+
+`data/golden.json` holds the expected results: 14 actions, 3 decisions, 2 risks, 6 questions, 20 chat labels,
+negative cases and one digest. The labels were written with the same AI assistant and are **still waiting for
+review by the project owner**. Only tests and evaluation may read them. Metrics and matching rules are in the
+[evaluation contract](docs/architecture.md#evaluation-contract), and date rules are in
+[docs/decisions.md](docs/decisions.md) (D17).
+
+The current tests check that the data is consistent. They do not measure model quality.
 
 ## Test and lint
 

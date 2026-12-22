@@ -73,3 +73,9 @@ def messages_by_id() -> dict[str, dict[str, Any]]:
 @cache
 def channels_by_id() -> dict[str, dict[str, Any]]:
     return {channel["channel_id"]: channel for channel in load_chat()["channels"]}
+
+
+@cache
+def load_golden() -> dict[str, Any]:
+    """Return the golden reference labels. Application code must never read them."""
+    return json.loads((DATA_DIR / "golden.json").read_text(encoding="utf-8"))
