@@ -2,9 +2,11 @@
 
     uv run python -m evaluation.run_eval --name baseline                      real model
     uv run python -m evaluation.run_eval --name baseline --suite retrieval    no model, no key
+    uv run python -m evaluation.run_eval --name baseline --suite chat         real model
     uv run python -m evaluation.run_eval --name baseline --suite qa           real model
 
-The first command measures extraction. The other two are in ``evaluation/questions.py``.
+The first command measures extraction. ``chat`` is in ``evaluation/signals.py``; the other two are
+in ``evaluation/questions.py``. With the database of a chat run, ``qa`` does not classify again.
 
 The sample meetings are ingested into a separate database and processed exactly as the application
 does it. Predictions are read back from storage; nothing is mocked. The report is written to
@@ -30,7 +32,8 @@ from app.db import connect
 from app.ingestion import list_sources
 from app.proposals import list_proposals, list_runs, process_source
 from app.schemas import ExtractionRun, Proposal, RunStatus
-from evaluation.questions import describe_code_and_labels, measure_questions
+from evaluation.questions import measure_questions
+from evaluation.reporting import describe_code_and_labels
 from evaluation.scoring import (
     Metric,
     Prediction,
@@ -39,9 +42,11 @@ from evaluation.scoring import (
     quotes_in,
     score,
 )
+from evaluation.signals import measure_chat
 from seed import MEETINGS_FOLDER, seed_meetings
 from tests.dataset import load_golden, load_segments
 
+SUITES = ("extraction", "chat", "retrieval", "qa")
 RESULTS_FOLDER = PROJECT_ROOT / "evaluation" / "results"
 
 
@@ -252,11 +257,13 @@ def build_details(
 def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--name", required=True, help="name of the report, such as baseline")
-    parser.add_argument("--suite", choices=("extraction", "retrieval", "qa"), default="extraction")
+    parser.add_argument("--suite", choices=SUITES, default="extraction")
     parser.add_argument("--database", type=Path, help="continue with or rescore this database")
     options = parser.parse_args()
     now = datetime.now(UTC)
     database = options.database or PROJECT_ROOT / f"var/evaluation/{now:%Y%m%d-%H%M%S}.db"
+    if options.suite == "chat":
+        return measure_chat(options.name, database, RESULTS_FOLDER)
     if options.suite != "extraction":
         return measure_questions(options.name, options.suite, database, RESULTS_FOLDER)
     try:

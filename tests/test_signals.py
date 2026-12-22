@@ -354,15 +354,19 @@ def test_an_unexpected_error_stores_nothing_and_releases_the_claim(
     assert upload(database)[0].classification.status is RunStatus.SUCCEEDED
 
 
-def test_consent_is_checked_again_before_every_call_and_before_storing(database: Path) -> None:  # noqa: F811
+@pytest.mark.parametrize("last_good_call", [1, 2])
+def test_consent_is_checked_again_before_every_call_and_before_storing(
+    database: Path,  # noqa: F811
+    last_good_call: int,
+) -> None:
     def withdraw(entries: list) -> list:
         tamper(database, "sources_no_update", "UPDATE sources SET consent = 0")
         return entries
 
-    first, client = upload(database, withdraw)
+    first, client = upload(database, *[None] * (last_good_call - 1), withdraw)
 
     assert "no valid consent" in first.classification_problem
-    assert len(client.prompts) == 1
+    assert len(client.prompts) == last_good_call
     assert rows(database, "SELECT * FROM chat_messages") == []
 
 

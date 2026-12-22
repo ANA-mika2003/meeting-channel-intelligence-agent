@@ -20,10 +20,10 @@ from app.ingestion import format_offset
 from app.proposals import ProcessingError, load_proposal
 from app.schemas import ApprovedRecord, Passage, RankedSource, SearchResult
 
-MAX_PASSAGES = 12
+MAX_PASSAGES = 20
 MIN_SOURCES = 3  # represented by their best passage, even if it is not among the first ones
 MAX_TERMS = 32
-MAX_PASSAGE_CHARACTERS = 2000
+MAX_PASSAGE_CHARACTERS = 1000
 # How much a match in each column counts: the text itself, the speaker's name, neighbouring turns.
 COLUMN_WEIGHTS = (1.0, 0.5, 0.2)
 

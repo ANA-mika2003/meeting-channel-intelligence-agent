@@ -192,6 +192,7 @@ def change_message(position: int, **changes: Any) -> Callable[[dict[str, Any]], 
     "break_it",
     [
         change_message(3, message_id="m-001"),
+        change_message(5, message_id="m-003"),
         change_message(3, message_id="m 004"),
         change_message(3, message_id=None),
         change_message(0, channel_id="elsewhere"),

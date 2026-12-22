@@ -6,9 +6,11 @@ from typing import Any
 
 import pytest
 
+from app.adapters import LLMProviderError
 from app.config import load_settings
-from app.schemas import QuestionResponse
-from evaluation import questions, run_eval
+from app.db import connect, initialize_database
+from app.schemas import ModelAnswer, QuestionResponse
+from evaluation import questions, run_eval, signals
 from evaluation.scoring import (
     Metric,
     Prediction,
@@ -19,7 +21,8 @@ from evaluation.scoring import (
     score,
     shared_words,
 )
-from tests.dataset import load_golden, load_segments
+from tests.dataset import load_chat, load_golden, load_segments, messages_by_id
+from tests.fakes import SortingClient
 from tests.test_extraction import ScriptedClient, answer
 
 GOLDEN = load_golden()
@@ -238,26 +241,27 @@ def test_the_runner_scores_the_real_pipeline_and_reports_failures_honestly(
 
 # --- Questions ------------------------------------------------------------------------------------
 
-MEETINGS = {"mtg-2026-12-07-sprint-planning", "mtg-2026-12-09-client-status"}
-CASES = questions.load_cases(GOLDEN["questions"], MEETINGS)
+CASES = questions.load_cases(GOLDEN["questions"])
+CHAT = load_chat()["source_id"]
 
 
 def respond(case: questions.Case, status: str, cite: bool = True) -> QuestionResponse:
-    """An answer that cites all stored evidence of a question, or none."""
+    """An answer that cites all required evidence of a question, or none."""
     citations = [
         {
             "basis": "discussion",
             "source_id": source_id,
             "source_title": "x",
             "segment_id": "x",
-            "timestamp": time,
+            "timestamp": "x" if source_id == CHAT else place,
+            "message_id": place if source_id == CHAT else None,
             "spoken_at": "x",
             "speaker": "x",
-            "quote": load_segments(source_id)[time].text,
+            "quote": questions.load_texts(source_id)[place],
             "approved_record": None,
             "record_excerpt": None,
         }
-        for source_id, time in (case.stored if cite else [])
+        for source_id, place in (case.required if cite else [])
     ]
     return QuestionResponse(
         status=status,
@@ -268,30 +272,44 @@ def respond(case: questions.Case, status: str, cite: bool = True) -> QuestionRes
     )
 
 
+def perfect_answers() -> dict[str, QuestionResponse]:
+    return {
+        case.id: respond(case, "answered" if case.answerable else "not_found") for case in CASES
+    }
+
+
 def values(metrics: list[Metric]) -> dict[str, tuple[str, bool | None]]:
     return {metric.name: (metric.value, metric.met) for metric in metrics}
 
 
-def test_questions_that_need_chat_are_told_apart() -> None:
-    assert {case.id for case in CASES if case.complete} == {"qa-01", "qa-03"}
-    assert {case.id for case in CASES if case.missing} == {"qa-02", "qa-04", "qa-05"}
-    assert [case.id for case in CASES if not case.answerable] == ["qa-06"]
+def test_perfect_answers_meet_every_target() -> None:
+    metrics = questions.score_answers(CASES, perfect_answers())
+
+    assert all(metric.met for metric in metrics)
+    result = values(metrics)
+    assert result["Citations that are not literal source text"] == ("0 (of 8 citations)", True)
+    assert result["Required passages cited"] == ("8 of 8 passages", True)
+    assert result["Cross-source questions, all passages cited"] == ("3 of 3 questions", True)
 
 
-def test_perfect_answers_without_chat_do_not_meet_the_full_targets() -> None:
-    answers = {case.id: respond(case, "answered" if case.stored else "not_found") for case in CASES}
+def test_giving_up_on_an_answerable_question_is_a_failure() -> None:
+    answers = perfect_answers()
+    answers["qa-05"] = respond(CASES[4], "not_found", cite=False)
 
     result = values(questions.score_answers(CASES, answers))
 
-    assert result["Technical failures"] == ("0 of 6 questions", True)
-    assert result["Unanswerable questions reported as not found"] == ("1 of 1", True)
-    assert result["Wrongly reported as not found"][1] is None
-    assert result["Citations that are not literal source text"] == ("0 (of 5 citations)", True)
-    assert result["Required passages cited"] == (
-        "5 of 5 evaluable passages; 3 of 8 not evaluable without chat",
-        None,
-    )
-    assert result["Cross-source questions, all passages cited"][0].startswith("1 of 1 evaluable")
+    assert result["Wrongly reported as not found"] == ("1 of 5", False)
+    assert result["Required passages cited"] == ("7 of 8 passages", False)
+
+
+def test_another_message_of_the_same_chat_is_not_the_expected_source() -> None:
+    answers = perfect_answers()
+    answers["qa-02"].claims[0].citations[1].message_id = "mr-0001"
+
+    result = values(questions.score_answers(CASES, answers))
+
+    assert result["Cross-source questions, all sources cited"] == ("2 of 3 questions", False)
+    assert result["Citations that are not literal source text"][1] is False
 
 
 def test_failures_are_neither_abstentions_nor_left_out() -> None:
@@ -301,40 +319,83 @@ def test_failures_are_neither_abstentions_nor_left_out() -> None:
 
     assert result["Technical failures"] == ("6 of 6 questions", False)
     assert result["Unanswerable questions reported as not found"] == ("0 of 1", False)
+    assert result["Wrongly reported as not found"] == ("0 of 5", False)
     assert result["Required passages cited"][1] is False
     assert result["Citations that are not literal source text"] == ("0 (of 0 citations)", False)
 
 
 def test_an_altered_quote_in_an_answer_is_counted() -> None:
-    answers = {case.id: respond(case, "answered") for case in CASES}
+    answers = perfect_answers()
     citation = answers["qa-01"].claims[0].citations[0]
     citation.quote = citation.quote.replace("Leeds", "Lyon")
 
     result = values(questions.score_answers(CASES, answers))
 
-    assert result["Citations that are not literal source text"] == ("1 (of 5 citations)", False)
+    assert result["Citations that are not literal source text"] == ("1 (of 8 citations)", False)
 
 
-def test_the_retrieval_suite_runs_without_a_model_and_admits_what_is_missing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def run_suite(
+    monkeypatch: pytest.MonkeyPatch, folder: Path, suite: str, database: str = "eval.db"
+) -> tuple[int, dict[str, Any], str]:
+    """Run the command. Returns its exit code and both reports."""
+    monkeypatch.setattr(run_eval, "RESULTS_FOLDER", folder)
+    arguments = ["run_eval", "--name", "x", "--suite", suite, "--database"]
+    monkeypatch.setattr("sys.argv", [*arguments, str(folder / database)])
+    code = run_eval.main()
+    report = json.loads((folder / f"{suite}_x.json").read_text(encoding="utf-8"))
+    return code, report, (folder / f"{suite}_x.md").read_text(encoding="utf-8")
+
+
+def test_retrieval_covers_the_evidence_of_all_answerable_questions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def forbidden(*_: object) -> None:
         raise AssertionError("the retrieval suite must not use a model")
 
     monkeypatch.setattr(questions, "create_llm_client", forbidden)
-    monkeypatch.setattr(run_eval, "RESULTS_FOLDER", tmp_path)
-    arguments = ["run_eval", "--name", "x", "--suite", "retrieval", "--database"]
-    monkeypatch.setattr("sys.argv", [*arguments, str(tmp_path / "eval.db")])
 
-    assert run_eval.main() == 1, "incomplete without chat"
+    code, report, text = run_suite(monkeypatch, tmp_path, "retrieval")
 
-    report = json.loads((tmp_path / "retrieval_x.json").read_text(encoding="utf-8"))
-    assert report["complete"] is False
-    assert all(metric["met"] is not True for metric in report["metrics"])
-    text = (tmp_path / "retrieval_x.md").read_text(encoding="utf-8")
-    assert "This is not the full M8 evaluation" in text
-    assert "hd-0024 in chat-2026-12-11-harbor-workspace: not evaluable" in text
-    assert "PASS" not in capsys.readouterr().out
+    assert code == 0
+    metrics = {metric["name"]: metric for metric in report["metrics"]}
+    assert metrics["Required passages retrieved"]["value"] == "8 of 8 passages"
+    assert metrics["Cross-source questions, all passages retrieved"]["met"] is True
+    assert "This is not a measurement of M9" in text
+    assert "none, every message kept" in report["setup"]["chat classified by"]
+
+
+class WholeModel(SortingClient):
+    """Classifies messages with a function, and answers every question with "not found"."""
+
+    def generate_structured(self, prompt: str, response_schema: type) -> Any:
+        if response_schema is ModelAnswer:
+            return ModelAnswer(claims=[])
+        return super().generate_structured(prompt, response_schema)
+
+
+def use_model(monkeypatch: pytest.MonkeyPatch, client: SortingClient) -> None:
+    for module in (questions, signals):
+        monkeypatch.setattr(module, "load_settings", lambda *_, **__: load_settings({}, None))
+        monkeypatch.setattr(module, "create_llm_client", lambda _: client)
+
+
+def test_evidence_lost_as_noise_counts_against_the_answers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = WholeModel(lambda _: "noise")
+    use_model(monkeypatch, client)
+
+    code, report, text = run_suite(monkeypatch, tmp_path, "qa")
+
+    assert code == 0, "complete, but bad"
+    metrics = {metric["name"]: metric for metric in report["metrics"]}
+    assert metrics["Required passages retrieved"]["value"] == "5 of 8 passages"
+    assert metrics["Wrongly reported as not found"]["value"] == "5 of 5"
+    assert "0 chat messages" in text
+    # The same database again: the questions are asked, but nothing is classified twice.
+    calls = len(client.prompts)
+    run_suite(monkeypatch, tmp_path, "qa")
+    assert len(client.prompts) == calls
 
 
 def test_the_answer_suite_needs_a_key(
@@ -346,3 +407,104 @@ def test_the_answer_suite_needs_a_key(
 
     assert "NOT EXECUTED" in capsys.readouterr().out
     assert list(tmp_path.iterdir()) == []
+
+
+# --- Chat classification --------------------------------------------------------------------------
+
+LABELS = {label["message_id"]: label["label"] for label in GOLDEN["chat_labels"]}
+TEXTS = {name: message["text"] for name, message in messages_by_id().items()}
+ID_BY_TEXT = {text: name for name, text in TEXTS.items()}
+
+
+def as_labelled(line: dict[str, Any]) -> str:
+    """The expected class for a labelled message. Evidence for a question is a decision."""
+    name = ID_BY_TEXT[line["text"]]
+    return LABELS.get(name, "decision" if name in ("mr-0030", "mr-0034") else "noise")
+
+
+def test_perfect_labels_meet_the_target() -> None:
+    metrics, matrix = signals.score_labels(LABELS, GOLDEN["chat_labels"])
+
+    result = values(metrics)
+    assert result["Precision (mean of the five classes)"] == ("1.00", True)
+    assert result["Correct labels"][0] == "1.00 (20 of 20)"
+    assert sum(matrix.values()) == 20
+    assert all(true == guess for true, guess in matrix)
+
+
+def test_a_class_that_is_never_predicted_counts_as_zero() -> None:
+    guesses = {**LABELS} | {name: "request" for name, v in LABELS.items() if v == "question"}
+
+    metrics, matrix = signals.score_labels(guesses, GOLDEN["chat_labels"])
+
+    count = sum(label == "question" for label in LABELS.values())
+    requests = sum(label == "request" for label in LABELS.values())
+    expected = (3 + requests / (requests + count)) / 5
+    result = values(metrics)
+    assert result["Precision (mean of the five classes)"][0] == f"{expected:.2f}"
+    assert result["Class question"][0].startswith("precision n/a (0 cases), recall 0.00")
+    assert matrix["question", "request"] == count
+
+
+def test_a_message_without_a_class_is_a_miss_and_blocks_the_target() -> None:
+    guesses = {name: label for name, label in LABELS.items() if name != "hd-0017"}
+
+    metrics, matrix = signals.score_labels(guesses, GOLDEN["chat_labels"])
+
+    result = values(metrics)
+    assert result["Precision (mean of the five classes)"] == ("1.00", False)
+    assert result["Labelled messages without a valid class"] == ("1", False)
+    assert "recall 1.00" not in result["Class blocker"][0]
+    assert matrix["blocker", "none"] == 1
+
+
+def test_the_chat_suite_measures_the_real_pipeline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = SortingClient(as_labelled)
+    use_model(monkeypatch, client)
+
+    code, report, text = run_suite(monkeypatch, tmp_path, "chat")
+
+    assert code == 0
+    metrics = {metric["name"]: metric for metric in report["metrics"]}
+    assert metrics["Precision (mean of the five classes)"]["value"] == "1.00"
+    assert metrics["Evidence for questions that was kept"]["value"] == "3 of 3"
+    assert metrics["Direct-message leakage"]["met"] is True
+    assert len(report["predictions"]) == 92
+    assert not {"dm-0001", "dm-0002"} & set(report["predictions"])
+    assert report["setup"]["model_calls"] == len(client.prompts) == 2
+    assert "| decision | 4 | 0 | 0 | 0 | 0 | 0 |" in text
+
+
+def test_a_chat_run_with_a_failed_batch_is_incomplete(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = SortingClient(as_labelled, LLMProviderError("unavailable"))
+    use_model(monkeypatch, client)
+
+    code, report, text = run_suite(monkeypatch, tmp_path, "chat")
+
+    assert (code, report["complete"]) == (1, False)
+    metrics = {metric["name"]: metric for metric in report["metrics"]}
+    assert metrics["Precision (mean of the five classes)"]["met"] is False
+    assert "**Incomplete:**" in text
+    # Continuing asks only for the failed batch.
+    code, report, _ = run_suite(monkeypatch, tmp_path, "chat")
+    assert (code, report["complete"], len(client.prompts)) == (0, True, 3)
+
+
+def test_the_leak_check_finds_planted_direct_messages(tmp_path: Path) -> None:
+    path = tmp_path / "leak.db"
+    initialize_database(path)
+    exclusion = GOLDEN["direct_message_exclusion"]
+    phrase = exclusion["leak_phrases"][0]
+
+    assert signals.find_leaks(path, ["harmless"], exclusion)[0] == []
+    assert signals.find_leaks(path, [f"... {phrase.upper()} ..."], exclusion)[0] == [phrase]
+    with connect(path) as connection:
+        connection.execute(
+            "INSERT INTO ingestion_attempts VALUES (1, 'now', 'x', 'refused', 'dm-0002')"
+        )
+    leaks, metric = signals.find_leaks(path, [], exclusion)
+    assert (leaks, metric.met) == (["dm-0002"], False)
