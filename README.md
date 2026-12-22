@@ -133,7 +133,8 @@ curl -X POST http://127.0.0.1:8000/qa/query -H "Content-Type: application/json" 
 - Every claim has citations with source, segment, time, speaker and a literal quote. `basis` tells whether something
   was only discussed, is an approved record or was set by a reviewer.
 - `sources` and `passages` show what the search found. They are **sent to Google**, so use synthetic data only.
-- A question takes one model request, or two if the first answer cannot be verified. If the search finds nothing, the
+- A question takes one model call, or two if the first answer cannot be verified. Temporary provider errors can add
+  repeated requests. If the search finds nothing, the
   model is not asked.
 - A verified quote proves that the words were said. It does not prove that the claim follows from them.
 
@@ -209,7 +210,11 @@ uv run python -m evaluation.run_eval --name baseline --suite retrieval
 ```
 
 It exits with code 1 for now, because three of the six questions need chat messages (M9).
-`--suite qa` sends the questions to the real model, at most 12 requests. **It has not been run yet.**
+`--suite qa` sends the questions to the real model: at most 12 calls, plus repeats after provider errors.
+**It has not been run yet.**
+
+Results so far: [retrieval](evaluation/results/retrieval_baseline.md). The search found all 5 required meeting
+passages among its 12, but only 3 of them among the first three.
 
 ## Test and lint
 

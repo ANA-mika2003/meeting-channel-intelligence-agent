@@ -1,0 +1,1103 @@
+{
+ "title": "Retrieval evaluation",
+ "name": "baseline",
+ "complete": false,
+ "notes": [
+  "Measured 2026-12-22T08:01:42+00:00 on 2 meetings, without approved records.",
+  "**Incomplete:** 3 of 6 questions need chat messages, which cannot be ingested before M9. This is not the full M8 evaluation.",
+  "Search only: no model was asked, so this says nothing about answers or about recognizing the unanswerable question. With so few sources, finding the right one is easy; the passage figures say more. The index settings were chosen while looking at these same questions, so results on new questions may be worse."
+ ],
+ "metrics": [
+  {
+   "name": "Correct source in the top 3",
+   "value": "4 of 4 evaluable questions; 1 of 5 not evaluable without chat",
+   "target": "5 of 5",
+   "met": null
+  },
+  {
+   "name": "Required passages in the top 3 passages",
+   "value": "3 of 5 evaluable passages; 3 of 8 not evaluable without chat",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Required passages retrieved",
+   "value": "5 of 5 evaluable passages; 3 of 8 not evaluable without chat",
+   "target": "8 of 8",
+   "met": null
+  },
+  {
+   "name": "Cross-source questions, all sources retrieved",
+   "value": "1 of 1 evaluable questions; 2 of 3 not evaluable without chat",
+   "target": "3 of 3",
+   "met": null
+  },
+  {
+   "name": "Cross-source questions, all passages retrieved",
+   "value": "1 of 1 evaluable questions; 2 of 3 not evaluable without chat",
+   "target": "3 of 3",
+   "met": null
+  }
+ ],
+ "questions": [
+  "qa-01: 00:06:43 in mtg-2026-12-07-sprint-planning: rank 5",
+  "qa-02: 00:04:10 in mtg-2026-12-09-client-status: rank 1; mr-0030 in chat-2026-12-11-harbor-workspace: not evaluable, chat is not ingested",
+  "qa-03: 00:12:06 in mtg-2026-12-07-sprint-planning: rank 3; 00:02:18 in mtg-2026-12-09-client-status: rank 11",
+  "qa-04: 00:04:48 in mtg-2026-12-09-client-status: rank 1; mr-0034 in chat-2026-12-11-harbor-workspace: not evaluable, chat is not ingested",
+  "qa-05: hd-0024 in chat-2026-12-11-harbor-workspace: not evaluable, chat is not ingested",
+  "qa-06: no evidence exists; the search found 12 related passages"
+ ],
+ "setup": {
+  "dataset_version": 1,
+  "golden_sha256": "8eb939995a1cea2ed54f7f83fc3adae8fe2f8427b2fcbf6f715a99d9eb86208e",
+  "golden_human_reviewed": false,
+  "code": "dcaba2e"
+ },
+ "results": {
+  "qa-01": {
+   "sources": [
+    {
+     "rank": 1,
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "title": "Harbor sprint planning"
+    },
+    {
+     "rank": 2,
+     "source_id": "mtg-2026-12-09-client-status",
+     "title": "Meridian weekly status call"
+    }
+   ],
+   "passages": [
+    {
+     "rank": 1,
+     "score": -3.7657,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00029",
+     "timestamp": "00:04:18",
+     "spoken_at": "2026-12-07T10:04:18+05:30",
+     "speaker": "Samira Haddad",
+     "text": "Eventually, maybe. I wouldn't start there.",
+     "approved_record": null
+    },
+    {
+     "rank": 2,
+     "score": -3.5617,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00029",
+     "timestamp": "00:03:39",
+     "spoken_at": "2026-12-09T15:03:39+05:30",
+     "speaker": "Priya Nair",
+     "text": "No. We'd be launching something we haven't finished testing.",
+     "approved_record": null
+    },
+    {
+     "rank": 3,
+     "score": -3.1839,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00039",
+     "timestamp": "00:05:28",
+     "spoken_at": "2026-12-07T10:05:28+05:30",
+     "speaker": "Priya Nair",
+     "text": "Fine with me. Okay, rollout. When this started, the plan was all eleven depots on the same day. I know some of you have feelings about that.",
+     "approved_record": null
+    },
+    {
+     "rank": 4,
+     "score": -3.1714,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00083",
+     "timestamp": "00:11:03",
+     "spoken_at": "2026-12-07T10:11:03+05:30",
+     "speaker": "Mei Lin Tan",
+     "text": "Booking flow first. The gate view's a different animal.",
+     "approved_record": null
+    },
+    {
+     "rank": 5,
+     "score": -3.1447,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00050",
+     "timestamp": "00:06:43",
+     "spoken_at": "2026-12-07T10:06:43+05:30",
+     "speaker": "Priya Nair",
+     "text": "Okay, let's do that. We launch with Leeds and Rotterdam only, and the other nine follow once those two are stable. If it goes wrong, it goes wrong somewhere we can handle it.",
+     "approved_record": null
+    },
+    {
+     "rank": 6,
+     "score": -3.0428,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00055",
+     "timestamp": "00:06:50",
+     "spoken_at": "2026-12-09T15:06:50+05:30",
+     "speaker": "Samira Haddad",
+     "text": "Shall we do training? Our thinking was shift leads first, and then they show everybody else.",
+     "approved_record": null
+    },
+    {
+     "rank": 7,
+     "score": -3.0215,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00045",
+     "timestamp": "00:06:19",
+     "spoken_at": "2026-12-07T10:06:19+05:30",
+     "speaker": "Priya Nair",
+     "text": "So what's the alternative, start small?",
+     "approved_record": null
+    },
+    {
+     "rank": 8,
+     "score": -2.9529,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00007",
+     "timestamp": "00:00:59",
+     "spoken_at": "2026-12-07T10:00:59+05:30",
+     "speaker": "Priya Nair",
+     "text": "Right. Quick look back first. Where did we land with the audit export?",
+     "approved_record": null
+    },
+    {
+     "rank": 9,
+     "score": -2.6971,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00046",
+     "timestamp": "00:06:23",
+     "spoken_at": "2026-12-07T10:06:23+05:30",
+     "speaker": "Rohan Kulkarni",
+     "text": "Two depots. One busy, one quiet. I'd say Leeds and Rotterdam.",
+     "approved_record": null
+    },
+    {
+     "rank": 10,
+     "score": -2.2014,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00028",
+     "timestamp": "00:04:13",
+     "spoken_at": "2026-12-07T10:04:13+05:30",
+     "speaker": "Daniel Osei",
+     "text": "Could it be configurable per depot?",
+     "approved_record": null
+    },
+    {
+     "rank": 11,
+     "score": -1.9651,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00004",
+     "timestamp": "00:00:41",
+     "spoken_at": "2026-12-07T10:00:41+05:30",
+     "speaker": "Daniel Osei",
+     "text": "Before we start, did everyone get the calendar change for standup? Mine still shows half nine.",
+     "approved_record": null
+    },
+    {
+     "rank": 12,
+     "score": -1.9237,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00007",
+     "timestamp": "00:00:50",
+     "spoken_at": "2026-12-09T15:00:50+05:30",
+     "speaker": "Hannah Whitlock",
+     "text": "Yes, but can we start with the double bookings, because I get asked about it every single day.",
+     "approved_record": null
+    }
+   ]
+  },
+  "qa-02": {
+   "sources": [
+    {
+     "rank": 1,
+     "source_id": "mtg-2026-12-09-client-status",
+     "title": "Meridian weekly status call"
+    },
+    {
+     "rank": 2,
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "title": "Harbor sprint planning"
+    }
+   ],
+   "passages": [
+    {
+     "rank": 1,
+     "score": -5.3806,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00034",
+     "timestamp": "00:04:10",
+     "spoken_at": "2026-12-09T15:04:10+05:30",
+     "speaker": "Hannah Whitlock",
+     "text": "Okay, then it's agreed. The pilot goes live on Monday the eleventh of January instead of the fifth, so that we're clear of the stock count.",
+     "approved_record": null
+    },
+    {
+     "rank": 2,
+     "score": -5.0402,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00048",
+     "timestamp": "00:06:31",
+     "spoken_at": "2026-12-07T10:06:31+05:30",
+     "speaker": "Samira Haddad",
+     "text": "Different language, different hauliers, and the manager there actually answers emails.",
+     "approved_record": null
+    },
+    {
+     "rank": 3,
+     "score": -4.9469,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00035",
+     "timestamp": "00:04:23",
+     "spoken_at": "2026-12-09T15:04:23+05:30",
+     "speaker": "Priya Nair",
+     "text": "Agreed. I'll send you a revised pilot plan with the new date in it by Monday.",
+     "approved_record": null
+    },
+    {
+     "rank": 4,
+     "score": -4.5378,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00006",
+     "timestamp": "00:00:40",
+     "spoken_at": "2026-12-09T15:00:40+05:30",
+     "speaker": "Priya Nair",
+     "text": "Welcome, both. I thought we'd do where we are, then the pilot date, then network and people. Does that work?",
+     "approved_record": null
+    },
+    {
+     "rank": 5,
+     "score": -3.6088,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00020",
+     "timestamp": "00:02:33",
+     "spoken_at": "2026-12-09T15:02:33+05:30",
+     "speaker": "Hannah Whitlock",
+     "text": "That's fine, I can live with that. I just needed an answer to give him.",
+     "approved_record": null
+    },
+    {
+     "rank": 6,
+     "score": -3.4833,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00021",
+     "timestamp": "00:02:42",
+     "spoken_at": "2026-12-09T15:02:42+05:30",
+     "speaker": "Priya Nair",
+     "text": "Okay. The date.",
+     "approved_record": null
+    },
+    {
+     "rank": 7,
+     "score": -3.088,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00003",
+     "timestamp": "00:00:22",
+     "spoken_at": "2026-12-07T10:00:22+05:30",
+     "speaker": "Priya Nair",
+     "text": "Okay, that's fine. We've got about fifteen minutes because I'm in another call straight after, so let's keep it moving. What I want out of today is an agreed list for the sprint that ends on the eighteenth.",
+     "approved_record": null
+    },
+    {
+     "rank": 8,
+     "score": -3.0253,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00011",
+     "timestamp": "00:01:35",
+     "spoken_at": "2026-12-07T10:01:35+05:30",
+     "speaker": "Priyanka Rao",
+     "text": "Sure. So what happens is, when a haulier clicks confirm and their connection drops, the browser sends the whole thing again, and we happily create two bookings for the same truck. It's not every time. On a slow connection I could get it maybe one time in five.",
+     "approved_record": null
+    },
+    {
+     "rank": 9,
+     "score": -2.8399,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00013",
+     "timestamp": "00:01:38",
+     "spoken_at": "2026-12-09T15:01:38+05:30",
+     "speaker": "Priya Nair",
+     "text": "Nearly. It's being tested, it isn't live. I'd rather say that than tell you it's done.",
+     "approved_record": null
+    },
+    {
+     "rank": 10,
+     "score": -2.7714,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00079",
+     "timestamp": "00:10:30",
+     "spoken_at": "2026-12-07T10:10:30+05:30",
+     "speaker": "Rohan Kulkarni",
+     "text": "Depends how ugly the anonymising gets. I don't want to give you a date and then miss it.",
+     "approved_record": null
+    },
+    {
+     "rank": 11,
+     "score": -2.6227,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00082",
+     "timestamp": "00:10:15",
+     "spoken_at": "2026-12-09T15:10:15+05:30",
+     "speaker": "Hannah Whitlock",
+     "text": "Would it ever show where the lorries actually are? Live, on a map?",
+     "approved_record": null
+    },
+    {
+     "rank": 12,
+     "score": -2.5825,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00019",
+     "timestamp": "00:02:18",
+     "spoken_at": "2026-12-09T15:02:18+05:30",
+     "speaker": "Priya Nair",
+     "text": "We talked about it on Monday. The reporting side is parked until there's real pilot data to put in it. Right now it would only show our own test bookings.",
+     "approved_record": null
+    }
+   ]
+  },
+  "qa-03": {
+   "sources": [
+    {
+     "rank": 1,
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "title": "Harbor sprint planning"
+    },
+    {
+     "rank": 2,
+     "source_id": "mtg-2026-12-09-client-status",
+     "title": "Meridian weekly status call"
+    }
+   ],
+   "passages": [
+    {
+     "rank": 1,
+     "score": -8.119,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00086",
+     "timestamp": "00:11:18",
+     "spoken_at": "2026-12-07T10:11:18+05:30",
+     "speaker": "Samira Haddad",
+     "text": "Hannah's director wants charts. Bookings per depot, no-shows, average wait. I think we should pull the reporting module into this sprint. It would make the January conversation with them so much easier.",
+     "approved_record": null
+    },
+    {
+     "rank": 2,
+     "score": -7.2302,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00084",
+     "timestamp": "00:11:09",
+     "spoken_at": "2026-12-07T10:11:09+05:30",
+     "speaker": "Samira Haddad",
+     "text": "Okay, can I try my luck with the reporting module?",
+     "approved_record": null
+    },
+    {
+     "rank": 3,
+     "score": -6.3228,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00093",
+     "timestamp": "00:12:06",
+     "spoken_at": "2026-12-07T10:12:06+05:30",
+     "speaker": "Priya Nair",
+     "text": "Let's not commit to it today. The reporting module stays parked until the pilot has given us some real numbers, and then we can have the conversation properly.",
+     "approved_record": null
+    },
+    {
+     "rank": 4,
+     "score": -5.5835,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00074",
+     "timestamp": "00:09:54",
+     "spoken_at": "2026-12-07T10:09:54+05:30",
+     "speaker": "Rohan Kulkarni",
+     "text": "Agreed. It can't be me this sprint though, I'm full.",
+     "approved_record": null
+    },
+    {
+     "rank": 5,
+     "score": -4.3524,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00083",
+     "timestamp": "00:10:22",
+     "spoken_at": "2026-12-09T15:10:22+05:30",
+     "speaker": "Samira Haddad",
+     "text": "It's a nice idea. It isn't in what we're building now.",
+     "approved_record": null
+    },
+    {
+     "rank": 6,
+     "score": -4.3091,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00003",
+     "timestamp": "00:00:22",
+     "spoken_at": "2026-12-07T10:00:22+05:30",
+     "speaker": "Priya Nair",
+     "text": "Okay, that's fine. We've got about fifteen minutes because I'm in another call straight after, so let's keep it moving. What I want out of today is an agreed list for the sprint that ends on the eighteenth.",
+     "approved_record": null
+    },
+    {
+     "rank": 7,
+     "score": -4.0023,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00085",
+     "timestamp": "00:11:15",
+     "spoken_at": "2026-12-07T10:11:15+05:30",
+     "speaker": "Priya Nair",
+     "text": "Go for it.",
+     "approved_record": null
+    },
+    {
+     "rank": 8,
+     "score": -2.777,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00034",
+     "timestamp": "00:04:10",
+     "spoken_at": "2026-12-09T15:04:10+05:30",
+     "speaker": "Hannah Whitlock",
+     "text": "Okay, then it's agreed. The pilot goes live on Monday the eleventh of January instead of the fifth, so that we're clear of the stock count.",
+     "approved_record": null
+    },
+    {
+     "rank": 9,
+     "score": -2.7545,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00080",
+     "timestamp": "00:10:03",
+     "spoken_at": "2026-12-09T15:10:03+05:30",
+     "speaker": "Priya Nair",
+     "text": "Weekend support isn't something we've agreed yet, so I can't promise you anything today.",
+     "approved_record": null
+    },
+    {
+     "rank": 10,
+     "score": -2.6505,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00035",
+     "timestamp": "00:04:23",
+     "spoken_at": "2026-12-09T15:04:23+05:30",
+     "speaker": "Priya Nair",
+     "text": "Agreed. I'll send you a revised pilot plan with the new date in it by Monday.",
+     "approved_record": null
+    },
+    {
+     "rank": 11,
+     "score": -2.4475,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00019",
+     "timestamp": "00:02:18",
+     "spoken_at": "2026-12-09T15:02:18+05:30",
+     "speaker": "Priya Nair",
+     "text": "We talked about it on Monday. The reporting side is parked until there's real pilot data to put in it. Right now it would only show our own test bookings.",
+     "approved_record": null
+    },
+    {
+     "rank": 12,
+     "score": -2.4157,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00083",
+     "timestamp": "00:11:03",
+     "spoken_at": "2026-12-07T10:11:03+05:30",
+     "speaker": "Mei Lin Tan",
+     "text": "Booking flow first. The gate view's a different animal.",
+     "approved_record": null
+    }
+   ]
+  },
+  "qa-04": {
+   "sources": [
+    {
+     "rank": 1,
+     "source_id": "mtg-2026-12-09-client-status",
+     "title": "Meridian weekly status call"
+    },
+    {
+     "rank": 2,
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "title": "Harbor sprint planning"
+    }
+   ],
+   "passages": [
+    {
+     "rank": 1,
+     "score": -21.9306,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00040",
+     "timestamp": "00:04:48",
+     "spoken_at": "2026-12-09T15:04:48+05:30",
+     "speaker": "Olu Adeyemi",
+     "text": "So, the gate scanners sit on a locked-down network. They can't talk to anything outside unless we open a firewall rule, and that needs sign-off from our security lead, Victor. And Victor's on leave from the eighteenth until the middle of January.",
+     "approved_record": null
+    },
+    {
+     "rank": 2,
+     "score": -9.9871,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00042",
+     "timestamp": "00:05:11",
+     "spoken_at": "2026-12-09T15:05:11+05:30",
+     "speaker": "Olu Adeyemi",
+     "text": "Yeah. He's the only one who can approve it. If it isn't signed off before he goes, the scanners can't reach Harbor and there is no pilot on the eleventh.",
+     "approved_record": null
+    },
+    {
+     "rank": 3,
+     "score": -6.5681,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00041",
+     "timestamp": "00:05:09",
+     "spoken_at": "2026-12-09T15:05:09+05:30",
+     "speaker": "Samira Haddad",
+     "text": "Oh.",
+     "approved_record": null
+    },
+    {
+     "rank": 4,
+     "score": -6.1656,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00039",
+     "timestamp": "00:04:45",
+     "spoken_at": "2026-12-09T15:04:45+05:30",
+     "speaker": "Priya Nair",
+     "text": "Please.",
+     "approved_record": null
+    },
+    {
+     "rank": 5,
+     "score": -4.5217,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00057",
+     "timestamp": "00:07:05",
+     "spoken_at": "2026-12-09T15:07:05+05:30",
+     "speaker": "Samira Haddad",
+     "text": "Great. I'll record a short walkthrough video for the shift leads by the seventeenth, so there's something to watch before the holidays.",
+     "approved_record": null
+    },
+    {
+     "rank": 6,
+     "score": -3.6659,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00077",
+     "timestamp": "00:09:45",
+     "spoken_at": "2026-12-09T15:09:45+05:30",
+     "speaker": "Hannah Whitlock",
+     "text": "No, me neither. Leave it open for the moment. I'd rather that than the wrong name.",
+     "approved_record": null
+    },
+    {
+     "rank": 7,
+     "score": -3.3106,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00060",
+     "timestamp": "00:07:25",
+     "spoken_at": "2026-12-09T15:07:25+05:30",
+     "speaker": "Marek Nowak",
+     "text": "Even better. And I'll pick the shift leads for both sites, probably sometime next week, once the rota's out.",
+     "approved_record": null
+    },
+    {
+     "rank": 8,
+     "score": -3.2036,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00008",
+     "timestamp": "00:00:59",
+     "spoken_at": "2026-12-09T15:00:59+05:30",
+     "speaker": "Priya Nair",
+     "text": "Of course. We found the cause on Monday. When a connection drops, the browser sends the booking a second time, and we were accepting both. The fix is written and it went into testing this morning.",
+     "approved_record": null
+    },
+    {
+     "rank": 9,
+     "score": -3.1427,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00055",
+     "timestamp": "00:06:50",
+     "spoken_at": "2026-12-09T15:06:50+05:30",
+     "speaker": "Samira Haddad",
+     "text": "Shall we do training? Our thinking was shift leads first, and then they show everybody else.",
+     "approved_record": null
+    },
+    {
+     "rank": 10,
+     "score": -3.043,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00071",
+     "timestamp": "00:08:49",
+     "spoken_at": "2026-12-09T15:08:49+05:30",
+     "speaker": "Marek Nowak",
+     "text": "I'm not soft. I've parked a lorry in the rain. Twenty years ago you just turned up, somebody shouted a number at you, and you waited until your sandwich went stale. So this is already better.",
+     "approved_record": null
+    },
+    {
+     "rank": 11,
+     "score": -2.9912,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00048",
+     "timestamp": "00:05:58",
+     "spoken_at": "2026-12-09T15:05:58+05:30",
+     "speaker": "Olu Adeyemi",
+     "text": "Brilliant. Then I'll submit the firewall request tomorrow, as soon as that lands.",
+     "approved_record": null
+    },
+    {
+     "rank": 12,
+     "score": -2.961,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00043",
+     "timestamp": "00:05:25",
+     "spoken_at": "2026-12-09T15:05:25+05:30",
+     "speaker": "Hannah Whitlock",
+     "text": "Nobody else can sign?",
+     "approved_record": null
+    },
+    {
+     "rank": 13,
+     "score": -2.6209,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00083",
+     "timestamp": "00:11:03",
+     "spoken_at": "2026-12-07T10:11:03+05:30",
+     "speaker": "Mei Lin Tan",
+     "text": "Booking flow first. The gate view's a different animal.",
+     "approved_record": null
+    }
+   ]
+  },
+  "qa-05": {
+   "sources": [
+    {
+     "rank": 1,
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "title": "Harbor sprint planning"
+    },
+    {
+     "rank": 2,
+     "source_id": "mtg-2026-12-09-client-status",
+     "title": "Meridian weekly status call"
+    }
+   ],
+   "passages": [
+    {
+     "rank": 1,
+     "score": -2.6209,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00083",
+     "timestamp": "00:11:03",
+     "spoken_at": "2026-12-07T10:11:03+05:30",
+     "speaker": "Mei Lin Tan",
+     "text": "Booking flow first. The gate view's a different animal.",
+     "approved_record": null
+    },
+    {
+     "rank": 2,
+     "score": -2.552,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00063",
+     "timestamp": "00:07:40",
+     "spoken_at": "2026-12-09T15:07:40+05:30",
+     "speaker": "Daniel Osei",
+     "text": "Will they be on tablets or the gate PCs?",
+     "approved_record": null
+    },
+    {
+     "rank": 3,
+     "score": -2.2004,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00082",
+     "timestamp": "00:10:59",
+     "spoken_at": "2026-12-07T10:10:59+05:30",
+     "speaker": "Daniel Osei",
+     "text": "Does that cover the gate view?",
+     "approved_record": null
+    },
+    {
+     "rank": 4,
+     "score": -2.0862,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00073",
+     "timestamp": "00:09:11",
+     "spoken_at": "2026-12-09T15:09:11+05:30",
+     "speaker": "Samira Haddad",
+     "text": "Is there anything else at the gate we should know about?",
+     "approved_record": null
+    },
+    {
+     "rank": 5,
+     "score": -2.0127,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00015",
+     "timestamp": "00:02:24",
+     "spoken_at": "2026-12-07T10:02:24+05:30",
+     "speaker": "Priyanka Rao",
+     "text": "Pretty sure, yeah. They had two slots for one truck, and the gate turned the driver away from the second one.",
+     "approved_record": null
+    },
+    {
+     "rank": 6,
+     "score": -1.9779,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00040",
+     "timestamp": "00:04:48",
+     "spoken_at": "2026-12-09T15:04:48+05:30",
+     "speaker": "Olu Adeyemi",
+     "text": "So, the gate scanners sit on a locked-down network. They can't talk to anything outside unless we open a firewall rule, and that needs sign-off from our security lead, Victor. And Victor's on leave from the eighteenth until the middle of January.",
+     "approved_record": null
+    },
+    {
+     "rank": 7,
+     "score": -1.865,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00009",
+     "timestamp": "00:01:17",
+     "spoken_at": "2026-12-09T15:01:17+05:30",
+     "speaker": "Marek Nowak",
+     "text": "Is that the one where my guy on the gate had two slots for one lorry?",
+     "approved_record": null
+    },
+    {
+     "rank": 8,
+     "score": -1.835,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00068",
+     "timestamp": "00:08:19",
+     "spoken_at": "2026-12-09T15:08:19+05:30",
+     "speaker": "Daniel Osei",
+     "text": "Then the gate sees the booking with its real time on it. It doesn't stop anybody at the barrier, that's still a person's call.",
+     "approved_record": null
+    },
+    {
+     "rank": 9,
+     "score": -1.1091,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00062",
+     "timestamp": "00:07:38",
+     "spoken_at": "2026-12-09T15:07:38+05:30",
+     "speaker": "Marek Nowak",
+     "text": "Both, yes.",
+     "approved_record": null
+    },
+    {
+     "rank": 10,
+     "score": -0.9104,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00084",
+     "timestamp": "00:11:09",
+     "spoken_at": "2026-12-07T10:11:09+05:30",
+     "speaker": "Samira Haddad",
+     "text": "Okay, can I try my luck with the reporting module?",
+     "approved_record": null
+    },
+    {
+     "rank": 11,
+     "score": -0.8132,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00010",
+     "timestamp": "00:01:26",
+     "spoken_at": "2026-12-09T15:01:26+05:30",
+     "speaker": "Priya Nair",
+     "text": "Exactly that one.",
+     "approved_record": null
+    },
+    {
+     "rank": 12,
+     "score": -0.6904,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00064",
+     "timestamp": "00:07:46",
+     "spoken_at": "2026-12-09T15:07:46+05:30",
+     "speaker": "Marek Nowak",
+     "text": "Tablets, mostly. The PCs are older than some of the drivers.",
+     "approved_record": null
+    }
+   ]
+  },
+  "qa-06": {
+   "sources": [
+    {
+     "rank": 1,
+     "source_id": "mtg-2026-12-09-client-status",
+     "title": "Meridian weekly status call"
+    },
+    {
+     "rank": 2,
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "title": "Harbor sprint planning"
+    }
+   ],
+   "passages": [
+    {
+     "rank": 1,
+     "score": -8.4574,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00080",
+     "timestamp": "00:10:03",
+     "spoken_at": "2026-12-09T15:10:03+05:30",
+     "speaker": "Priya Nair",
+     "text": "Weekend support isn't something we've agreed yet, so I can't promise you anything today.",
+     "approved_record": null
+    },
+    {
+     "rank": 2,
+     "score": -3.6722,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00086",
+     "timestamp": "00:11:18",
+     "spoken_at": "2026-12-07T10:11:18+05:30",
+     "speaker": "Samira Haddad",
+     "text": "Hannah's director wants charts. Bookings per depot, no-shows, average wait. I think we should pull the reporting module into this sprint. It would make the January conversation with them so much easier.",
+     "approved_record": null
+    },
+    {
+     "rank": 3,
+     "score": -3.5617,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00099",
+     "timestamp": "00:12:47",
+     "spoken_at": "2026-12-07T10:12:47+05:30",
+     "speaker": "Priya Nair",
+     "text": "Is that sitting with Meridian or with us?",
+     "approved_record": null
+    },
+    {
+     "rank": 4,
+     "score": -3.2257,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00016",
+     "timestamp": "00:02:36",
+     "spoken_at": "2026-12-07T10:02:36+05:30",
+     "speaker": "Samira Haddad",
+     "text": "That one got back to Meridian, by the way. Hannah's mentioned it twice.",
+     "approved_record": null
+    },
+    {
+     "rank": 5,
+     "score": -3.0155,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00079",
+     "timestamp": "00:09:56",
+     "spoken_at": "2026-12-09T15:09:56+05:30",
+     "speaker": "Marek Nowak",
+     "text": "And if something breaks on a Saturday? Because Leeds runs Saturdays.",
+     "approved_record": null
+    },
+    {
+     "rank": 6,
+     "score": -2.6567,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-09-client-status",
+     "source_title": "Meridian weekly status call",
+     "segment_id": "mtg-2026-12-09-client-status:00081",
+     "timestamp": "00:10:11",
+     "spoken_at": "2026-12-09T15:10:11+05:30",
+     "speaker": "Marek Nowak",
+     "text": "Okay. As long as it's on somebody's radar.",
+     "approved_record": null
+    },
+    {
+     "rank": 7,
+     "score": -1.3143,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00098",
+     "timestamp": "00:12:37",
+     "spoken_at": "2026-12-07T10:12:37+05:30",
+     "speaker": "Samira Haddad",
+     "text": "Oh, one more. We still don't have the names of the people at the depots who need accounts.",
+     "approved_record": null
+    },
+    {
+     "rank": 8,
+     "score": -1.2031,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00085",
+     "timestamp": "00:11:15",
+     "spoken_at": "2026-12-07T10:11:15+05:30",
+     "speaker": "Priya Nair",
+     "text": "Go for it.",
+     "approved_record": null
+    },
+    {
+     "rank": 9,
+     "score": -1.1896,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00100",
+     "timestamp": "00:12:52",
+     "spoken_at": "2026-12-07T10:12:52+05:30",
+     "speaker": "Samira Haddad",
+     "text": "With them, but I don't think anyone's formally asked.",
+     "approved_record": null
+    },
+    {
+     "rank": 10,
+     "score": -1.0271,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00015",
+     "timestamp": "00:02:24",
+     "spoken_at": "2026-12-07T10:02:24+05:30",
+     "speaker": "Priyanka Rao",
+     "text": "Pretty sure, yeah. They had two slots for one truck, and the gate turned the driver away from the second one.",
+     "approved_record": null
+    },
+    {
+     "rank": 11,
+     "score": -1.0238,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00087",
+     "timestamp": "00:11:33",
+     "spoken_at": "2026-12-07T10:11:33+05:30",
+     "speaker": "Daniel Osei",
+     "text": "I could probably reuse the chart components from the last project. A simple version isn't huge.",
+     "approved_record": null
+    },
+    {
+     "rank": 12,
+     "score": -0.9494,
+     "record_type": "segment",
+     "source_id": "mtg-2026-12-07-sprint-planning",
+     "source_title": "Harbor sprint planning",
+     "segment_id": "mtg-2026-12-07-sprint-planning:00017",
+     "timestamp": "00:02:43",
+     "spoken_at": "2026-12-07T10:02:43+05:30",
+     "speaker": "Priya Nair",
+     "text": "Okay, so it's clearly top of the list. How long do you need?",
+     "approved_record": null
+    }
+   ]
+  }
+ }
+}
