@@ -27,6 +27,7 @@ from app.schemas import (
     OpenQuestion,
     RiskPayload,
     Segment,
+    SignalPayload,
     Standing,
 )
 
@@ -63,7 +64,7 @@ class Evidence(NamedTuple):
 class Candidate(NamedTuple):
     """A finding whose evidence has been verified. The first evidence entry is the main one."""
 
-    payload: ActionPayload | DecisionPayload | RiskPayload
+    payload: ActionPayload | DecisionPayload | RiskPayload | SignalPayload
     standing: Standing
     evidence: tuple[Evidence, ...]
     originals: tuple[dict[str, Any], ...]  # the model's own items, never modified

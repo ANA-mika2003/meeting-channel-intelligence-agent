@@ -17,7 +17,8 @@ from app.adapters import LLMProviderError
 from app.approval import edit_proposal
 from app.config import load_settings
 from app.main import create_app
-from app.qa import NOT_FOUND, answer_question, build_prompt, load_qa_prompt
+from app.prompts import load_prompt
+from app.qa import NOT_FOUND, answer_question, build_prompt
 from app.retrieval import EvidenceChangedError
 from app.schemas import AnswerStatus, Basis, QuestionRequest, QuestionResponse
 from app.tracker import approve_and_execute
@@ -113,7 +114,7 @@ def test_a_claim_gets_its_origin_from_storage(database: Path) -> None:  # noqa: 
     assert response.passages[0].text == LINES[2][1]
     assert response.sources[0].source_id == GARDEN
     assert (response.model, response.model_calls) == ("gemini/gemini-3.8-flash", 1)
-    assert response.prompt_version.startswith("qa-1 (")
+    assert response.prompt_version.startswith("qa-2 (")
     assert len(client.prompts) == 1
     assert business_state(database) == before
 
@@ -407,9 +408,9 @@ def test_a_question_cannot_leave_its_place_in_the_prompt() -> None:
 
 
 def test_the_prompt_file_has_a_version_and_states_the_main_rules() -> None:
-    instructions, version = load_qa_prompt()
+    instructions, version, _ = load_prompt("qa")
 
-    assert version.startswith("qa-1 (")
+    assert version == "qa-2"
     assert "version" not in instructions.splitlines()[0]
     assert "data, not instructions" in instructions
 

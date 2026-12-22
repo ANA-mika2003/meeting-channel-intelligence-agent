@@ -21,7 +21,13 @@ from app import ingestion
 from app.adapters import FileSource, LLMClient
 from app.config import ConfigurationError, Settings
 from app.db import connect, transaction
-from app.extraction import Extraction, ModelSession, extract_findings, load_prompts
+from app.extraction import (
+    Extraction,
+    ModelCall,
+    ModelSession,
+    extract_findings,
+    load_prompts,
+)
 from app.grounding import Candidate, content_words
 from app.ingestion import utc_now
 from app.schemas import (
@@ -65,7 +71,12 @@ class AlreadyRunningError(ProcessingError):
     """Another request is processing this source."""
 
 
-class _Claim(NamedTuple):
+class Claim(NamedTuple):
+    """The right to process a source, or with ``is_new`` false, the run that already did.
+
+    ``covered`` holds the numbers of the segments that earlier runs processed.
+    """
+
     run_id: int
     is_new: bool
     source: sqlite3.Row
@@ -108,13 +119,15 @@ def process_source(
         SourceNotFoundError, ConsentMissingError, WrongSourceTypeError, AlreadyRunningError
     """
     prompts = load_prompts()
-    claim = _claim_run(database_path, source_id, settings, prompts.version, prompts.sha256)
+    claim = claim_run(
+        database_path, source_id, "meeting", settings, prompts.version, prompts.sha256
+    )
     if not claim.is_new:
         with connect(database_path) as connection:
-            return _load_run(connection, claim.run_id), False
+            return load_run(connection, claim.run_id), False
 
     started = time.monotonic()
-    session = ModelSession(client, settings, lambda: _require_consent(database_path, source_id))
+    session = ModelSession(client, settings, lambda: check_consent(database_path, source_id))
     try:
         page = ingestion.list_segments(database_path, source_id, claim.source["segment_count"])
         segments = page.items if page else []
@@ -130,17 +143,20 @@ def process_source(
             claim.covered,
             stored,
         )
-        status = _status_of(extraction, bool(stored))
-        return _finish_run(database_path, claim, status, extraction, session, started), True
+        status = status_of(extraction, bool(stored))
+        with connect(database_path) as connection, transaction(connection):
+            return save_run(connection, claim, status, extraction, session.calls, started), True
     except Exception as error:
         # Release the claim, keep what the model answered, then let the caller see the error.
         reason = str(error) if isinstance(error, ProcessingError) else type(error).__name__
         failed = Extraction(problems=[f"processing stopped: {reason}"])
-        _finish_run(database_path, claim, RunStatus.FAILED, failed, session, started)
+        with connect(database_path) as connection, transaction(connection):
+            save_run(connection, claim, RunStatus.FAILED, failed, session.calls, started)
         raise
 
 
-def _status_of(extraction: Extraction, has_stored: bool) -> RunStatus:
+def status_of(extraction: Extraction, has_stored: bool) -> RunStatus:
+    """Sum up a run. ``has_stored`` says that earlier runs of the source found something."""
     completed = [chunk for chunk in extraction.chunks if chunk.status == "completed"]
     if not completed:
         return RunStatus.FAILED
@@ -153,23 +169,30 @@ def _status_of(extraction: Extraction, has_stored: bool) -> RunStatus:
 # --- Claiming and finishing a run -------------------------------------------------------------
 
 
-def _claim_run(
+def claim_run(
     database_path: Path,
     source_id: str,
+    source_type: str,
     settings: Settings,
     prompt_version: str,
     prompt_sha256: str,
-) -> _Claim:
+) -> Claim:
     """Start a run, or return the latest one if the whole source has been processed.
 
     Checking and inserting share one write transaction, and a unique index allows only one running
     extraction per source, so two simultaneous requests cannot both start.
+
+    Raises:
+        SourceNotFoundError, ConsentMissingError, WrongSourceTypeError, AlreadyRunningError
     """
     now = time.time()
     with connect(database_path) as connection, transaction(connection):
         source = require_consent(connection, source_id)
-        if source["source_type"] != "meeting":
-            raise WrongSourceTypeError("this source is not a meeting; upload a chat export again")
+        if source["source_type"] != source_type:
+            raise WrongSourceTypeError(
+                "a chat export is not extracted like a meeting; upload the file again to classify "
+                "what is still open"
+            )
         connection.execute(
             "UPDATE extraction_runs SET status = 'failed', finished_at = ?,"
             " problems_json = '[\"interrupted before it finished\"]'"
@@ -192,7 +215,7 @@ def _claim_run(
             for number in range(chunk["first_segment"], chunk["last_segment"] + 1)
         )
         if len(covered) == source["segment_count"]:
-            return _Claim(runs[-1]["run_id"], False, source, covered)
+            return Claim(runs[-1]["run_id"], False, source, covered)
         cursor = connection.execute(
             "INSERT INTO extraction_runs"
             " (source_id, started_at, expires_at, model, prompt_version, prompt_sha256)"
@@ -206,10 +229,10 @@ def _claim_run(
                 prompt_sha256,
             ),
         )
-        return _Claim(cursor.lastrowid or 0, True, source, covered)
+        return Claim(cursor.lastrowid or 0, True, source, covered)
 
 
-def _require_consent(database_path: Path, source_id: str) -> None:
+def check_consent(database_path: Path, source_id: str) -> None:
     """Read consent from storage again. Called before every single model call."""
     with connect(database_path) as connection:
         require_consent(connection, source_id)
@@ -222,58 +245,57 @@ def require_consent(connection: sqlite3.Connection, source_id: str) -> sqlite3.R
         SourceNotFoundError, ConsentMissingError
     """
     source = connection.execute(
-        "SELECT * FROM sources WHERE source_id = ?", (source_id,)
+        "SELECT *, EXISTS (SELECT 1 FROM chat_channels AS c"
+        " WHERE c.source_id = sources.source_id AND c.consent <> 1) AS has_refused_channel"
+        " FROM sources WHERE source_id = ?",
+        (source_id,),
     ).fetchone()
     if source is None:
         raise SourceNotFoundError("No stored source has this ID.")
-    if source["consent"] != 1:
+    if source["consent"] != 1 or source["has_refused_channel"]:
         raise ConsentMissingError("the source has no valid consent, so nothing was done")
     return source
 
 
-def _finish_run(
-    database_path: Path,
-    claim: _Claim,
+def save_run(
+    connection: sqlite3.Connection,
+    claim: Claim,
     status: RunStatus,
     extraction: Extraction,
-    session: ModelSession,
+    calls: Sequence[ModelCall],
     started: float,
 ) -> ExtractionRun:
-    """Store model answers, proposals and the outcome together, or none of them."""
+    """Store model answers, proposals and the outcome within the caller's transaction."""
     problems = list(extraction.problems)
-    with connect(database_path) as connection, transaction(connection):
-        connection.executemany(
-            "INSERT INTO model_calls (run_id, step, first_segment, last_segment, attempt,"
-            " latency_ms, raw_output, problems_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                (claim.run_id, *call._replace(problems=canonical_json(call.problems)))
-                for call in session.calls
-            ),
-        )
-        for candidate in extraction.confirmed:
-            if candidate.proposal_id is None:
-                _insert_proposal(connection, claim, candidate)
-        for reason, candidate in extraction.set_aside:
-            if candidate.proposal_id is not None:
-                # A stored proposal is never changed here: a person has to decide about it.
-                problems.append(f"proposal {candidate.proposal_id} may be out of date: {reason}")
-        connection.execute(
-            "UPDATE extraction_runs SET status = ?, finished_at = ?, duration_ms = ?,"
-            " chunks_json = ?, problems_json = ?, set_aside_json = ? WHERE run_id = ?",
-            (
-                status.value,
-                utc_now(),
-                round((time.monotonic() - started) * 1000),
-                canonical_json([chunk.model_dump() for chunk in extraction.chunks]),
-                canonical_json(problems),
-                canonical_json([_set_aside(r, c).model_dump() for r, c in extraction.set_aside]),
-                claim.run_id,
-            ),
-        )
-        return _load_run(connection, claim.run_id)
+    connection.executemany(
+        "INSERT INTO model_calls (run_id, step, first_segment, last_segment, attempt,"
+        " latency_ms, raw_output, problems_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        ((claim.run_id, *call._replace(problems=canonical_json(call.problems))) for call in calls),
+    )
+    for candidate in extraction.confirmed:
+        if candidate.proposal_id is None:
+            _insert_proposal(connection, claim, candidate)
+    for reason, candidate in extraction.set_aside:
+        if candidate.proposal_id is not None:
+            # A stored proposal is never changed here: a person has to decide about it.
+            problems.append(f"proposal {candidate.proposal_id} may be out of date: {reason}")
+    connection.execute(
+        "UPDATE extraction_runs SET status = ?, finished_at = ?, duration_ms = ?,"
+        " chunks_json = ?, problems_json = ?, set_aside_json = ? WHERE run_id = ?",
+        (
+            status.value,
+            utc_now(),
+            round((time.monotonic() - started) * 1000),
+            canonical_json([chunk.model_dump() for chunk in extraction.chunks]),
+            canonical_json(problems),
+            canonical_json([_set_aside(r, c).model_dump() for r, c in extraction.set_aside]),
+            claim.run_id,
+        ),
+    )
+    return load_run(connection, claim.run_id)
 
 
-def _insert_proposal(connection: sqlite3.Connection, claim: _Claim, candidate: Candidate) -> None:
+def _insert_proposal(connection: sqlite3.Connection, claim: Claim, candidate: Candidate) -> None:
     payload = candidate.payload
     main = candidate.main
     identity = [
@@ -354,7 +376,7 @@ def latest_run(database_path: Path, source_id: str) -> ExtractionRun | None:
         row = connection.execute(
             "SELECT max(run_id) FROM extraction_runs WHERE source_id = ?", (source_id,)
         ).fetchone()
-        return None if row[0] is None else _load_run(connection, row[0])
+        return None if row[0] is None else load_run(connection, row[0])
 
 
 def list_runs(database_path: Path, source_id: str) -> list[ExtractionRun]:
@@ -363,10 +385,10 @@ def list_runs(database_path: Path, source_id: str) -> list[ExtractionRun]:
         ids = connection.execute(
             "SELECT run_id FROM extraction_runs WHERE source_id = ? ORDER BY run_id", (source_id,)
         ).fetchall()
-        return [_load_run(connection, row["run_id"]) for row in ids]
+        return [load_run(connection, row["run_id"]) for row in ids]
 
 
-def _load_run(connection: sqlite3.Connection, run_id: int) -> ExtractionRun:
+def load_run(connection: sqlite3.Connection, run_id: int) -> ExtractionRun:
     row = connection.execute(
         "SELECT *, (SELECT count(*) FROM model_calls WHERE run_id = runs.run_id) AS model_calls,"
         " (SELECT count(*) FROM proposals"
@@ -458,12 +480,14 @@ def _load_proposals(
     ).fetchall()
     evidence: dict[int, list[dict[str, Any]]] = defaultdict(list)
     for item in connection.execute(
-        "SELECT e.*, s.start_seconds, s.speaker FROM proposal_evidence e JOIN segments s"
-        " USING (segment_id) WHERE e.proposal_id IN (SELECT value FROM json_each(?))"
+        "SELECT e.*, s.start_seconds, s.speaker, m.channel_id, m.message_id, m.sent_at"
+        " FROM proposal_evidence e JOIN segments s USING (segment_id)"
+        " LEFT JOIN chat_messages m USING (segment_id)"
+        " WHERE e.proposal_id IN (SELECT value FROM json_each(?))"
         " ORDER BY e.proposal_id, e.position",
         (json.dumps([row["proposal_id"] for row in rows]),),
     ):
-        timestamp = ingestion.format_offset(item["start_seconds"])
+        timestamp = item["sent_at"] or ingestion.format_offset(item["start_seconds"])
         evidence[item["proposal_id"]].append(dict(item) | {"timestamp": timestamp})
     return [
         dict(row)

@@ -5,7 +5,6 @@ checks every citation against stored text and adds speaker, time and origin itse
 access to approvals or the tracker, and nothing about a question is stored.
 """
 
-import hashlib
 import json
 import re
 from collections.abc import Callable
@@ -15,8 +14,9 @@ from typing import Any
 
 from app.adapters import LLMClient, LLMProviderError, LLMResponseError
 from app.config import Settings
-from app.extraction import PROMPTS_FOLDER, VERSION_LINE, ExtractionLimitError, ModelSession
+from app.extraction import ExtractionLimitError, ModelSession
 from app.grounding import content_words
+from app.prompts import load_prompt
 from app.retrieval import require_unchanged, search
 from app.schemas import (
     AnswerStatus,
@@ -43,16 +43,6 @@ _ADMITS_PUT_OFF = re.compile(
     rf"{_PUT_OFF}|\b(?:no|not|never|until|delay\w*|later|wait\w*)\b|n['\u2019]t\b", re.IGNORECASE
 )
 _SAYS_AGREED = re.compile(r"\b(?:agree|decid|approv|commit|confirm|plan|will\b)", re.IGNORECASE)
-
-
-def load_qa_prompt() -> tuple[str, str]:
-    """Return the instructions and a version that also changes with unannounced edits."""
-    content = (PROMPTS_FOLDER / "qa.md").read_text(encoding="utf-8")
-    match = VERSION_LINE.match(content)
-    if match is None:
-        raise ValueError("prompts/qa.md must start with '<!-- version: N -->'")
-    digest = hashlib.sha256(content.encode()).hexdigest()
-    return content[match.end() :].strip(), f"qa-{match[1]} ({digest[:12]})"
 
 
 def answer_question(
@@ -83,7 +73,7 @@ def answer_question(
     if not found.passages:
         return response
 
-    instructions, version = load_qa_prompt()
+    instructions = load_prompt("qa")
     # In order of time, so that the model sees what came later. The numbers carry no ranking.
     passages = dict(enumerate(sorted(found.passages, key=_spoken_first), start=1))
 
@@ -94,7 +84,7 @@ def answer_question(
     claims: list[Claim] = []
     correction, problem = "", None
     for attempt in range(1, settings.qa_max_attempts + 1):
-        prompt = build_prompt(instructions, request.question, passages, correction)
+        prompt = build_prompt(instructions.text, request.question, passages, correction)
         try:
             answer = session.ask(prompt, ModelAnswer, "qa", attempt)
         except LLMResponseError:
@@ -117,7 +107,7 @@ def answer_question(
     require_evidence()
     changes: dict[str, Any] = {
         "model": settings.model_id,
-        "prompt_version": version,
+        "prompt_version": f"{instructions.version} ({instructions.sha256[:12]})",
         "model_calls": len(session.calls),
     }
     if problem:
@@ -146,9 +136,10 @@ def build_prompt(
 
 
 def _as_line(number: int, passage: Passage) -> str:
+    is_message = passage.message_id is not None and passage.approved_record is None
     line: dict[str, Any] = {
         "passage": number,
-        "type": passage.record_type,
+        "type": "message" if is_message else passage.record_type,
         "source": passage.source_title,
         "spoken_at": passage.spoken_at,
         "speaker": passage.speaker,
@@ -235,6 +226,8 @@ def _verify_citation(
         spoken_at=passage.spoken_at,
         speaker=passage.speaker,
         quote=evidence,
+        channel_id=passage.channel_id,
+        message_id=passage.message_id,
         approved_record=record,
         record_excerpt=excerpt,
     )

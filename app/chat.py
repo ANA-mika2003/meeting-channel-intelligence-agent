@@ -1,18 +1,28 @@
-"""Chat exports: consent, validation and storage.
+"""Chat exports: consent, validation, classification and storage.
 
 An export is one JSON document, so its consent can only be read by opening it. Nothing else in it is
 looked at before that. Direct messages and channels without consent are dropped by their channel
 alone: their messages are not validated, counted, stored or sent anywhere.
+
+The remaining messages exist only in memory until they are classified. Signals are then stored
+together with a pending proposal for each. Noise is never stored. To process an export from a file
+without the API, run ``python -m app.chat <file>``.
 """
 
 import json
 import sqlite3
+import sys
+import time
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from app.adapters import FileSource
-from app.db import connect, transaction
+from app.adapters import FileSource, LLMClient, LocalFileSource, create_llm_client
+from app.config import ConfigurationError, Settings, load_settings
+from app.db import connect, index_messages, initialize_database, transaction
+from app.extraction import Extraction, ModelCall, ModelSession
+from app.grounding import Candidate, Evidence
 from app.ingestion import (
     IngestionStoppedError,
     find_existing,
@@ -21,24 +31,34 @@ from app.ingestion import (
     utc_now,
     validate,
 )
-from app.proposals import canonical_json, sha256_text
+from app.prompts import load_prompt
+from app.proposals import (
+    ProcessingError,
+    canonical_json,
+    check_consent,
+    claim_run,
+    latest_run,
+    require_consent,
+    save_run,
+    sha256_text,
+    status_of,
+)
 from app.schemas import (
     ChatChannel,
     ChatExport,
     ChatMessage,
+    ChatUploadResult,
+    ExtractionRun,
     IngestionOutcome,
     IngestionResult,
+    RunStatus,
+    Segment,
+    SignalPayload,
 )
+from app.signals import LabelledMessage, NumberedMessage, classify_messages
 
 MAX_EXPORT_BYTES = 2 * 1024 * 1024
 MAX_CHANNELS = 200
-
-
-class NumberedMessage(NamedTuple):
-    """A message with its fixed place: by channel, then by time. The numbers start at 1."""
-
-    number: int
-    message: ChatMessage
 
 
 class ParsedChat(NamedTuple):
@@ -259,3 +279,170 @@ def _find_changed_message(connection: sqlite3.Connection, chat: ParsedChat) -> s
         if stored.get(message.message_id, content) != content:
             return message.message_id
     return None
+
+
+# --- Classification -------------------------------------------------------------------------------
+
+
+def ingest_chat(
+    database_path: Path,
+    document: FileSource,
+    settings: Settings,
+    create_client: Callable[[], LLMClient],
+) -> ChatUploadResult:
+    """Ingest an export, classify its messages and propose every signal for review.
+
+    Uploading the same export again classifies only what is still open, for example because the
+    model was unavailable, and does nothing if everything is done. The file is needed for that,
+    because unclassified messages are not stored.
+    """
+    ingested, chat = register_chat(database_path, document)
+    result = ChatUploadResult(**ingested.model_dump())
+    if chat is None:
+        return result
+    try:
+        run, noise = _classify_chat(database_path, chat, settings, create_client)
+    except (ConfigurationError, ProcessingError) as error:
+        problem = f"not classified, upload the export again later: {error}"
+        return result.model_copy(update={"classification_problem": problem})
+    return result.model_copy(update={"classification": run, "discarded_as_noise": noise})
+
+
+def _classify_chat(
+    database_path: Path,
+    chat: ParsedChat,
+    settings: Settings,
+    create_client: Callable[[], LLMClient],
+) -> tuple[ExtractionRun | None, int | None]:
+    """Classify the open messages and store the signals. Returns the run and the amount of noise.
+
+    No connection is open while the model is working. Signals, proposals, index entries and the
+    outcome of the run are stored in one transaction.
+    """
+    prompt = load_prompt("signals")
+    source_id = chat.export.source_id
+    claim = claim_run(
+        database_path, source_id, "chat_export", settings, prompt.version, prompt.sha256
+    )
+    if not claim.is_new:
+        return latest_run(database_path, source_id), None
+
+    started = time.monotonic()
+    calls: list[ModelCall] = []
+    try:
+        session = ModelSession(
+            create_client(), settings, lambda: check_consent(database_path, source_id)
+        )
+        calls = session.calls
+        with connect(database_path) as connection:
+            stored = find_stored_messages(connection, chat)
+        result = classify_messages(
+            session, settings, prompt.text, chat.messages, claim.covered, stored.keys()
+        )
+        signals = [entry for entry in result.labels if entry.answer.label != "noise"]
+        extraction = Extraction(chunks=result.batches)
+        with connect(database_path) as connection, transaction(connection):
+            require_consent(connection, source_id)
+            extraction.confirmed = _store_signals(connection, chat, signals)
+            status = status_of(extraction, bool(stored))
+            run = save_run(connection, claim, status, extraction, calls, started)
+        return run, len(result.labels) - len(signals)
+    except Exception as error:
+        # Release the claim, keep what the model answered, then let the caller see the error.
+        is_known = isinstance(error, ConfigurationError | ProcessingError)
+        reason = str(error) if is_known else type(error).__name__
+        failed = Extraction(problems=[f"processing stopped: {reason}"])
+        with connect(database_path) as connection, transaction(connection):
+            save_run(connection, claim, RunStatus.FAILED, failed, calls, started)
+        raise
+
+
+def _store_signals(
+    connection: sqlite3.Connection, chat: ParsedChat, signals: Sequence[LabelledMessage]
+) -> list[Candidate]:
+    """Store and index the messages behind the signals, and return what to propose.
+
+    A message that another export brought in while the model was working stays as it is, so it is
+    neither stored nor proposed twice.
+    """
+    source_id = chat.export.source_id
+    stored = find_stored_messages(connection, chat)
+    first_sent = min(message.timestamp for _, message in chat.messages)
+    candidates = []
+    for (number, message), answer in signals:
+        if message.message_id in stored:
+            continue
+        sent_at = message.timestamp.isoformat()
+        segment = Segment(
+            segment_id=f"{source_id}:{message.message_id}",
+            ordinal=number,
+            timestamp=sent_at,
+            start_seconds=int((message.timestamp - first_sent).total_seconds()),
+            speaker=message.author,
+            text=message.text,
+        )
+        connection.execute(
+            "INSERT INTO segments (segment_id, source_id, ordinal, start_seconds, speaker, text)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                segment.segment_id,
+                source_id,
+                number,
+                segment.start_seconds,
+                segment.speaker,
+                segment.text,
+            ),
+        )
+        connection.execute(
+            "INSERT INTO chat_messages (segment_id, source_id, channel_id, message_id, thread_id,"
+            " sent_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                segment.segment_id,
+                source_id,
+                message.channel_id,
+                message.message_id,
+                message.thread_id,
+                sent_at,
+            ),
+        )
+        payload = SignalPayload(
+            signal=answer.label,
+            description=" ".join(message.text.split())[:1000],
+            author=message.author,
+            confidence=answer.confidence,
+        )
+        evidence = (Evidence("evidence", segment, message.text),)
+        candidates.append(Candidate(payload, "confirmed", evidence, (answer.model_dump(),)))
+    index_messages(connection, source_id)
+    return candidates
+
+
+def main(arguments: Sequence[str]) -> int:
+    """Process one export file and print what happened. Returns the exit code."""
+    if len(arguments) != 1:
+        print("Usage: python -m app.chat <export.json>")
+        return 2
+    try:
+        settings = load_settings()
+    except ConfigurationError as error:
+        print(error)
+        return 1
+    initialize_database(settings.database_path)
+    result = ingest_chat(
+        settings.database_path,
+        LocalFileSource(Path(arguments[0])),
+        settings,
+        lambda: create_llm_client(settings),
+    )
+    print(f"{result.outcome}: {result.reason}")
+    if result.classification_problem:
+        print(result.classification_problem)
+    run = result.classification
+    if run is None:
+        return 1
+    print(f"classification {run.status}: {run.proposals} signals wait for review")
+    return 0 if run.status in (RunStatus.SUCCEEDED, RunStatus.EMPTY) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

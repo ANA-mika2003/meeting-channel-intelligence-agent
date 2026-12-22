@@ -159,7 +159,7 @@ class SourceSummary(BaseModel):
 
 
 class Segment(BaseModel):
-    """One spoken turn, exactly as it appears in the source."""
+    """One spoken turn or one chat message, exactly as it appears in the source."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -169,6 +169,7 @@ class Segment(BaseModel):
     start_seconds: int
     speaker: str
     text: str
+    message_id: str | None = None  # for chat only
 
 
 class Page[ItemT](BaseModel):
@@ -259,6 +260,18 @@ class Reconciliation(StrictModel):
     links: list[CandidateLink]
 
 
+class ModelLabel(StrictModel):
+    """The class of one message, which is named by the number it was shown with."""
+
+    message: int
+    label: Literal["decision", "blocker", "question", "request", "noise"]
+    confidence: Level
+
+
+class BatchLabels(StrictModel):
+    labels: list[ModelLabel]
+
+
 # --- Verified proposals. A payload holds the values that a person may later edit. The quotes behind
 # --- them are stored separately and can never be changed.
 
@@ -304,7 +317,26 @@ class RiskPayload(StrictModel):
     open_questions: list[OpenQuestion] = []
 
 
-Payload = Annotated[ActionPayload | DecisionPayload | RiskPayload, Field(discriminator="kind")]
+SignalClass = Literal["decision", "blocker", "question", "request"]
+
+
+class SignalPayload(StrictModel):
+    """A chat message worth attention. The description is the message itself, on one line.
+
+    A signal is a kind of its own, whatever its class: only an ``action`` can reach the tracker.
+    """
+
+    kind: Literal["signal"] = "signal"
+    signal: SignalClass
+    description: Text
+    author: str
+    confidence: Level
+    open_questions: list[OpenQuestion] = []
+
+
+Payload = Annotated[
+    ActionPayload | DecisionPayload | RiskPayload | SignalPayload, Field(discriminator="kind")
+]
 
 
 class RunStatus(StrEnum):
@@ -318,13 +350,18 @@ class RunStatus(StrEnum):
 
 
 class EvidenceRecord(BaseModel):
-    """A verified quote. Speaker and time come from the stored segment."""
+    """A verified quote. Speaker and time come from the stored segment.
+
+    ``timestamp`` is the offset from the start of a meeting, or the time a message was sent.
+    """
 
     field: str
     segment_id: str
     timestamp: str
     speaker: str
     quote: str
+    channel_id: str | None = None  # this and the next are for chat only
+    message_id: str | None = None
 
 
 class SetAsideFinding(BaseModel):
@@ -359,6 +396,14 @@ class MeetingUploadResult(IngestionResult):
 
     extraction: ExtractionRun | None = None
     extraction_problem: str | None = None
+
+
+class ChatUploadResult(IngestionResult):
+    """Ingestion outcome plus what classification did with the messages that were still open."""
+
+    classification: ExtractionRun | None = None
+    discarded_as_noise: int | None = None  # by this upload; null if nothing was classified
+    classification_problem: str | None = None
 
 
 class ProposalStatus(StrEnum):
@@ -464,6 +509,11 @@ class RiskChanges(StrictModel):
     owner: Name = ""
 
 
+class SignalChanges(StrictModel):
+    signal: SignalClass = "question"
+    description: Line = ""
+
+
 class ReviewRequest(StrictModel):
     """What every review operation needs. ``reviewer`` is self-declared, not authenticated."""
 
@@ -478,7 +528,8 @@ class EditRequest(ReviewRequest):
     changes: dict[str, Any] = Field(
         min_length=1,
         description="Action: description, owner, due_date. Decision: description, rationale, "
-        "alternatives. Risk: description, affected_area, severity, severity_reason, owner.",
+        "alternatives. Risk: description, affected_area, severity, severity_reason, owner. "
+        "Signal: signal, description.",
     )
 
 
@@ -564,7 +615,8 @@ class ApprovedRecord(BaseModel):
 class Passage(BaseModel):
     """One search result, with everything about its origin read from storage.
 
-    ``text`` is literal source text. For an approved record, it is the main quote behind it.
+    ``text`` is literal source text. For an approved record, it is the main quote behind it. For a
+    chat message, ``source_title`` is its channel and ``timestamp`` the time it was sent.
     """
 
     rank: int
@@ -577,15 +629,18 @@ class Passage(BaseModel):
     spoken_at: str
     speaker: str
     text: str
+    channel_id: str | None = None  # this and the next are for chat only
+    message_id: str | None = None
     approved_record: ApprovedRecord | None = None
 
 
 class RankedSource(BaseModel):
-    """A source at the position of its best passage."""
+    """A meeting or a single chat message, at the position of its best passage."""
 
     rank: int
     source_id: str
     title: str
+    message_id: str | None = None
 
 
 class SearchResult(BaseModel):
@@ -638,6 +693,8 @@ class Citation(BaseModel):
     spoken_at: str
     speaker: str
     quote: str
+    channel_id: str | None = None  # this and the next are for chat only
+    message_id: str | None = None
     approved_record: ApprovedRecord | None
     record_excerpt: str | None
 

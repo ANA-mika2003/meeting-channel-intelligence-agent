@@ -540,6 +540,25 @@ def index_source(connection: sqlite3.Connection, source_id: str) -> None:
     connection.execute(f"{_INDEX_SEGMENTS} WHERE source_id = ?", (source_id,))
 
 
+def index_messages(connection: sqlite3.Connection, source_id: str) -> None:
+    """Make newly stored chat messages searchable, within the transaction that stores them.
+
+    Neighbouring messages often belong to other conversations, so the context of a reply is only the
+    message that started its thread, if that one is stored. Takes one indexed lookup per message.
+    """
+    connection.execute(
+        "INSERT INTO search_documents (record_type, record_id, source_id, speaker, body, context)"
+        " SELECT 'segment', s.segment_id, s.source_id, s.speaker, s.text, coalesce(start.text, '')"
+        " FROM chat_messages AS m JOIN segments AS s ON s.segment_id = m.segment_id"
+        " LEFT JOIN chat_messages AS first"
+        "  ON first.channel_id = m.channel_id AND first.message_id = m.thread_id"
+        " LEFT JOIN segments AS start ON start.segment_id = first.segment_id"
+        " WHERE m.source_id = ? AND NOT EXISTS (SELECT 1 FROM search_documents AS d"
+        "  WHERE d.record_type = 'segment' AND d.record_id = m.segment_id)",
+        (source_id,),
+    )
+
+
 def index_proposal(connection: sqlite3.Connection, proposal_id: int) -> None:
     """Make the index agree with a proposal after its status or revision changed.
 

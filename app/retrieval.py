@@ -1,8 +1,9 @@
 """Finding passages for a question with SQLite full-text search. Nothing here can write.
 
-Two kinds of records are searchable: every segment of a consented source, and every proposal in its
-approved revision. The services that store them also index them, in the same transaction. A search
-nevertheless checks again that each hit is still eligible, so an outdated index entry is never used.
+Two kinds of records are searchable: every segment of a consented source, which is a spoken turn or
+a stored chat message, and every proposal in its approved revision. The services that store them
+also index them, in the same transaction. A search nevertheless checks again that each hit is still
+eligible, so an outdated index entry is never used.
 """
 
 import re
@@ -25,6 +26,17 @@ MAX_TERMS = 32
 MAX_PASSAGE_CHARACTERS = 2000
 # How much a match in each column counts: the text itself, the speaker's name, neighbouring turns.
 COLUMN_WEIGHTS = (1.0, 0.5, 0.2)
+
+# Payload fields that say nothing beyond what a passage shows anyway.
+NOT_SHOWN = {
+    "kind",
+    "speaker",
+    "stated_by",
+    "author",
+    "confidence",
+    "owner_named",
+    "open_questions",
+}
 
 # Words that say nothing about the topic of a question. The index itself keeps every word.
 QUESTION_WORDS = frozenset(
@@ -57,7 +69,9 @@ _ELIGIBLE = """
     JOIN sources AS s ON s.source_id = d.source_id AND s.consent = 1
     LEFT JOIN proposals AS p
         ON d.record_type = 'proposal' AND p.proposal_id = CAST(d.record_id AS INTEGER)
-    WHERE (d.record_type = 'segment'
+    WHERE NOT EXISTS (
+            SELECT 1 FROM chat_channels AS c WHERE c.source_id = s.source_id AND c.consent <> 1)
+        AND (d.record_type = 'segment'
         OR (d.record_type = 'proposal' AND p.status = 'approved'
             AND p.current_revision = d.revision))"""
 
@@ -123,16 +137,18 @@ def search(database_path: Path, question: str) -> SearchResult:
             (*COLUMN_WEIGHTS, query, MAX_PASSAGES, MAX_PASSAGES + MIN_SOURCES),
         ).fetchall()
         passages: list[Passage] = []
-        titles: dict[str, str] = {}
+        # The source of a chat passage is the single message, not the whole export.
+        sources: dict[tuple[str, str | None], str] = {}
         for hit in hits:
-            if len(passages) >= MAX_PASSAGES and len(titles) >= MIN_SOURCES:
+            if len(passages) >= MAX_PASSAGES and len({s for s, _ in sources}) >= MIN_SOURCES:
                 break
-            titles.setdefault(hit["source_id"], hit["title"])
-            passages.append(_load_passage(connection, hit, len(passages) + 1, terms))
+            passage = _load_passage(connection, hit, len(passages) + 1, terms)
+            sources.setdefault((passage.source_id, passage.message_id), passage.source_title)
+            passages.append(passage)
     return SearchResult(
         sources=[
-            RankedSource(rank=rank, source_id=source_id, title=title)
-            for rank, (source_id, title) in enumerate(titles.items(), start=1)
+            RankedSource(rank=rank, source_id=source_id, message_id=message_id, title=title)
+            for rank, ((source_id, message_id), title) in enumerate(sources.items(), start=1)
         ],
         passages=passages,
     )
@@ -169,22 +185,30 @@ def _load_passage(
     if hit["record_type"] == "proposal":
         record, segment_id, quote = _load_record(connection, int(hit["record_id"]))
     segment = connection.execute(
-        "SELECT * FROM segments WHERE segment_id = ?", (segment_id,)
+        "SELECT s.*, m.channel_id, m.message_id, m.sent_at, c.name AS channel_name"
+        " FROM segments AS s LEFT JOIN chat_messages AS m USING (segment_id)"
+        " LEFT JOIN chat_channels AS c"
+        "  ON c.source_id = m.source_id AND c.channel_id = m.channel_id WHERE s.segment_id = ?",
+        (segment_id,),
     ).fetchone()
-    spoken_at = datetime.fromisoformat(hit["started_at"]) + timedelta(
-        seconds=segment["start_seconds"]
+    offset = timedelta(seconds=segment["start_seconds"])
+    spoken_at = (
+        segment["sent_at"] or (datetime.fromisoformat(hit["started_at"]) + offset).isoformat()
     )
+    is_message = segment["message_id"] is not None
     return Passage(
         rank=rank,
         score=round(hit["score"], 4),
         record_type=hit["record_type"],
         source_id=hit["source_id"],
-        source_title=hit["title"],
+        source_title=f"Chat channel {segment['channel_name']}" if is_message else hit["title"],
         segment_id=segment_id,
-        timestamp=format_offset(segment["start_seconds"]),
-        spoken_at=spoken_at.isoformat(),
+        timestamp=spoken_at if is_message else format_offset(segment["start_seconds"]),
+        spoken_at=spoken_at,
         speaker=segment["speaker"],
-        text=quote or _excerpt(segment["text"], terms),
+        text=_excerpt(quote or segment["text"], terms),
+        channel_id=segment["channel_id"],
+        message_id=segment["message_id"],
         approved_record=record,
     )
 
@@ -203,10 +227,9 @@ def _load_record(
         if review.decision == "approved" and review.revision == proposal.revision
     )
     main = next(entry for entry in proposal.evidence if entry.field == "evidence")
-    hidden = {"kind", "speaker", "stated_by", "confidence", "owner_named", "open_questions"}
     values = {
         name: ", ".join(value) if isinstance(value, list) else value
-        for name, value in proposal.payload.model_dump(exclude=hidden).items()
+        for name, value in proposal.payload.model_dump(exclude=NOT_SHOWN).items()
         if value
     }
     record = ApprovedRecord(

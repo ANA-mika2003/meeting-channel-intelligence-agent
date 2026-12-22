@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from app import ingestion
 from app.adapters import StreamSource
 from app.config import load_settings
-from app.main import MAX_REQUEST_BYTES, create_app
+from app.main import MAX_UPLOAD_BYTES, create_app
 from tests.test_ingestion import GARDEN_TRANSCRIPT, make_metadata
 
 
@@ -152,7 +152,7 @@ def test_oversized_requests_are_refused_before_they_are_parsed(
 ) -> None:
     monkeypatch.setattr(ingestion, "ingest_meeting", lambda *_: pytest.fail("reached the service"))
 
-    too_large = upload(client, make_metadata(), b"x" * MAX_REQUEST_BYTES)
+    too_large = upload(client, make_metadata(), b"x" * MAX_UPLOAD_BYTES["/sources/meetings"])
     chunked = client.post("/sources/meetings", content=iter([b"x"]))
 
     assert too_large.status_code == 413

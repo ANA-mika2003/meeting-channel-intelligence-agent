@@ -62,6 +62,8 @@ class Settings(BaseModel):
     extraction_max_attempts: int = Field(default=3, ge=1, le=5)
     extraction_deadline_seconds: float = Field(default=1200, gt=0, le=3600)
 
+    chat_batch_messages: int = Field(default=60, ge=1, le=200)
+
     qa_max_attempts: int = Field(default=2, ge=1, le=5)
 
     tracker_provider: Literal["mock"] = "mock"

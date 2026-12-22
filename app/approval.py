@@ -35,9 +35,16 @@ from app.schemas import (
     RejectionRequest,
     ReviewRequest,
     RiskChanges,
+    SignalChanges,
+    SignalPayload,
 )
 
-CHANGES_BY_KIND = {"action": ActionChanges, "decision": DecisionChanges, "risk": RiskChanges}
+CHANGES_BY_KIND = {
+    "action": ActionChanges,
+    "decision": DecisionChanges,
+    "risk": RiskChanges,
+    "signal": SignalChanges,
+}
 
 
 class ProposalNotFoundError(ProcessingError):
@@ -86,9 +93,10 @@ def edit_proposal(database_path: Path, proposal_id: int, request: EditRequest) -
             if question.field not in changed and getattr(old, question.field) != UNSPECIFIED
         ]
         updated = {correction.field: correction.after for correction in corrections}
-        payload_json = canonical_json(
-            add_open_questions(old.model_copy(update=updated), kept).model_dump()
-        )
+        new = old.model_copy(update=updated)
+        if not isinstance(new, SignalPayload):  # a signal has no value that could be missing
+            new = add_open_questions(new, kept)
+        payload_json = canonical_json(new.model_dump())
         revision = proposal.revision + 1
         connection.execute(
             "INSERT INTO proposal_revisions (proposal_id, revision, payload_json, payload_sha256,"

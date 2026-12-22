@@ -354,10 +354,12 @@ def list_sources(database_path: Path, limit: int, after: str = "") -> Page[Sourc
 def list_segments(
     database_path: Path, source_id: str, limit: int, after: int = 0
 ) -> Page[Segment] | None:
-    """Return a source's segments in spoken order, or None if the source is not stored."""
+    """Return a source's segments in order, or None if the source is not stored."""
     with connect(database_path) as connection:
         rows = connection.execute(
-            "SELECT * FROM segments WHERE source_id = ? AND ordinal > ? ORDER BY ordinal LIMIT ?",
+            "SELECT s.*, m.message_id FROM segments AS s LEFT JOIN chat_messages AS m"
+            " USING (segment_id) WHERE s.source_id = ? AND s.ordinal > ?"
+            " ORDER BY s.ordinal LIMIT ?",
             (source_id, after, limit + 1),
         ).fetchall()
         if (

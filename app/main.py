@@ -11,7 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app import __version__, approval, ingestion, proposals, qa, tracker
+from app import __version__, approval, chat, ingestion, proposals, qa, tracker
 from app.adapters import LLMClient, StreamSource, create_llm_client
 from app.config import ConfigurationError, Settings, load_settings
 from app.db import initialize_database
@@ -19,6 +19,7 @@ from app.schemas import (
     AnswerStatus,
     ApprovalRequest,
     ApprovalResult,
+    ChatUploadResult,
     EditRequest,
     ExtractionRun,
     Identifier,
@@ -40,8 +41,11 @@ from app.schemas import (
     WriteOutcome,
 )
 
-# Both files plus room for the multipart headers. All other requests are small JSON objects.
-MAX_REQUEST_BYTES = ingestion.MAX_TRANSCRIPT_BYTES + ingestion.MAX_METADATA_BYTES + 16 * 1024
+# The files plus room for the multipart headers. All other requests are small JSON objects.
+MAX_UPLOAD_BYTES = {
+    "/sources/meetings": ingestion.MAX_TRANSCRIPT_BYTES + ingestion.MAX_METADATA_BYTES + 16 * 1024,
+    "/sources/chats": chat.MAX_EXPORT_BYTES + 16 * 1024,
+}
 MAX_JSON_BYTES = 64 * 1024
 
 STATUS_BY_OUTCOME = {
@@ -90,8 +94,7 @@ async def limit_request_size(
     defines that there is no body.
     """
     if request.method in ("POST", "PATCH"):
-        is_upload = request.url.path == "/sources/meetings"
-        maximum = MAX_REQUEST_BYTES if is_upload else MAX_JSON_BYTES
+        maximum = MAX_UPLOAD_BYTES.get(request.url.path, MAX_JSON_BYTES)
         declared = request.headers.get("content-length", "0")
         if "transfer-encoding" in request.headers or not declared.isdecimal():
             return JSONResponse({"detail": "A Content-Length header is required."}, 411)
@@ -186,6 +189,28 @@ def create_app(settings: Settings | None = None, llm_client: LLMClient | None = 
         response.status_code = STATUS_BY_OUTCOME[result.outcome]
         return result
 
+    @app.post(
+        "/sources/chats",
+        tags=["ingestion"],
+        status_code=201,
+        responses={
+            code: {"model": ChatUploadResult} for code in sorted({*STATUS_BY_OUTCOME.values()})
+        },
+    )
+    def ingest_chat(export: UploadFile, response: Response) -> ChatUploadResult:
+        """Ingest a chat export from a JSON file and classify its messages.
+
+        Direct messages and channels without consent are left out before anything else happens.
+        This calls the model and can take minutes. Signals become pending proposals; noise is not
+        stored. The status code reflects the ingestion outcome, and `classification` holds the
+        rest. After an incomplete classification, upload the same file again.
+        """
+        result = chat.ingest_chat(
+            database_path, StreamSource(export.file), settings, get_llm_client
+        )
+        response.status_code = STATUS_BY_OUTCOME[result.outcome]
+        return result
+
     @app.get("/sources", tags=["ingestion"])
     def list_sources(limit: PageLimit = 50, after: Identifier | None = None) -> Page[SourceSummary]:
         """List stored sources in order of their ID."""
@@ -197,7 +222,7 @@ def create_app(settings: Settings | None = None, llm_client: LLMClient | None = 
         limit: PageLimit = 100,
         after: Annotated[int, Query(ge=0, le=10**9)] = 0,
     ) -> Page[Segment]:
-        """List the normalized segments of one source in spoken order."""
+        """List the turns of a meeting in spoken order, or the stored messages of a chat."""
         page = ingestion.list_segments(database_path, source_id, limit, after)
         if page is None:
             raise HTTPException(404, "No stored source has this ID.")
