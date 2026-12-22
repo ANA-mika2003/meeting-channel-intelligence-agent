@@ -4,8 +4,9 @@ Turns meeting transcripts and chat exports into traceable records. The agent is 
 actions, decisions and risks with verbatim evidence, hold them for human approval, write approved
 actions to a mock tracker, answer questions with citations and produce scheduled digests.
 
-**Current status: Phase 4 in progress. Meetings can be ingested (M1, M2), and extraction (M3 to M5) is implemented,
-but its quality has not been measured yet.** The adapter passed a
+**Current status: Phase 5 complete. Meetings can be ingested (M1, M2), and proposals can be reviewed and written to a
+mock tracker through the API (M6, M7). Extraction (M3 to M5) is implemented, but its quality has not been measured
+yet.** The adapter passed a
 [live connection check](evaluation/results/llm_smoke_2026-12-22.md) on 2026-12-22, after an earlier attempt
 timed out while the model was overloaded.
 
@@ -18,8 +19,8 @@ timed out while the model was overloaded.
 | M3 | Extract action items | MUST | In progress | Implemented, quality not measured yet |
 | M4 | Extract decisions | MUST | In progress | Implemented, quality not measured yet |
 | M5 | Extract risks and blockers | SHOULD | In progress | Implemented, quality not measured yet |
-| M6 | Review and approval queue | MUST | Not built | Planned |
-| M7 | Write approved items to a tracker | MUST | Not built | Planned, against a local mock |
+| M6 | Review and approval queue | MUST | Done | API only, the interface follows in Phase 9. Reviewer names are self-declared |
+| M7 | Write approved items to a tracker | MUST | Done | Actions only, to a local mock |
 | M8 | Cross-source question answering | MUST | Not built | Planned |
 | M9 | Classify chat-channel signals | SHOULD | Not built | Planned |
 | M10 | Scheduled end-of-day digest | SHOULD | Not built | Planned |
@@ -56,7 +57,8 @@ uv run python seed.py
 
 This stores the two valid sample meetings (108 and 90 segments), refuses the one without consent and rejects
 the malformed one. All four outcomes are expected. Running it again changes nothing except the list of
-attempts. The database is created at `DATABASE_PATH` (default `var/app.db`); to start over, delete that file.
+attempts. It also puts four untidy items from "other people" into the mock tracker. The database is created at
+`DATABASE_PATH` (default `var/app.db`); to start over, delete that file.
 
 ## Run the backend
 
@@ -94,10 +96,31 @@ curl http://127.0.0.1:8000/proposals
 - The free tier allows 20 model requests per day. Both sample meetings together need at least nine.
 - Repeating the command after success returns the earlier result without calling the model. After a partial or failed
   run it processes only what is missing.
-- Results are stored as `pending` proposals. Nothing can approve or export them yet.
+- Results are stored as `pending` proposals and stay pending until a person decides.
 
 How chunking, evidence checks and merging work is described in
 [docs/architecture.md](docs/architecture.md#how-extraction-works-implemented).
+
+## Review proposals and write to the tracker
+
+Each decision names the revision and the payload hash that the reviewer saw. Take both from
+`GET /proposals/{proposal_id}`:
+
+```bash
+curl -X PATCH http://127.0.0.1:8000/proposals/1 -H "Content-Type: application/json" \
+  -d '{"expected_revision": 1, "reviewer": "Rae", "reason": "Confirmed by phone", "changes": {"owner": "Dan Hill"}}'
+
+curl -X POST http://127.0.0.1:8000/proposals/1/approve -H "Content-Type: application/json" \
+  -d '{"expected_revision": 2, "payload_sha256": "<hash from the answer above>", "reviewer": "Rae"}'
+```
+
+- **Editing** creates a new revision that needs its own approval. The model's original output and the evidence stay.
+- **Approving an action** writes it to the tracker at once. If that fails, the approval stays and
+  `POST /proposals/{proposal_id}/execute` tries again. Approved decisions and risks are never written.
+- **Rejecting** is final and needs a `reason`.
+- **After the write,** a proposal can no longer be changed here.
+
+The rules are in [docs/architecture.md](docs/architecture.md#how-review-and-tracker-writes-work-implemented).
 
 ## API
 
@@ -109,15 +132,22 @@ How chunking, evidence checks and merging work is described in
 | `GET /ingestion-attempts` | See every attempt, including refusals and rejections |
 | `POST /sources/{source_id}/extraction` | Extract from a stored source, or finish an incomplete extraction |
 | `GET /sources/{source_id}/extraction` | See the latest outcome, including failures and findings that were not proposed |
-| `GET /proposals` | List pending proposals with their evidence, optionally for one `source_id` |
-| `GET /proposals/{proposal_id}` | See one proposal with the model's original output |
+| `GET /proposals` | List proposals with their evidence, optionally for one `source_id` or `status` |
+| `GET /proposals/{proposal_id}` | See one proposal with the model's original output, all revisions and reviews |
+| `PATCH /proposals/{proposal_id}` | Correct values, which creates a new pending revision |
+| `POST /proposals/{proposal_id}/approve` | Approve one exact revision; an action is then written to the tracker |
+| `POST /proposals/{proposal_id}/reject` | Reject one exact revision for good |
+| `POST /proposals/{proposal_id}/execute` | Write an approved action, or try again. Safe to repeat |
+| `POST /tracker/recover` | Execute everything approved but not yet written, for example after a crash |
+| `GET /tracker/items` | See the items in the tracker |
+| `GET /tracker/write-attempts` | See every write attempt, including refused, failed and repeated ones |
 
 ```bash
 curl -F "metadata=@meeting.json" -F "transcript=@meeting.txt" http://127.0.0.1:8000/sources/meetings
 ```
 
 In Windows PowerShell, type `curl.exe` instead of `curl`. Listings return `next_cursor`: pass it as `after` (or
-`before` for attempts) to get the next page. The file format, outcomes and status codes are in
+`before` for the two attempt lists) to get the next page. The file format, outcomes and status codes are in
 [docs/architecture.md](docs/architecture.md#how-meeting-ingestion-works-implemented).
 
 ## Sample data
@@ -166,7 +196,7 @@ uv run ruff check .
 
 The finished project will need three commands: `uv sync --locked` to install, `uv run python seed.py`
 to load sample data and `uv run python run.py` to start the backend and interface together.
-**`seed.py` loads meetings only so far, and `run.py` does not exist yet.** No paid service will be required.
+**`seed.py` loads meetings and tracker items so far, and `run.py` does not exist yet.** No paid service will be required.
 
 ## Documentation
 

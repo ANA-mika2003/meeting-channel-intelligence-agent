@@ -38,19 +38,19 @@ scheduler) and one UI process.
 | Component | Module | Responsibility | Status |
 |---|---|---|---|
 | Configuration | `app/config.py` | Load and validate settings; protect the API key | **Implemented** |
-| API | `app/main.py` | Routing and request validation only | **Implemented:** health, ingestion, extraction, reading proposals |
+| API | `app/main.py` | Routing and request validation only | **Implemented:** health, ingestion, extraction, review, tracker |
 | LLM adapter | `app/adapters.py` | Provider-independent structured generation | **Implemented** |
 | File adapters | `app/adapters.py` | Bounded reads of local files and uploads | **Implemented** |
-| Persistence | `app/db.py` | Schema, connections, transactions | **Implemented** for sources, segments and ingestion attempts |
-| Domain schemas | `app/schemas.py` | Pydantic models for records and API payloads | **Implemented** for ingestion |
+| Persistence | `app/db.py` | Schema, connections, transactions | **Implemented** for everything up to tracker writes |
+| Domain schemas | `app/schemas.py` | Pydantic models for records and API payloads | **Implemented** up to tracker writes |
 | Ingestion | `app/ingestion.py` | Consent gate, parsing, normalization, storage, listings | **Implemented** for meetings |
 | Chunking | `app/chunking.py` | Overlapping chunks along speaker turns | **Implemented** |
 | Extraction | `app/extraction.py` | Prompts, model calls, corrective retries, time limits | **Implemented** |
 | Grounding | `app/grounding.py` | Check evidence, owners and topics; merge repeated findings | **Implemented** |
 | Deadlines | `app/dates.py` | Turn quoted wording into a date by fixed rules | **Implemented** |
-| Proposals | `app/proposals.py` | Runs, consent recheck, storing and reading pending proposals | **Implemented** |
-| Approval | `app/approval.py` | Proposal state machine and audit trail | Planned |
-| Tracker | `app/tracker.py` | Execute approved actions once; log every attempt | Planned |
+| Proposals | `app/proposals.py` | Runs, consent recheck, storing and reading proposals | **Implemented** |
+| Approval | `app/approval.py` | Edit, approve and reject; audit trail | **Implemented** |
+| Tracker | `app/tracker.py` | Execute approved actions once; log every attempt | **Implemented** |
 | Retrieval | `app/retrieval.py` | FTS5 search and cited answers | Planned |
 | Chat | `app/chat.py` | Exclude DMs, classify signals, discard noise | Planned |
 | Digest | `app/digest.py` | Scheduled per-channel digest | Planned |
@@ -71,18 +71,71 @@ scheduler) and one UI process.
 7. **Ask.** Questions run against FTS5. Every claim cites a source; no support means "not found".
 8. **Digest.** The scheduler builds a per-channel file from approved items only.
 
-## Backend approval boundary
+## Backend approval boundary (implemented)
 
-Approval is a property of the data, not of the interface. It is planned at three levels:
+Approval is a property of the data, not of the interface. It is enforced at three levels:
 
 - **API:** there is no endpoint that writes to the tracker without naming a proposal.
 - **Service:** only an `approved` proposal whose current revision and payload hash match the approval
   can be executed. This is rechecked immediately before the write.
-- **Persistence:** database constraints restrict states and make the write key unique, so repeated
-  execution cannot create a duplicate.
+- **Persistence:** triggers refuse a status without a matching review and a job without a matching
+  approval. The write key is unique, so repeated execution cannot create a duplicate.
 
 The safe default is inaction: a proposal nobody reviews stays `pending`. Without authentication (out
 of scope), the approver identity is a self-declared name recorded for audit.
+
+### How review and tracker writes work (implemented)
+
+A proposal's **review status** and its **execution status** are separate. A failed write does not undo an approval.
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    pending --> pending: edit (new revision)
+    pending --> approved: approve
+    pending --> rejected: reject
+    approved --> pending: edit (job cancelled)
+    approved --> rejected: reject (job cancelled)
+```
+
+Once the tracker item exists, no transition is allowed any more. `rejected` is final.
+
+**Review** (`app/approval.py`). Each operation is one write transaction. It checks consent, the expected revision and
+the status, and only then changes anything. So if two reviewers act on the same revision, the second gets a conflict.
+
+- **Edit.** Only these fields can change: description, owner and date of an action; description, rationale and
+  alternatives of a decision; description, area, severity, its reason and owner of a risk. Each correction is
+  stored with the old value, the new value, the author and the reason. The API lists such fields in
+  `human_corrected_fields`, so they are never mistaken for something the source says.
+- **Approve.** The request names the revision and the SHA-256 hash of its payload. Before storing, every quote is
+  compared with the source again. For an action, an execution job is stored in the same transaction.
+- **Reject.** Needs a reason and cancels a job that has not succeeded.
+
+**Execution** (`app/tracker.py`). `execute()` takes a proposal ID and nothing else. In one write transaction it:
+
+1. loads the stored state and checks: kind is action, status is approved, consent, hash of the payload, quotes, and
+   a valid job whose approval has the current revision and hash;
+2. returns `deduplicated` if the job has already succeeded;
+3. otherwise calls the tracker with a key that never changes for a proposal, marks the job as succeeded and logs it.
+
+| Outcome | HTTP | Meaning |
+|---|---|---|
+| `created` | 200 | Item written |
+| `deduplicated` | 200 | The item existed already; nothing written |
+| `blocked` | 409 | A check refused the write. The tracker was not called |
+| `failed` | 502 | The tracker did not accept the item. Nothing is lost, repeating is safe |
+
+`POST /approve` answers 200 whenever the approval was stored; its `execution` field holds the outcome of the write.
+
+**Failures.** If a check or the tracker refuses, the transaction is rolled back and the attempt is logged in a new one.
+If the process dies, the job is still queued, and `POST /tracker/recover` executes it. The mock writes in the same
+transaction as the job status, so there is no moment at which only one of them is stored. A real tracker cannot do
+that: there, the key must prevent the duplicate after a lost answer.
+
+**Complexity**, for *N* proposals, *r* revisions of one and *q* quotes: finding a proposal, its job or an item by key
+is one index lookup, O(log N). Review and execution read the proposal's own history and cited segments, O(r + q).
+Recovery handles at most `limit` jobs per request. A write holds the database's single write lock, so other writes
+wait for it.
 
 ## External adapter boundaries
 
@@ -90,7 +143,7 @@ of scope), the approver identity is a self-declared name recorded for audit.
 |---|---|---|---|
 | LLM provider | Structured generation | Gemini free tier (test double in tests) | **Implemented** |
 | Document store | Read one file, up to a size limit | Local files and uploads | **Implemented** |
-| Work tracker | Only the operations M7 needs | Mock over a local table, messy seed data | Planned |
+| Work tracker | Create an item, list items | Mock over a local table, messy seed data | **Implemented** |
 | Chat workspace | Read exported messages | Mock reading a local export file | Planned |
 
 Each interface lists only operations the agent uses, and one factory selects the implementation from
@@ -153,13 +206,20 @@ A single SQLite file holds sources, segments and ingestion attempts. The schema 
 are switched on for every connection, because SQLite leaves them off by default. Triggers block any change
 to stored evidence.
 
-For extraction it also holds runs, model calls, proposals, revisions and evidence. Later phases will add approval
-events, the tracker write log, chat signals and FTS5 indexes.
+For extraction it also holds runs, model calls, proposals, revisions and evidence; for review and execution, reviews,
+execution jobs, write attempts and the mock tracker's items. Later phases will add chat signals and FTS5 indexes.
+
+**Migrations.** `PRAGMA user_version` holds the schema version, now 4. `MIGRATIONS` in `app/db.py` lists one script per
+version. A new database runs all of them and an older one only those it lacks, so both end up the same. All
+steps share one transaction: after an error, the file is as it was before.
 
 What the database itself guarantees for proposals:
 
 - A quote must be a literal part of the cited segment, and the segment must belong to the proposal's source.
-- `pending` is the only status that exists so far.
+- A new proposal is `pending`. Another status needs a review of the current revision with the same payload hash.
+- A job needs an approved action. A proposal has at most one job that is not cancelled.
+- A proposal with such a job cannot change its status or revision.
+- Reviews and write attempts cannot be changed or deleted.
 - Original model output, evidence, revisions and finished runs cannot be changed or deleted.
 - The same finding cannot be stored twice, and a source can have only one running extraction.
 

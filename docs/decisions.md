@@ -144,6 +144,28 @@ model fails.
 levels gave valid answers; low took 51 seconds and the default 76. Most of that was waiting, so the limits are now
 110 seconds per attempt and 240 per call.
 
+**D32. Approvals are records, not flags.** A review row names the revision and the payload hash. An edit creates a
+higher revision, so an old approval stops applying without being changed or deleted, and the history stays complete.
+
+**D33. A migration step, not a new database.** The old status column allowed only `pending`. It is dropped and added
+again with three values, which leaves every other column alone. *Trade-off:* for the length of the migration the
+protection against updates is off, but nothing else can write during that transaction.
+
+**D34. Only listed fields can be edited.** Speaker, quoted deadline, confidence and evidence describe the source, so a
+reviewer cannot change them. An edited owner may be somebody the source never names; it is marked as a correction.
+
+**D35. Approving an action executes it at once.** The approval is the authorization, so a second step would add nothing.
+The approval is committed first, together with a queued job. A failed or interrupted write needs no new approval.
+
+**D36. The mock tracker shares the database and the transaction.** This rules out a race between edit and
+execution and leaves nothing to repair after a crash. *Trade-off:* a real tracker would be called while the
+write lock is held. It would need a separate "in progress" job state with an expiry time, as extraction runs have.
+
+**D37. A tracker item is final.** Changing or closing tickets from here is out of scope, so editing stops once the item
+exists. Otherwise the reviewed proposal and the ticket would silently differ.
+
+**D38. Recovery is a request, not a startup task.** A restart should not write to another system unnoticed.
+
 ## Interpretations of ambiguous requirements
 
 | # | Ambiguity | Interpretation |
@@ -189,6 +211,13 @@ levels gave valid answers; low took 51 seconds and the default 76. Most of that 
   languages that put spaces between words.
 - Model answers are stored at the end of a run. If the server is killed during a run, they are lost and the source
   can be processed again only after the run expires (time limit plus one minute).
+
+- The reviewer's name is typed in, not verified. It is an audit label: anyone who can reach the API can use any name.
+- The checks protect against mistakes and direct API calls, not against someone who can change the database file.
+- An attempt whose process is killed leaves no entry in the write log. The job stays queued, and its recovery is logged.
+- If a tracker stored an item but reported a failure, and the proposal was then edited, later attempts fail with a
+  clear message, because the old item has other content. This cannot happen with the mock.
+- Review and tracker writes were tested with scripted extraction results, not yet with proposals from the live model.
 
 ## Unresolved
 
