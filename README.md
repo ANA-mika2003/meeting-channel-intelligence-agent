@@ -4,8 +4,9 @@ Turns meeting transcripts and chat exports into traceable records. The agent is 
 actions, decisions and risks with verbatim evidence, hold them for human approval, write approved
 actions to a mock tracker, answer questions with citations and produce scheduled digests.
 
-**Current status: Phases 1 and 2. Configuration, a health endpoint, the LLM adapter, the sample data and the
-golden labels exist. No M1–M13 capability is built yet, and no model quality has been measured.** The adapter passed a
+**Current status: Phases 1 to 3. Configuration, a health endpoint, the LLM adapter, the sample data and the
+golden labels exist, and meetings can be ingested (M1, M2). Nothing is extracted yet, and no model quality has
+been measured.** The adapter passed a
 [live connection check](evaluation/results/llm_smoke_2026-12-22.md) on 2026-12-22, after an earlier attempt
 timed out while the model was overloaded.
 
@@ -13,8 +14,8 @@ timed out while the model was overloaded.
 
 | ID | Capability | Priority | Status | Note |
 |---|---|---|---|---|
-| M1 | Ingest and normalize a source | MUST | Not built | Planned |
-| M2 | Consent gate | MUST | Not built | Planned |
+| M1 | Ingest and normalize a source | MUST | Done | Upload or seed command; text transcripts with JSON metadata only (no audio, VTT or JSON transcripts) |
+| M2 | Consent gate | MUST | Done | For meetings; chat exports follow with M9 |
 | M3 | Extract action items | MUST | Not built | Planned |
 | M4 | Extract decisions | MUST | Not built | Planned |
 | M5 | Extract risks and blockers | SHOULD | Not built | Planned |
@@ -47,6 +48,16 @@ uv sync --locked
 The backend and the tests need no API key. To change a setting, copy `.env.example` to `.env` (ignored by
 Git) and edit it. Real environment variables take precedence over the file, and blank values use the
 defaults.
+
+## Load the sample data
+
+```bash
+uv run python seed.py
+```
+
+This stores the two valid sample meetings (108 and 90 segments), refuses the one without consent and rejects
+the malformed one. All four outcomes are expected. Running it again changes nothing except the list of
+attempts. The database is created at `DATABASE_PATH` (default `var/app.db`); to start over, delete that file.
 
 ## Run the backend
 
@@ -124,7 +135,7 @@ uv run ruff check .
 
 The finished project will need three commands: `uv sync --locked` to install, `uv run python seed.py`
 to load sample data and `uv run python run.py` to start the backend and interface together.
-**`seed.py` and `run.py` do not exist yet.** No paid service will be required.
+**`seed.py` loads meetings only so far, and `run.py` does not exist yet.** No paid service will be required.
 
 ## Documentation
 
