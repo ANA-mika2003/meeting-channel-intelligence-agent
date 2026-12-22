@@ -75,7 +75,7 @@ a live result**, so the table above still describes the older version.
 | Answers cited one source where two were needed | Each part of a claim needs a source, or the answer is withheld (D70) |
 | An answer could name a wrong date next to a genuine quote | Every day in a claim has to come from the quoted words (D72) |
 
-Two attempts to measure this were refused with HTTP 503:
+Two attempts to measure the first three were refused with HTTP 503, and the last one was made afterwards:
 [second run](evaluation/results/flash_lite_run_2_2026-12-22.md), [third run](evaluation/results/flash_lite_run_3_2026-12-22.md).
 
 ## Known limitations
