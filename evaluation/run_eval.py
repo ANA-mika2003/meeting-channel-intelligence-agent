@@ -290,7 +290,9 @@ def main() -> int:
     print(f"Database: {database}")
     seed_meetings(database, MEETINGS_FOLDER)
     complete = True
-    sources = list_sources(database, limit=200).items
+    # The database may also hold a chat, which has its own suite.
+    stored = list_sources(database, limit=200).items
+    sources = [source for source in stored if source.source_type == "meeting"]
     for source in sources:
         print(f"Processing {source.source_id} ...", flush=True)
         run, is_new = process_source(database, source.source_id, client, settings)
@@ -300,8 +302,9 @@ def main() -> int:
         )
 
     runs = [run for source in sources for run in list_runs(database, source.source_id)]
-    proposals = load_all_proposals(database)
-    calls = load_calls(database)
+    names = {source.source_id for source in sources}
+    proposals = [p for p in load_all_proposals(database) if p.source_id in names]
+    calls = [call for call in load_calls(database) if call["source_id"] in names]
     metrics, details = build_details([as_prediction(p) for p in proposals], runs)
     metrics += quote_metrics(check_stored_quotes(proposals), check_raw_quotes(calls))
     if not complete:  # what was not processed could still break a target

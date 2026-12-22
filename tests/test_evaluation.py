@@ -23,7 +23,7 @@ from evaluation.scoring import (
     shared_words,
 )
 from tests.dataset import load_chat, load_golden, load_segments, messages_by_id
-from tests.fakes import SortingClient
+from tests.fakes import FakeLLMClient, SortingClient
 from tests.test_extraction import ScriptedClient, answer
 
 GOLDEN = load_golden()
@@ -546,3 +546,23 @@ def test_no_suite_may_use_the_database_of_the_application(
 
     assert run_eval.main() == 2
     assert not path.exists()
+
+
+def test_extraction_can_continue_in_a_database_that_also_holds_a_chat(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """All suites may share a database. Extraction then leaves the chat and its signals alone."""
+    monkeypatch.setenv("GEMINI_API_KEY", "scripted-model-needs-no-key")
+    sorter = SortingClient(lambda _: "question")
+    monkeypatch.setattr(signals, "create_llm_client", lambda _: sorter)
+    assert run_suite(monkeypatch, tmp_path, "chat")[0] == 0
+    empty = json.dumps({"actions": [], "decisions": [], "risks": []})
+    extractor = FakeLLMClient(*[empty] * 7)
+    monkeypatch.setattr(run_eval, "create_llm_client", lambda _: extractor)
+
+    code, report, _ = run_suite(monkeypatch, tmp_path, "extraction")
+
+    assert code == 0
+    assert {run["source_id"][:4] for run in report["runs"]} == {"mtg-"}
+    assert report["proposals"] == []
+    assert report["usage"]["model_calls"] == len(extractor.prompts) == 7
