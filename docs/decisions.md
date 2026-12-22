@@ -236,6 +236,23 @@ cannot be out of step with it. *Alternative:* writing files into a folder, which
 **D59. The same matter from a meeting and from chat stays two items.** Only overlapping quotes count as the same.
 Recognizing the same matter in other words would need a model or guessing.
 
+**D60. A preview has a key of its own.** Before, a digest made by hand for 18:00 took the place of the scheduled one, which
+then never appeared. *Trade-off:* the same slot can have two digests; the page says which one was made by hand.
+
+**D61. The demonstration uses new sources, not a moved cutoff.** `seed.py --demo-day` writes a synthetic meeting and chat
+with today's times. Model, review and approvals are real, so D55 stays as it is. *Trade-off:* it needs about 3 model
+requests. The replay with simulated approvals stays in the evaluation, which refuses the application's database.
+
+**D62. The backend runs in a thread of `run.py`, the interface in a child process.** On Windows a child process cannot be
+asked to end politely, but the backend has a scheduler and running requests. The interface holds no data, so it can
+simply be ended. *Alternative:* a process manager, which is one more dependency.
+
+**D63. The API refuses other websites by `Origin` and `Host`.** A website open in the same browser could otherwise approve a
+proposal. *Alternative:* a login, which is out of scope. A program on this computer is not stopped by this.
+
+**D64. The start of a tracker write is stored before the write.** This closes the gap that an attempt of a killed process
+left no log entry. *Trade-off:* one more small transaction per write, and the entry appears only after a minute.
+
 ## Interpretations of ambiguous requirements
 
 | # | Ambiguity | Interpretation |
@@ -284,7 +301,7 @@ Recognizing the same matter in other words would need a model or guessing.
 
 - The reviewer's name is typed in, not verified. It is an audit label: anyone who can reach the API can use any name.
 - The checks protect against mistakes and direct API calls, not against someone who can change the database file.
-- An attempt whose process is killed leaves no entry in the write log. The job stays queued, and its recovery is logged.
+- An attempt whose process is killed is logged late: at the first start or write that is at least a minute later.
 - If a tracker stored an item but reported a failure, and the proposal was then edited, later attempts fail with a
   clear message, because the old item has other content. This cannot happen with the mock.
 - **Search:** only word forms are recognized, not synonyms, and stemming is made for English. Languages written without
@@ -311,9 +328,16 @@ Recognizing the same matter in other words would need a model or guessing.
 - **Two incomplete live runs:** extraction processed 2 of 7 parts and chat classification 1 of 2 batches, because the
   model was often overloaded (HTTP 503 or a timeout).
 
+- **Interface:** a session belongs to one browser tab. Reloading the page forgets the name, the answer to a question and
+  the outcome of a request that is still running; the backend finishes that request all the same.
+- **Interface tests** run the pages in one thread. The behaviour on a real double click was checked by hand in Edge with a
+  scripted model, not in the test suite.
+- **Stopping during a model call:** the backend waits ten seconds, prints an error trace and ends. The run counts as
+  unfinished until it expires.
+- **API access:** any program on this computer can use the API. Only requests from other websites are refused.
+- **Demo-day files** made shortly after midnight have times of the day before. The command says so.
+
 ## Unresolved
 
-- With the sample data, approvals made during a demonstration are later than 9 December, so a replayed digest is empty.
-  The owner has to decide how the demonstration should handle this.
 - Consent withdrawn after ingestion is not handled: stored sources cannot be deleted yet.
 - The golden labels need the owner's review.

@@ -4,8 +4,9 @@ Turns meeting transcripts and chat exports into traceable records. The agent is 
 actions, decisions and risks with verbatim evidence, hold them for human approval, write approved
 actions to a mock tracker, answer questions with citations and produce scheduled digests.
 
-**Current status: Phase 8 implemented. Meetings and chat exports can be ingested (M1, M2), proposals can be reviewed and
-written to a mock tracker through the API (M6, M7), and a scheduler makes daily digests of approved records (M10).
+**Current status: Phase 9 implemented. One command starts the backend, the scheduler and a web interface. Meetings and
+chat exports can be ingested (M1, M2), proposals can be reviewed and written to a mock tracker (M6, M7), and a scheduler
+makes daily digests of approved records (M10).
 Extraction (M3 to M5), question answering (M8) and chat classification (M9) are implemented, but the quality of the
 model's answers is not established: two live runs stayed incomplete because the free model was overloaded.** The adapter
 passed a [live connection check](evaluation/results/llm_smoke_2026-12-22.md) on 2026-12-22, after an earlier attempt
@@ -20,11 +21,11 @@ timed out while the model was overloaded.
 | M3 | Extract action items | MUST | In progress | Implemented. The only live run covered 2 of 7 transcript parts, so quality is not established |
 | M4 | Extract decisions | MUST | In progress | Implemented. Same incomplete run |
 | M5 | Extract risks and blockers | SHOULD | In progress | Implemented. Same incomplete run |
-| M6 | Review and approval queue | MUST | Done | API only, the interface follows in Phase 9. Reviewer names are self-declared |
+| M6 | Review and approval queue | MUST | Done | In the interface and the API. Reviewer names are self-declared |
 | M7 | Write approved items to a tracker | MUST | Done | Actions only, to a local mock |
 | M8 | Cross-source question answering | MUST | Partial | Search measured: correct source ID in the top three for 5 of 5 questions, but only 3 sources exist. Live answers not measured |
-| M9 | Classify chat-channel signals | SHOULD | Partial | Implemented through API and command. The only live run classified 37 of 92 messages, so precision is not established |
-| M10 | Scheduled end-of-day digest | SHOULD | Done | Through the API and as a Markdown file; the interface follows in Phase 9 |
+| M9 | Classify chat-channel signals | SHOULD | Partial | Implemented in the interface, API and command. The only live run classified 37 of 92 messages, so precision is not established |
+| M10 | Scheduled end-of-day digest | SHOULD | Done | Made while the application runs; shown in the interface and as a Markdown file |
 | M11 | Structured outcome record | SHOULD | Not built | Excluded from scope |
 | M12 | Follow-up message draft | COULD | Not built | Excluded from scope |
 | M13 | Per-person digest | COULD | Not built | Excluded from scope |
@@ -33,42 +34,57 @@ The reasons for the exclusions are in [docs/decisions.md](docs/decisions.md).
 
 ## Technology
 
-Python 3.12, uv, FastAPI, Uvicorn, Pydantic v2, the Google Gen AI SDK, APScheduler 3.x, python-dotenv, pytest
-and Ruff are installed. SQLite comes with Python, and `tzdata` supplies the time zone database that
-Windows lacks. Streamlit and HTTPX are planned and will be added when first used.
+Python 3.12, uv, FastAPI, Uvicorn, Streamlit, HTTPX, Pydantic v2, the Google Gen AI SDK, APScheduler 3.x,
+python-dotenv, pytest and Ruff. SQLite comes with Python, and `tzdata` supplies the time zone database that Windows
+lacks.
 
-## Setup
+## Install, seed, run
 
 Prerequisites: Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). uv provides
 Python 3.12 if it is missing.
 
 ```bash
 uv sync --locked
-```
-
-The backend and the tests need no API key. To change a setting, copy `.env.example` to `.env` (ignored by
-Git) and edit it. Real environment variables take precedence over the file, and blank values use the
-defaults.
-
-## Load the sample data
-
-```bash
 uv run python seed.py
+uv run python run.py
 ```
 
-This stores the two valid sample meetings (108 and 90 segments), refuses the one without consent and rejects
+Then open <http://127.0.0.1:8501>. **Everything starts without an API key.** Uploading meetings, review, tracker and
+digest work without one. Extraction, chat classification and questions say that they are not available until
+[a model is configured](#model-configuration).
+
+To change a setting, copy `.env.example` to `.env` (ignored by Git) and edit it. Real environment variables take
+precedence over the file, and blank values use the defaults.
+
+`seed.py` stores the two valid sample meetings (108 and 90 segments), refuses the one without consent and rejects
 the malformed one. All four outcomes are expected. Running it again changes nothing except the list of
 attempts. It also puts four untidy items from "other people" into the mock tracker. The database is created at
 `DATABASE_PATH` (default `var/app.db`); to start over, delete that file.
 
-## Run the backend
+**Seeding never calls the model and never invents its results.** So the meetings are stored without proposals, and the
+sample chat is not stored at all, because each message has to be classified first. Both are done on the page Sources.
 
-```bash
-uv run python -m app.main
-```
+## The application
 
-Then open <http://127.0.0.1:8000/health> or the API documentation at <http://127.0.0.1:8000/docs>. The
-health endpoint reports only that the API process is running. The scheduler for the daily digest runs inside this process.
+`run.py` starts the backend with its scheduler on port 8000 and the interface on port 8501, both on this computer only.
+It waits until both answer, and stops both with Ctrl+C. If a port is in use or a setting is invalid, it says so and
+starts nothing.
+
+| Page | What it is for |
+|---|---|
+| Overview | What is stored, what is waiting, and what is available |
+| Sources | Upload meetings and chats, start an extraction, read stored text, see refusals |
+| Review Queue | Compare a proposal with its quotes, then edit, approve or reject it |
+| Tracker | Items in the mock tracker, and the log of every write attempt |
+| Ask Intelligence | Questions, with a quote for every statement |
+| Daily Digest | Stored digests with evidence and download, previews, run log |
+
+- **The interface uses only the HTTP API.** It has no access to the database, the model or the API key.
+- **A button sends its request once,** also on a double click. If a proposal was changed by somebody else meanwhile, the
+  decision is refused and the page shows the current revision.
+- **There is no login.** Keep `API_HOST` at `127.0.0.1`.
+
+`uv run python -m app.main` starts only the backend. The API documentation is at <http://127.0.0.1:8000/docs>.
 
 ## Model configuration
 
@@ -84,15 +100,15 @@ uv run python -m evaluation.smoke_llm
 
 ## Extract actions, decisions and risks
 
-Start the backend, then ask for a stored source to be processed:
+Choose a meeting on the page Sources, or use the API:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/sources/mtg-2026-12-07-sprint-planning/extraction
 curl http://127.0.0.1:8000/proposals
 ```
 
-- **Seeding never calls the model**, so seeded meetings need this command. A newly uploaded meeting is extracted
-  within the upload request, if an API key is configured. Its transcript is then **sent to Google**.
+- Seeded meetings need this step. A newly uploaded meeting is extracted within the upload request, if an API key is
+  configured. Its transcript is then **sent to Google**.
 - One request can take several minutes, because the free tier often answers slowly. Clients need a long timeout.
 - The free tier allows 20 model requests per day. Both sample meetings together need at least nine.
 - Repeating the command after success returns the earlier result without calling the model. After a partial or failed
@@ -104,8 +120,8 @@ How chunking, evidence checks and merging work is described in
 
 ## Review proposals and write to the tracker
 
-Each decision names the revision and the payload hash that the reviewer saw. Take both from
-`GET /proposals/{proposal_id}`:
+The page Review Queue shows each proposal next to its evidence. Each decision names the revision and the payload hash
+that the reviewer saw. In the API, take both from `GET /proposals/{proposal_id}`:
 
 ```bash
 curl -X PATCH http://127.0.0.1:8000/proposals/1 -H "Content-Type: application/json" \
@@ -129,7 +145,7 @@ The rules are in [docs/architecture.md](docs/architecture.md#how-review-and-trac
 curl -F "export=@data/chat/harbor-workspace-export.json" http://127.0.0.1:8000/sources/chats
 ```
 
-Without the backend, `uv run python -m app.chat data/chat/harbor-workspace-export.json` does the same.
+Without the application, `uv run python -m app.chat data/chat/harbor-workspace-export.json` does the same.
 
 - **Direct messages and channels without consent are left out first.** Their messages are not validated, counted,
   stored or sent. A channel type that the application does not know rejects the whole file.
@@ -163,8 +179,8 @@ How this works is described in [docs/architecture.md](docs/architecture.md#how-q
 
 ## Daily digest
 
-While the backend runs, it makes one digest per channel every day at `DIGEST_TIME` in `APP_TIMEZONE` (default 18:00,
-Asia/Kolkata). The same digest can be made by hand, also for a time in the past:
+While the application runs, it makes one digest per channel every day at `DIGEST_TIME` in `APP_TIMEZONE` (default 18:00,
+Asia/Kolkata). A preview can be made by hand, also for a time in the past:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/digests -H "Content-Type: application/json" \
@@ -176,18 +192,37 @@ curl http://127.0.0.1:8000/digests/1/markdown
 - A digest shows at most **3 things that moved, 2 that need attention and 1 to decide**, all from approved records and
   each with its sources. If there are fewer, it says so. Nothing is made up, and no model is involved.
 - It covers one local day up to `run_at`: what was said **and approved** by then. **Approvals given today do not appear in
-  a digest for 9 December.** With the sample data, the command above therefore gives an empty digest.
+  a digest for 9 December.** With the sample data, the command above therefore gives an empty digest. Use the
+  [demo-day files](#demonstrate-a-digest-of-today) instead.
 - The same channel, day and time always give the stored digest (status 200 instead of 201). Later approvals do not change
   it. Use a later time for a newer digest.
+- **A preview never replaces the scheduled digest,** not even for the same minute.
 - A digest that was due while the backend was not running is not made up for automatically.
 - Nothing is posted anywhere.
 
 The rules are in [docs/architecture.md](docs/architecture.md#how-digests-are-made-implemented).
 
+### Demonstrate a digest of today
+
+```bash
+uv run python seed.py --demo-day
+```
+
+This only writes three files into `var/demo-day/`: a short synthetic meeting and chat, dated within the last hour. They
+contain no results. Upload them on the page Sources, review and approve the proposals, and then make a preview or wait
+for `DIGEST_TIME`. Extraction and classification use the real model, about 3 of the 20 free requests per day.
+
+The digest measured in the [evaluation](#evaluate-quality) uses simulated approvals instead. It runs in a database of its
+own, and the evaluation refuses to use the one of the application.
+
 ## API
+
+A browser may send requests only from the API's own pages: other websites get status 403.
 
 | Method and path | Purpose |
 |---|---|
+| `GET /health` | Tells only that the backend process is running |
+| `GET /status` | See what is configured and stored, and when the next digest is due |
 | `POST /sources/meetings` | Upload a meeting as two files: `metadata` (JSON) and `transcript` (text) |
 | `POST /sources/chats` | Upload a chat export as one file, `export` (JSON), and classify its messages |
 | `GET /sources` | List stored sources |
@@ -287,13 +322,6 @@ uv run pytest -q
 uv run ruff format --check .
 uv run ruff check .
 ```
-
-## Planned final packaging
-
-The finished project will need three commands: `uv sync --locked` to install, `uv run python seed.py`
-to load sample data and `uv run python run.py` to start the backend and interface together.
-**`seed.py` loads meetings and tracker items but no chat, because that needs the model, and `run.py` does not exist
-yet.** No paid service will be required.
 
 ## Documentation
 

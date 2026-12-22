@@ -1,14 +1,14 @@
 # Architecture
 
-> **Status:** this describes the target design. Only the parts marked **Implemented** in the
-> component table exist in code. The README status table is the authority on what works.
+> **Status:** all parts in the component table exist in code. Whether a capability works well enough is a different
+> question: the README status table is the authority on that.
 
 ## Governing principle
 
 The LLM proposes and reasons. The backend validates and enforces. Humans authorize. The execution
 service acts.
 
-## System overview (target)
+## System overview
 
 ```mermaid
 flowchart LR
@@ -39,11 +39,11 @@ scheduler) and one UI process.
 | Component | Module | Responsibility | Status |
 |---|---|---|---|
 | Configuration | `app/config.py` | Load and validate settings; protect the API key | **Implemented** |
-| API | `app/main.py` | Routing and request validation only | **Implemented:** health, ingestion, chat, extraction, review, tracker, questions |
+| API | `app/main.py` | Routing and request validation only | **Implemented** |
 | LLM adapter | `app/adapters.py` | Provider-independent structured generation | **Implemented** |
 | File adapters | `app/adapters.py` | Bounded reads of local files and uploads | **Implemented** |
 | Persistence | `app/db.py` | Schema, connections, transactions | **Implemented**, including the search index |
-| Domain schemas | `app/schemas.py` | Pydantic models for records and API payloads | **Implemented** up to chat |
+| Domain schemas | `app/schemas.py` | Pydantic models for records and API payloads | **Implemented** |
 | Ingestion | `app/ingestion.py` | Consent gate, parsing, normalization, storage, listings | **Implemented** |
 | Chunking | `app/chunking.py` | Overlapping chunks along speaker turns | **Implemented** |
 | Extraction | `app/extraction.py` | Prompts, model calls, corrective retries, time limits | **Implemented** |
@@ -60,8 +60,11 @@ scheduler) and one UI process.
 | Digest rules | `app/digest.py` | Select, rank and word approved records | **Implemented** |
 | Digest service | `app/digest_runs.py` | Make a digest once, store, list and render it | **Implemented** |
 | Scheduler | `app/scheduler.py` | Daily job for every channel | **Implemented** |
+| Status | `app/status.py` | Counts and configuration for the overview | **Implemented** |
+| Interface | `ui/` | Pages, one-time requests, safe text. HTTP only | **Implemented** |
+| Startup | `run.py` | Start, check and stop backend and interface | **Implemented** |
 
-## Planned end-to-end flow
+## End-to-end flow
 
 1. **Ingest.** Read the metadata and check consent first. Anything but boolean `true` produces a
    refusal record and stops: the content is not parsed, stored or sent to a model.
@@ -134,7 +137,9 @@ the status, and only then changes anything. So if two reviewers act on the same 
 `POST /approve` answers 200 whenever the approval was stored; its `execution` field holds the outcome of the write.
 
 **Failures.** If a check or the tracker refuses, the transaction is rolled back and the attempt is logged in a new one.
-If the process dies, the job is still queued, and `POST /tracker/recover` executes it. The mock writes in the same
+If the process dies, the job is still queued, and `POST /tracker/recover` executes it. The attempt is not lost either: its
+start is stored first in `open_write_attempts`, and an entry older than one minute is moved to the write log as
+interrupted, at the next start or the next write. The mock writes in the same
 transaction as the job status, so there is no moment at which only one of them is stored. A real tracker cannot do
 that: there, the key must prevent the duplicate after a lost answer.
 
@@ -216,7 +221,7 @@ For extraction it also holds runs, model calls, proposals, revisions and evidenc
 execution jobs, write attempts and the mock tracker's items; for questions, the search index; for chat, the consented
 channels and the messages that are signals; for digests, the digests, their items and a log of all runs.
 
-**Migrations.** `PRAGMA user_version` holds the schema version, now 7. `MIGRATIONS` in `app/db.py` lists one script per
+**Migrations.** `PRAGMA user_version` holds the schema version, now 8. `MIGRATIONS` in `app/db.py` lists one script per
 version. A new database runs all of them and an older one only those it lacks, so both end up the same. All
 steps share one transaction: after an error, the file is as it was before.
 
@@ -229,7 +234,7 @@ What the database itself guarantees for proposals:
 - Reviews and write attempts cannot be changed or deleted.
 - Original model output, evidence, revisions and finished runs cannot be changed or deleted.
 - The same finding cannot be stored twice, and a source can have only one running extraction.
-- A channel has one digest per local day and slot. Every item in it needs evidence, a source with consent and an
+- A channel has one scheduled digest per local day and slot, and at most one preview. Every item in it needs evidence, a source with consent and an
   approval of its current revision by the cutoff. Digests and their log cannot be changed or deleted.
 
 ### How extraction works (implemented)
@@ -448,7 +453,8 @@ or without an offset is refused.
 A digest is identified by channel, local date and slot. The slot is the local time with its UTC offset, such as
 `18:00:00+05:30`, so it is one instant even when the clocks change. Looking for an existing digest, selecting and
 storing happen in one write transaction, and the key is unique. Of two processes that run at the same moment, one makes
-the digest and the other returns it. `digest_runs` records every attempt as `created`, `duplicate` or `failed`.
+the digest and the other returns it. A digest made by hand is a preview with a key of its own, so it never takes the place
+of the scheduled one. If the scheduled one exists, a manual request returns that. `digest_runs` records every attempt as `created`, `duplicate` or `failed`.
 
 | Request | Result |
 |---|---|
@@ -463,6 +469,29 @@ heading, a link or an item.
 lookups, and sorting takes O(k log k). At most six items are loaded in full, each compared with at most five others.
 With *c* channels, the daily job takes O(c × a), which is fine for one team's records. An index over event times would be
 the next step for more.
+
+## The interface and startup (implemented)
+
+`run.py` loads the settings, checks that both ports are free, and runs the backend in a thread. When `/health` answers, it
+starts Streamlit as a child process, and waits for that as well. If either ends, both are stopped. At a stop, the
+interface goes first. The backend then finishes its running requests, for at most ten seconds, and the scheduler waits for
+a running job. The child process gets the address of the backend, but its environment holds no API key.
+
+**One request per click** (`ui/components.py`). Streamlit runs a page again at every interaction, and a click during a
+request starts a second thread for the same tab. Three rules follow from that:
+
+- A click only *accepts* a request. The number of the turn is part of the button's key and is used up by it, so a second
+  click on the same button is refused.
+- A lock is held while the request is sent. A second thread waits and shows the outcome.
+- The backend is the real protection: it recognizes repeated uploads, decisions, writes and digests by itself. Only a
+  question has no key, so there the interface alone prevents a second model call.
+
+**Text from sources** is shown with `st.text` or in tables, which interpret nothing. In captions and labels it is
+escaped. No page uses raw HTML, and the browser loads nothing from other servers.
+
+**Requests from other websites.** There is no login, so being on this computer is the only protection. The API refuses a
+request whose `Origin` is another site, or whose `Host` is not its own name. The second check stops a website that points
+its own name at 127.0.0.1. There is no CORS permission.
 
 ## Evaluation contract
 
