@@ -1,0 +1,208 @@
+{
+ "title": "Chat classification evaluation",
+ "name": "flash_lite",
+ "complete": true,
+ "notes": [
+  "Measured 2026-12-22T16:39:59+00:00 with the real pipeline and model on 92 messages, of which 20 have a label. With so few labels, one message changes a figure a lot."
+ ],
+ "metrics": [
+  {
+   "name": "Precision (mean of the five classes)",
+   "value": "1.00",
+   "target": ">= 0.70",
+   "met": true
+  },
+  {
+   "name": "Class decision",
+   "value": "precision 1.00 (4 of 4), recall 1.00 (4 of 4)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Class blocker",
+   "value": "precision 1.00 (4 of 4), recall 1.00 (4 of 4)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Class question",
+   "value": "precision 1.00 (4 of 4), recall 1.00 (4 of 4)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Class request",
+   "value": "precision 1.00 (4 of 4), recall 1.00 (4 of 4)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Class noise",
+   "value": "precision 1.00 (4 of 4), recall 1.00 (4 of 4)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Correct labels",
+   "value": "1.00 (20 of 20)",
+   "target": "reported",
+   "met": null
+  },
+  {
+   "name": "Labelled messages without a valid class",
+   "value": "0",
+   "target": "0",
+   "met": true
+  },
+  {
+   "name": "Evidence for questions that was kept",
+   "value": "3 of 3",
+   "target": "3 of 3",
+   "met": true
+  },
+  {
+   "name": "Direct-message leakage",
+   "value": "0 (of 5 markers, in the database and 2 prompts)",
+   "target": "0",
+   "met": true
+  }
+ ],
+ "sections": {
+  "Confusion matrix": [
+   "| true \\ predicted | decision | blocker | question | request | noise | none |",
+   "|---|---|---|---|---|---|---|",
+   "| decision | 4 | 0 | 0 | 0 | 0 | 0 |",
+   "| blocker | 0 | 4 | 0 | 0 | 0 | 0 |",
+   "| question | 0 | 0 | 4 | 0 | 0 | 0 |",
+   "| request | 0 | 0 | 0 | 4 | 0 | 0 |",
+   "| noise | 0 | 0 | 0 | 0 | 4 | 0 |"
+  ],
+  "Wrong labels": [
+   "None."
+  ],
+  "All messages": [
+   "- blocker: 5",
+   "- decision: 10",
+   "- noise: 59",
+   "- question: 13",
+   "- request: 5"
+  ],
+  "Direct-message markers found": [
+   "None."
+  ],
+  "Batches": [
+   "- run 1, messages 1 to 55: completed after 1 calls.",
+   "- run 1, messages 56 to 92: completed after 1 calls."
+  ]
+ },
+ "setup": {
+  "dataset_version": 1,
+  "golden_sha256": "8eb939995a1cea2ed54f7f83fc3adae8fe2f8427b2fcbf6f715a99d9eb86208e",
+  "golden_human_reviewed": false,
+  "code": "c780f37",
+  "provider_requests": "3 (all retries included; shared hard limit 25, 4 used so far)",
+  "request_results": "200, 503, 200",
+  "model_named_in_answers": "gemini-3.5-flash-lite",
+  "model": "gemini/gemini-3.5-flash-lite",
+  "thinking_level": "low",
+  "prompt_version": "signals-1",
+  "batch_messages": 60,
+  "max_attempts": 3,
+  "model_calls": 2,
+  "seconds": 78.5
+ },
+ "predictions": {
+  "hd-0001": "noise",
+  "hd-0002": "noise",
+  "hd-0003": "noise",
+  "hd-0004": "decision",
+  "hd-0005": "noise",
+  "hd-0006": "noise",
+  "hd-0007": "noise",
+  "hd-0008": "noise",
+  "hd-0009": "question",
+  "hd-0010": "noise",
+  "hd-0011": "noise",
+  "hd-0012": "request",
+  "hd-0013": "noise",
+  "hd-0014": "noise",
+  "hd-0015": "question",
+  "hd-0016": "noise",
+  "hd-0017": "blocker",
+  "hd-0018": "noise",
+  "hd-0019": "noise",
+  "hd-0020": "question",
+  "hd-0021": "noise",
+  "hd-0022": "noise",
+  "hd-0023": "noise",
+  "hd-0024": "decision",
+  "hd-0025": "noise",
+  "hd-0026": "noise",
+  "hd-0027": "noise",
+  "hd-0028": "noise",
+  "hd-0029": "question",
+  "hd-0030": "noise",
+  "hd-0031": "request",
+  "hd-0032": "noise",
+  "hd-0033": "noise",
+  "hd-0034": "noise",
+  "hd-0035": "noise",
+  "hd-0036": "noise",
+  "hd-0037": "noise",
+  "hd-0038": "noise",
+  "hd-0039": "question",
+  "hd-0040": "noise",
+  "hd-0041": "noise",
+  "hd-0042": "noise",
+  "hd-0043": "noise",
+  "hd-0044": "decision",
+  "hd-0045": "noise",
+  "hd-0046": "noise",
+  "hd-0047": "question",
+  "hd-0048": "noise",
+  "hd-0049": "noise",
+  "hd-0050": "blocker",
+  "hd-0051": "noise",
+  "hd-0052": "noise",
+  "hd-0053": "decision",
+  "hd-0054": "noise",
+  "hd-0055": "request",
+  "mr-0001": "decision",
+  "mr-0002": "noise",
+  "mr-0003": "noise",
+  "mr-0004": "request",
+  "mr-0005": "noise",
+  "mr-0006": "blocker",
+  "mr-0007": "noise",
+  "mr-0008": "question",
+  "mr-0009": "noise",
+  "mr-0010": "noise",
+  "mr-0011": "noise",
+  "mr-0012": "noise",
+  "mr-0013": "noise",
+  "mr-0014": "noise",
+  "mr-0015": "question",
+  "mr-0016": "noise",
+  "mr-0017": "decision",
+  "mr-0018": "blocker",
+  "mr-0019": "question",
+  "mr-0020": "noise",
+  "mr-0021": "question",
+  "mr-0022": "decision",
+  "mr-0023": "decision",
+  "mr-0024": "question",
+  "mr-0025": "noise",
+  "mr-0026": "noise",
+  "mr-0027": "question",
+  "mr-0028": "blocker",
+  "mr-0029": "noise",
+  "mr-0030": "decision",
+  "mr-0031": "noise",
+  "mr-0032": "question",
+  "mr-0033": "noise",
+  "mr-0034": "decision",
+  "mr-0035": "noise",
+  "mr-0036": "noise",
+  "mr-0037": "request"
+ }
+}
