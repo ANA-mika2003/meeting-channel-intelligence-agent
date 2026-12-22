@@ -103,6 +103,12 @@ def resolve_deadline(wording: str, context: str, meeting_date: date) -> date | N
     return None
 
 
+def mentions_calendar_date(text: str) -> bool:
+    """Return whether the text names a day together with its month, such as "11 January"."""
+    found = _CALENDAR_DATE.finditer(_normalize(text))
+    return any(m["month"] or m["month_after"] or m["month_before"] for m in found)
+
+
 def _resolve_calendar_date(match: re.Match[str], meeting_date: date) -> date | None:
     """Return the first matching day on or after the meeting; it must fit a stated weekday."""
     day_text = match["day"] or match["bare_day"] or match["day_after"]

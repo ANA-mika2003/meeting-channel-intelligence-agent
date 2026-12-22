@@ -18,7 +18,14 @@ from pydantic import BaseModel
 from app.adapters import LLMClient, LLMProviderError, LLMResponseError
 from app.chunking import Chunk, estimate_tokens, split_into_chunks
 from app.config import PROJECT_ROOT, Settings
-from app.grounding import Candidate, Checked, EvidenceChecker, apply_links, merge_overlaps
+from app.grounding import (
+    Candidate,
+    Checked,
+    EvidenceChecker,
+    apply_links,
+    merge_overlaps,
+    separate_put_off,
+)
 from app.schemas import (
     CandidateLink,
     ChunkFindings,
@@ -359,8 +366,14 @@ def extract_findings(
         links = _ask_for_links(session, settings, prompts, linkable, result.problems)
     linked = apply_links(linkable, links)
 
-    result.confirmed = [c for c in linked.kept if c.standing == "confirmed"]
+    separated = separate_put_off(
+        [c for c in linked.kept if c.standing == "confirmed"],
+        [c for c in candidates if c.standing in ("deferred", "withdrawn")],
+        segments,
+    )
+    result.confirmed = separated.kept
     result.set_aside = [
+        *(("deferred", c) for c in separated.put_off),
         *((c.standing, c) for c in linked.kept if c.standing != "confirmed"),
         *(("overturned later", c) for c in linked.overturned),
         *((c.standing, c) for c in candidates if c.standing == "proposed"),

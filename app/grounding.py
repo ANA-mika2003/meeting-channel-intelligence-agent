@@ -12,7 +12,7 @@ from collections.abc import Iterable, Sequence
 from datetime import date
 from typing import Any, NamedTuple
 
-from app.dates import resolve_deadline
+from app.dates import mentions_calendar_date, resolve_deadline
 from app.schemas import (
     UNSPECIFIED,
     ActionPayload,
@@ -40,6 +40,9 @@ STOP_WORDS = frozenset(
     + ("more", "need", "needs", "should", "some", "that", "them", "then", "there", "they", "this")
     + ("were", "what", "when", "will", "with", "would", "your")
 )
+# These words say that something was put off. A simple English word rule, not an understanding.
+PUT_OFF = r"\b(?:defer|postpon|park(?:ed|ing it)|shelv|on hold|put off|not commit)"
+_SAYS_PUT_OFF = re.compile(PUT_OFF, re.IGNORECASE)
 SAMENESS = 0.5  # share of the shorter description's words that two descriptions must have in common
 
 # "I'll do it", "that's me" and "will do" commit the speaker; "it can't be me" does not.
@@ -107,6 +110,10 @@ def content_words(text: str) -> set[str]:
     """Return the first five letters of every meaningful word, as a simple form of stemming."""
     words = re.findall(r"[^\W_]{4,}", text.casefold())
     return {word[:5] for word in words if word not in STOP_WORDS}
+
+
+def says_put_off(text: str) -> bool:
+    return _SAYS_PUT_OFF.search(text) is not None
 
 
 def _name_parts(name: str) -> set[str]:
@@ -453,3 +460,75 @@ def apply_links(candidates: Sequence[Candidate], links: Iterable[CandidateLink])
             del groups[later]
             merged_into[later] = earlier
     return Linked(list(groups.values()), overturned)
+
+
+# --- Keeping what was put off out of the decisions ------------------------------------------------
+
+
+class Separated(NamedTuple):
+    """Confirmed findings, and those that turned out to be put off."""
+
+    kept: list[Candidate]
+    put_off: list[Candidate]
+
+
+def separate_put_off(
+    confirmed: Iterable[Candidate], put_off: Sequence[Candidate], segments: Sequence[Segment]
+) -> Separated:
+    """Check the decisions that the model calls confirmed against what the source says.
+
+    A decision is held back if the same words also support a finding that was put off, or if its
+    own quote says that the matter was put off. If only a later statement suggests it, the
+    decision is kept with a question for the reviewer, because this may be about something else.
+    Stored proposals are left to the reviewer. Takes O(D * (P + S)) comparisons for D decisions, P
+    findings that were put off and S segments that say something was put off.
+    """
+    later = [segment for segment in segments if says_put_off(segment.text)]
+    result = Separated([], [])
+    for candidate in confirmed:
+        if candidate.payload.kind != "decision" or candidate.proposal_id is not None:
+            result.kept.append(candidate)
+        elif _quotes_put_off(candidate) or any(_same_words(candidate, p) for p in put_off):
+            result.put_off.append(candidate)
+        else:
+            result.kept.append(_ask_if_put_off(candidate, later))
+    return result
+
+
+def _same_words(first: Candidate, second: Candidate) -> bool:
+    return (
+        first.main.segment.ordinal == second.main.segment.ordinal
+        and _quotes_overlap(first.main, second.main)
+        and _is_similar(first.payload.description, second.payload.description)
+    )
+
+
+def _quotes_put_off(candidate: Candidate) -> bool:
+    """True if a sentence of the quote puts the described matter off without a new date.
+
+    "Postponed to 11 January" settles something, so it stays a decision.
+    """
+    topic = content_words(candidate.payload.description)
+    return any(
+        says_put_off(sentence)
+        and topic & content_words(sentence)
+        and not mentions_calendar_date(sentence)
+        for sentence in re.split(r"[.;!?]", candidate.main.quote)
+    )
+
+
+def _ask_if_put_off(candidate: Candidate, later: Iterable[Segment]) -> Candidate:
+    topic = content_words(candidate.payload.description)
+    for segment in later:
+        if (
+            segment.ordinal > candidate.main.segment.ordinal
+            and len(topic & content_words(segment.text)) >= 2
+        ):
+            question = OpenQuestion(
+                field="description",
+                question=f"Was this put off later, at {segment.timestamp}? Check before approving.",
+            )
+            questions = [*candidate.payload.open_questions, question]
+            payload = candidate.payload.model_copy(update={"open_questions": questions})
+            return candidate._replace(payload=payload)
+    return candidate

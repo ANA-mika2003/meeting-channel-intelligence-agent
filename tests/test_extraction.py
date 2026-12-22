@@ -172,6 +172,93 @@ def test_proposed_deferred_and_withdrawn_items_are_set_aside_with_their_evidence
     assert deferred.main.segment.segment_id == "garden:00010"
 
 
+def talk(*lines: str) -> list[Segment]:
+    changes = (
+        {"ordinal": n, "segment_id": f"talk:{n:05}", "timestamp": f"00:0{n}:00", "text": text}
+        for n, text in enumerate(lines, start=1)
+    )
+    return [SEGMENTS[0].model_copy(update=change) for change in changes]
+
+
+SHED = "Let's build the garden shed this spring."
+SHED_LATER = "Let's not commit to the garden shed now. It stays parked until we have the money."
+
+
+@pytest.mark.parametrize(
+    ("description", "other_findings"),
+    [
+        ("The garden shed stays parked", []),
+        ("Build the garden shed", []),
+        ("Build the garden shed", [("The shed waits for the money", "deferred")]),
+    ],
+)
+def test_words_that_put_something_off_support_no_decision(
+    description: str, other_findings: list[tuple[str, str]]
+) -> None:
+    """The model may call a deferral confirmed. The quoted words decide, not its label."""
+    decisions = [decision(description, quote(2, SHED_LATER))]
+    decisions += [
+        decision(text, quote(2, SHED_LATER), standing=standing) for text, standing in other_findings
+    ]
+
+    result, _ = run(ScriptedClient(answer(decisions=decisions)), talk(SHED, SHED_LATER))
+
+    assert result.confirmed == []
+    assert {reason for reason, _ in result.set_aside} == {"deferred"}
+    assert result.set_aside[0][1].main.quote == SHED_LATER, "the evidence is kept"
+
+
+def test_the_same_words_cannot_settle_and_put_off_one_matter() -> None:
+    words = "The garden shed waits, we look at it again next year."
+    decisions = [
+        decision("Build the garden shed", quote(1, words)),
+        decision("The garden shed waits", quote(1, words), standing="deferred"),
+    ]
+
+    result, _ = run(ScriptedClient(answer(decisions=decisions)), talk(words))
+
+    assert result.confirmed == []
+    assert [reason for reason, _ in result.set_aside] == ["deferred", "deferred"]
+
+
+@pytest.mark.parametrize(
+    ("description", "words"),
+    [
+        ("The opening day moves to 11 May", "The opening day is postponed to the 11th of May."),
+        ("The gate is painted green", "The gate is painted green. The garden shed is parked."),
+    ],
+)
+def test_a_new_date_or_another_matter_put_off_leaves_the_decision(
+    description: str, words: str
+) -> None:
+    client = ScriptedClient(answer(decisions=[decision(description, quote(1, words))]))
+
+    result, _ = run(client, talk(words))
+
+    assert [c.payload.description for c in result.confirmed] == [description]
+    assert result.set_aside == []
+
+
+def test_a_decision_that_may_have_been_put_off_later_asks_the_reviewer() -> None:
+    shed = decision("Build the garden shed this spring", quote(1, SHED))
+    client = ScriptedClient(answer(decisions=[shed]))
+
+    result, _ = run(client, talk(SHED, SHED_LATER))
+
+    [candidate] = result.confirmed
+    questions = {q.field: q.question for q in candidate.payload.open_questions}
+    assert "00:02:00" in questions["description"]
+
+
+def test_an_action_about_something_put_off_is_still_an_action() -> None:
+    words = "I'll tell everyone that the garden shed is parked."
+    tell = action("Tell everyone that the garden shed is parked", quote(1, words))
+
+    result, _ = run(ScriptedClient(answer(actions=[tell])), talk(words))
+
+    assert len(result.confirmed) == 1
+
+
 def test_a_rejected_item_is_corrected_without_asking_for_the_accepted_ones() -> None:
     wrong = COMPOST | {"evidence": quote(3, "I'll order the rose compost by Friday.")}
     client = ScriptedClient(answer(actions=[wrong, FENCE]), answer(actions=[COMPOST]))

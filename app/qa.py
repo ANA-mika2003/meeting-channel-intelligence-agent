@@ -15,7 +15,7 @@ from typing import Any
 from app.adapters import LLMClient, LLMProviderError, LLMResponseError
 from app.config import Settings
 from app.extraction import ExtractionLimitError, ModelSession
-from app.grounding import content_words
+from app.grounding import PUT_OFF, content_words, says_put_off
 from app.prompts import load_prompt
 from app.retrieval import require_unchanged, search
 from app.schemas import (
@@ -35,12 +35,10 @@ NOT_FOUND = "Not found in the available sources."
 MAX_CLAIMS = 10
 MAX_CITATIONS = 5
 
-# A quote with one of these words says that something was put off. A claim that cites it must not
-# hide that. These are simple English word rules, not an understanding of the text.
-_PUT_OFF = r"\b(?:defer|postpon|park(?:ed|ing it)|shelv|on hold|put off|not commit)"
-_SAYS_PUT_OFF = re.compile(_PUT_OFF, re.IGNORECASE)
+# A claim that cites a quote saying that something was put off must not hide that. These are simple
+# English word rules, not an understanding of the text.
 _ADMITS_PUT_OFF = re.compile(
-    rf"{_PUT_OFF}|\b(?:no|not|never|until|delay\w*|later|wait\w*)\b|n['\u2019]t\b", re.IGNORECASE
+    rf"{PUT_OFF}|\b(?:no|not|never|until|delay\w*|later|wait\w*)\b|n['\u2019]t\b", re.IGNORECASE
 )
 _SAYS_AGREED = re.compile(r"\b(?:agree|decid|approv|commit|confirm|plan|will\b)", re.IGNORECASE)
 
@@ -215,7 +213,7 @@ def _verify_citation(
     topic = f"{evidence} {' '.join(record.values.values())}" if record else evidence
     if not content_words(claim.text) & content_words(topic):
         return "the quote has nothing in common with the claim. Quote the words that support it."
-    if _SAYS_PUT_OFF.search(quote) and not _ADMITS_PUT_OFF.search(claim.text):
+    if says_put_off(quote) and not _ADMITS_PUT_OFF.search(claim.text):
         return "the quote says that this was put off, but the claim does not say so."
     return Citation(
         basis=basis,
@@ -252,7 +250,7 @@ def _find_ignored_deferral(
     latest = max(datetime.fromisoformat(citation.spoken_at) for citation in citations)
     for number, passage in passages.items():
         if (
-            _SAYS_PUT_OFF.search(passage.text)
+            says_put_off(passage.text)
             and len(topic & content_words(passage.text)) >= 2
             and datetime.fromisoformat(passage.spoken_at) >= latest
         ):
