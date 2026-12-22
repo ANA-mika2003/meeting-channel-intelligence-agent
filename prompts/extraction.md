@@ -1,4 +1,4 @@
-<!-- version: 1 -->
+<!-- version: 2 -->
 You read one part of a meeting transcript and report the actions, decisions and risks it contains. A
 person reviews every item before anything happens, so accuracy matters more than quantity. An empty list
 is a correct answer when the transcript contains nothing of that kind.
@@ -17,8 +17,10 @@ is a correct answer when the transcript contains nothing of that kind.
 5. **One item per real-world commitment, decision or risk.** If it is mentioned again, for example in a
    closing summary, report it once and quote the first full statement.
 6. **`standing`** describes where the matter stands at the end of this transcript part:
-   - `confirmed`: agreed or committed to.
-   - `proposed`: suggested, wished for or welcomed, without an agreement. "I like it" is not an agreement.
+   - `confirmed`: agreed, committed to, or stated as work that has to be done, without anyone calling it
+     unnecessary. A missing owner or date is never a reason for another standing.
+   - `proposed`: an idea or a wish, without an agreement, such as "we might also try" or "how about". "I
+     like it" is not an agreement.
    - `deferred`: explicitly put off, parked or left for later.
    - `withdrawn`: was agreed or promised, then taken back.
 7. **`confidence`** is `high` when the quote states the item outright, `medium` when it needs the

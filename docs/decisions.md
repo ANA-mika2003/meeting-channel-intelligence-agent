@@ -276,6 +276,20 @@ wording, and risks are counted as identified and as fully grounded. Changing rul
 the old reports are kept, and the saved proposals were [scored again](../evaluation/results/extraction_rescored.md)
 without a model. The rules became stricter, never easier.
 
+**D68. Work that has to be done is proposed even if nobody takes it on.** In the first complete run the model called
+"somebody needs to" a mere idea, so a required action never reached the reviewer. The prompt now says that a missing owner is no
+reason for that. As a second line, the backend proposes such an item itself if its quoted sentence calls the work necessary
+and contains nothing tentative ("maybe", "could", "if", a question). The owner and date stay `UNSPECIFIED`, and the reviewer is
+asked whether it is wanted. *Trade-off:* an English word rule, and it may bring up work that the group did not agree on. A
+person can reject that, but cannot see what is never proposed.
+
+**D69. Possible repeats are pointed out, never merged by rule.** If the call that compares findings fails, repeats used to
+reach the reviewer without a hint. Now a later finding with a similar description and no other owner carries the question
+whether it is the same as the earlier one. Rules cannot tell "send the report" from "send the test report", so nothing is merged
+without the model's link. When two findings about one risk are merged, the more serious severity counts and the reviewer is
+asked about the difference. Before, the first one counted, although a part of a meeting can end before the consequence is
+mentioned.
+
 ## Interpretations of ambiguous requirements
 
 | # | Ambiguity | Interpretation |
@@ -353,10 +367,8 @@ without a model. The rules became stricter, never easier.
   timeout). [Two attempts with Gemini 4 Hydrogen](../evaluation/results/hydrogen_run_2026-12-22.md) got no answer at all.
   Only [Gemini 3.5 Flash Lite](../evaluation/results/flash_lite_run_2026-12-22.md) completed all suites, once and in two sessions. The
   default model has no complete result.
-- **Commitments without an owner:** in that run, one of two was missed, and the other was found only through the closing recap. The
-  model tends to call "somebody needs to" a mere proposal, and the prompt does not say that a missing owner is no reason for
-  that. Such items are kept in the run as set aside, but not proposed.
-- **Repeats:** if the comparison of findings fails, repeated proposals reach the reviewer. A decision repeated in another
+- **Repeats:** if the comparison of findings fails, repeated proposals reach the reviewer, with a question (D69). Repeats in
+  very different words get none. The comparison is not tried again later. A decision repeated in another
   meeting is always proposed again, because each source is processed by itself.
 - **Incomplete citations:** in that run, two of three cross-source answers cite only one of their two sources. A claim needs
   one verified citation, and nothing checks that the citations cover every part of the claim.

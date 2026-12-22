@@ -259,7 +259,7 @@ calls it, and so does an upload of a new meeting. **Seeding never does**, so `se
    call asks which items repeat or overturn each other. Its answers are suggestions: a merge is refused if the
    owners differ, and only a verified later deferral can overturn a decision. A decision whose own words put the
    matter off is held back, whatever standing the model gave it. If only a later statement suggests that, the decision
-   gets a question for the reviewer.
+   gets a question for the reviewer. If the comparison fails, possible repeats get one too.
 7. **Store.** Model answers, pending proposals and the outcome are written in one transaction. Ideas, deferrals and
    withdrawals are not proposed, but stay in the run with their quotes.
 

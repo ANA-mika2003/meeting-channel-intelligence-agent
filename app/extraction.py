@@ -23,6 +23,8 @@ from app.grounding import (
     Checked,
     EvidenceChecker,
     apply_links,
+    ask_about_repeats,
+    confirm_necessary_work,
     merge_overlaps,
     separate_put_off,
 )
@@ -357,13 +359,15 @@ def extract_findings(
         found += candidates
         chunks_with_findings += bool(candidates)
 
-    candidates = merge_overlaps([*stored, *found])
+    candidates = merge_overlaps([*stored, *map(confirm_necessary_work, found)])
     # A repeat or a change of mind can lie in another chunk than the original statement, which no
     # single chunk call can see. Findings from one chunk were already compared by the model.
     linkable = [c for c in candidates if c.standing != "proposed"]
-    links: list[CandidateLink] = []
+    links: list[CandidateLink] | None = []
     if len(linkable) > 1 and (chunks_with_findings > 1 or (found and stored)):
         links = _ask_for_links(session, settings, prompts, linkable, result.problems)
+    if links is None:
+        linkable, links = ask_about_repeats(linkable), []
     linked = apply_links(linkable, links)
 
     separated = separate_put_off(
@@ -398,11 +402,11 @@ def _ask_for_links(
     prompts: Prompts,
     candidates: Sequence[Candidate],
     problems: list[str],
-) -> list[CandidateLink]:
+) -> list[CandidateLink] | None:
     """Ask which findings repeat or overturn each other, given all of them in spoken order.
 
-    A failure loses nothing: every finding is kept, and the problem is reported because repeated
-    proposals may remain.
+    Returns None if there was no answer. That loses nothing: every finding is kept, and the problem
+    is reported because repeated proposals may remain.
     """
     listing = "\n".join(
         _as_listing_line(number, candidate) for number, candidate in enumerate(candidates, start=1)
@@ -418,7 +422,7 @@ def _ask_for_links(
             failure = str(error)
             break
     problems.append(f"repeated or overturned items may remain, comparison failed: {failure}")
-    return []
+    return None
 
 
 def _as_listing_line(number: int, candidate: Candidate) -> str:

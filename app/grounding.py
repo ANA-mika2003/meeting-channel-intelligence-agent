@@ -43,6 +43,15 @@ STOP_WORDS = frozenset(
 # These words say that something was put off. A simple English word rule, not an understanding.
 PUT_OFF = r"\b(?:defer|postpon|park(?:ed|ing it)|shelv|on hold|put off|not commit)"
 _SAYS_PUT_OFF = re.compile(PUT_OFF, re.IGNORECASE)
+# Wording that calls work necessary, and wording that makes it an idea, a condition or a denial.
+_NECESSARY = re.compile(r"\b(?:ha(?:s|ve) to|needs? to|must|(?:is|are) required)\b", re.IGNORECASE)
+_TENTATIVE = re.compile(
+    r"\b(?:maybe|perhaps|possibly|probably|could|might|would|should|if|think|suggest\w*|ideas?"
+    r"|nice|wish|hope|someday|one day|eventually|some point|no|not|never|nobody)\b"
+    r"|n['\u2019]t\b|['\u2019]d\b|\?",
+    re.IGNORECASE,
+)
+SEVERITIES = (UNSPECIFIED, "low", "medium", "high")
 SAMENESS = 0.5  # share of the shorter description's words that two descriptions must have in common
 
 # "I'll do it", "that's me" and "will do" commit the speaker; "it can't be me" does not.
@@ -329,6 +338,36 @@ def add_open_questions[PayloadT: ActionPayload | DecisionPayload | RiskPayload](
     return payload.model_copy(update={"open_questions": [*asked, *extra]})
 
 
+def confirm_necessary_work(candidate: Candidate) -> Candidate:
+    """Propose work that the source calls necessary, even if the model calls it a mere idea.
+
+    Models tend to do that if nobody takes the work on. The quoted sentence has to be about the
+    described work, call it necessary and contain nothing tentative. The reviewer is asked whether
+    it was agreed, because the rule knows a few English words and does not understand the sentence.
+    """
+    payload = candidate.payload
+    if not isinstance(payload, ActionPayload) or candidate.standing != "proposed":
+        return candidate
+    topic = content_words(payload.description)
+    if not any(
+        _NECESSARY.search(sentence)
+        and not _TENTATIVE.search(sentence)
+        and topic & content_words(sentence)
+        for sentence in re.findall(r"[^.;!?]+[.;!?]?", candidate.main.quote)
+    ):
+        return candidate
+    question = "The source calls this necessary, but shows no agreement. Is it wanted?"
+    return candidate._replace(payload=_with_question(payload, question), standing="confirmed")
+
+
+def _with_question[PayloadT: ActionPayload | DecisionPayload | RiskPayload](
+    payload: PayloadT, question: str
+) -> PayloadT:
+    """Ask the reviewer about the item as a whole. It stays until the description is edited."""
+    asked = OpenQuestion(field="description", question=question)
+    return payload.model_copy(update={"open_questions": [*payload.open_questions, asked]})
+
+
 # --- Merging repeated findings ----------------------------------------------------------------
 
 
@@ -360,7 +399,14 @@ def merge(first: Candidate, second: Candidate) -> Candidate | None:
         if apart and not _is_similar(a.description, b.description):
             return None
 
-    extra: list[OpenQuestion] = []
+    # What was asked about the first finding stays open. Whether the item as a whole is wanted is
+    # settled if the second one raises no such doubt.
+    extra = [
+        question
+        for question in a.open_questions
+        if getattr(a, question.field) != UNSPECIFIED
+        and (question.field != "description" or question in b.open_questions)
+    ]
     if isinstance(a, DecisionPayload):
         known = [*a.alternatives]
         known += [o for o in b.alternatives if not any(_is_similar(o, k) for k in known)]
@@ -373,8 +419,16 @@ def merge(first: Candidate, second: Candidate) -> Candidate | None:
         changes = {"owner": b.owner if a.owner == UNSPECIFIED else a.owner}
         if isinstance(a, RiskPayload):
             changes["owner_named"] = changes["owner"] != UNSPECIFIED
-            if a.severity == UNSPECIFIED:
+            # A part of a long meeting may end before the consequence is mentioned, so the more
+            # serious judgement counts, whichever came first. The evidence of both is kept.
+            if SEVERITIES.index(b.severity) > SEVERITIES.index(a.severity):
                 changes |= {"severity": b.severity, "severity_reason": b.severity_reason}
+            if a.severity != b.severity and UNSPECIFIED not in (a.severity, b.severity):
+                question = (
+                    f"Judged {a.severity} at {first.main.segment.timestamp} and {b.severity} at "
+                    f"{second.main.segment.timestamp}. Which severity is right?"
+                )
+                extra.append(OpenQuestion(field="severity", question=question))
         elif b.due_date != UNSPECIFIED:
             changes |= {"due_date": b.due_date, "due_text": b.due_text}
             if a.due_date not in (UNSPECIFIED, b.due_date):
@@ -414,6 +468,33 @@ def merge_overlaps(candidates: Iterable[Candidate]) -> list[Candidate]:
     return sorted(
         (candidate for group in by_segment.values() for candidate in group),
         key=lambda candidate: candidate.main.segment.ordinal,
+    )
+
+
+def ask_about_repeats(candidates: Sequence[Candidate]) -> list[Candidate]:
+    """Mark findings that may repeat an earlier one, for when the model could not compare them.
+
+    Nothing is merged: "send the report" and "send the test report" may be different work, and rules
+    cannot tell. The reviewer sees both and is asked. Takes O(C^2) comparisons for C findings.
+    """
+    result: list[Candidate] = []
+    for candidate in candidates:
+        earlier = next((e for e in result if _may_repeat(e, candidate)), None)
+        if earlier is not None and candidate.proposal_id is None:
+            question = (
+                f'Is this the same as "{earlier.payload.description}" at '
+                f"{earlier.main.segment.timestamp}? The automatic comparison failed."
+            )
+            candidate = candidate._replace(payload=_with_question(candidate.payload, question))
+        result.append(candidate)
+    return result
+
+
+def _may_repeat(earlier: Candidate, later: Candidate) -> bool:
+    return (
+        earlier.standing == later.standing == "confirmed"
+        and _is_similar(earlier.payload.description, later.payload.description)
+        and merge(earlier, later) is not None
     )
 
 
@@ -524,11 +605,6 @@ def _ask_if_put_off(candidate: Candidate, later: Iterable[Segment]) -> Candidate
             segment.ordinal > candidate.main.segment.ordinal
             and len(topic & content_words(segment.text)) >= 2
         ):
-            question = OpenQuestion(
-                field="description",
-                question=f"Was this put off later, at {segment.timestamp}? Check before approving.",
-            )
-            questions = [*candidate.payload.open_questions, question]
-            payload = candidate.payload.model_copy(update={"open_questions": questions})
-            return candidate._replace(payload=payload)
+            question = f"Was this put off later, at {segment.timestamp}? Check before approving."
+            return candidate._replace(payload=_with_question(candidate.payload, question))
     return candidate

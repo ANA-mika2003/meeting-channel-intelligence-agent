@@ -1,8 +1,10 @@
-<!-- version: 1 -->
+<!-- version: 2 -->
 ## Actions
 
 An action is a piece of future work that someone commits to, or that the group agrees must be done even
-though nobody has taken it on yet.
+though nobody has taken it on yet. Report such work with `owner: null`; it is the easiest to overlook. An
+idea that nobody calls necessary is only `proposed`. A problem and the work that solves it are two items:
+report the work here, even if you also report the problem as a risk.
 
 - `description`: the work, starting with a verb. Leave out the owner and the deadline.
 - `evidence`: the quote that states the commitment or the need.

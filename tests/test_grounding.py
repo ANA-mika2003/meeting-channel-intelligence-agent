@@ -5,7 +5,15 @@ from typing import Any
 
 import pytest
 
-from app.grounding import Candidate, Checked, EvidenceChecker, apply_links, merge, merge_overlaps
+from app.grounding import (
+    Candidate,
+    Checked,
+    EvidenceChecker,
+    apply_links,
+    ask_about_repeats,
+    merge,
+    merge_overlaps,
+)
 from app.schemas import UNSPECIFIED, CandidateLink, ChunkFindings, Segment
 
 PARTICIPANTS = ["Ana Lima", "Bo Chen", "Anan Lind", "Dan Fox", "Dan Hill"]
@@ -340,6 +348,55 @@ def test_a_later_deadline_replaces_the_earlier_one_and_asks() -> None:
     [question] = merged.payload.open_questions
     assert "by Friday" in question.question
     assert "tomorrow" in question.question
+
+
+PUMP = risk(
+    "The pump may fail",
+    quote(8, "If the pump fails"),
+    severity="medium",
+    severity_evidence=quote(8, "We could water by hand"),
+)
+PUMP_LOSS = risk(
+    "A failing pump kills the seedlings",
+    quote(8, "If the pump fails we lose every seedling."),
+    severity="high",
+    severity_evidence=quote(8, "we lose every seedling"),
+)
+
+
+@pytest.mark.parametrize("order", [(PUMP, PUMP_LOSS), (PUMP_LOSS, PUMP)])
+def test_the_more_serious_judgement_of_one_risk_counts_and_is_questioned(order: tuple) -> None:
+    first, second = candidates(risks=[*order])
+
+    merged = merge(merge(first, second), second)
+
+    assert merged.payload.severity == "high"
+    questions = {q.field: q.question for q in merged.payload.open_questions}
+    assert "medium" in questions["severity"]
+    assert "high" in questions["severity"]
+    assert {e.quote for e in merged.evidence if e.field == "severity"} == {
+        "We could water by hand",
+        "we lose every seedling",
+    }
+
+
+def test_risks_with_the_same_severity_raise_no_question() -> None:
+    merged = merge(*candidates(risks=[PUMP, PUMP_LOSS | {"severity": "medium"}]))
+
+    assert [q.field for q in merged.payload.open_questions] == ["owner"]
+
+
+def test_possible_repeats_are_questioned_but_different_work_is_not() -> None:
+    items = candidates(actions=[COMPOST, FENCE, RECAP_COMPOST, RECAP_FENCE])
+    other_owner = candidates(actions=[COMPOST, RECAP_COMPOST | {"owner": FENCE["owner"]}])
+
+    marked = ask_about_repeats(items)
+
+    assert [len(c.payload.open_questions) for c in marked] == [0, 0, 1, 1]
+    assert [c.payload.description for c in marked] == [c.payload.description for c in items]
+    assert ask_about_repeats(other_owner) == other_owner
+    different_work = candidates(actions=[COMPOST | {"owner": None}, FENCE | {"owner": None}])
+    assert ask_about_repeats(different_work) == different_work, "no owner is not the same owner"
 
 
 def test_only_a_later_verified_reversal_overturns_a_decision() -> None:

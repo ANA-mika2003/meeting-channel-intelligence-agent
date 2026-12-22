@@ -259,6 +259,80 @@ def test_an_action_about_something_put_off_is_still_an_action() -> None:
     assert len(result.confirmed) == 1
 
 
+ROOF = "Repair the greenhouse roof"
+
+
+def propose_roof(words: str) -> Extraction:
+    item = action(ROOF, quote(1, words), standing="proposed")
+    return run(ScriptedClient(answer(actions=[item])), talk(words))[0]
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "Somebody has to repair the greenhouse roof before the first storm.",
+        "It rains in. The greenhouse roof must be repaired.",
+        "Repairs to the greenhouse roof are required.",
+    ],
+)
+def test_necessary_work_without_an_owner_is_proposed_with_questions(words: str) -> None:
+    [candidate] = propose_roof(words).confirmed
+
+    payload = candidate.payload
+    assert (payload.owner, payload.due_date) == (UNSPECIFIED, UNSPECIFIED)
+    assert [q.field for q in payload.open_questions] == ["owner", "due_date", "description"]
+    assert candidate.originals[0]["standing"] == "proposed", "the model's own answer is kept"
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "We could repair the greenhouse roof.",
+        "Maybe the greenhouse roof has to be repaired one day.",
+        "I think we need to repair the greenhouse roof.",
+        "Do we have to repair the greenhouse roof?",
+        "We don't have to repair the greenhouse roof.",
+        "It'd be nice to repair the greenhouse roof.",
+        "If it leaks, the greenhouse roof has to be repaired.",
+        "The greenhouse roof is old. You must see my roses.",
+    ],
+)
+def test_ideas_questions_and_conditions_are_not_necessary_work(words: str) -> None:
+    result = propose_roof(words)
+
+    assert result.confirmed == []
+    assert [reason for reason, _ in result.set_aside] == ["proposed"]
+
+
+def test_necessary_work_that_was_put_off_stays_set_aside() -> None:
+    words = "The greenhouse roof has to be repaired, but we leave that for next year."
+    item = action(ROOF, quote(1, words), standing="deferred")
+
+    result, _ = run(ScriptedClient(answer(actions=[item])), talk(words))
+
+    assert result.confirmed == []
+
+
+def test_a_failed_comparison_asks_about_possible_repeats_and_merges_nothing() -> None:
+    segments, settings, recap = two_chunk_meeting()
+    client = ScriptedClient(
+        answer(actions=[COMPOST, FENCE]),
+        answer(actions=[at(RECAP_COMPOST, recap)]),
+        LLMProviderError("HTTP 503"),
+    )
+
+    result, _ = run(client, segments, settings)
+
+    asked = {
+        c.payload.description: [q.question for q in c.payload.open_questions]
+        for c in result.confirmed
+    }
+    assert len(asked) == 3
+    assert asked["Order the rose compost"] == asked["Paint the fence"] == []
+    [question] = asked["Order rose compost"]
+    assert question.startswith('Is this the same as "Order the rose compost" at 00:00:02?')
+
+
 def test_a_rejected_item_is_corrected_without_asking_for_the_accepted_ones() -> None:
     wrong = COMPOST | {"evidence": quote(3, "I'll order the rose compost by Friday.")}
     client = ScriptedClient(answer(actions=[wrong, FENCE]), answer(actions=[COMPOST]))

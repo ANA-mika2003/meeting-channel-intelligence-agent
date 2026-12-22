@@ -1,4 +1,4 @@
-<!-- version: 1 -->
+<!-- version: 2 -->
 ## Decisions
 
 A decision is a choice between options that the group, or the person responsible, settles in this
@@ -13,4 +13,5 @@ conversation. A promise to do a piece of work is an action, not a decision.
   there were none.
 - Report an idea that was suggested and then put off as `deferred`, quoting the words that put it off. It
   must never be reported as `confirmed`, however positively people reacted to it.
-- Do not report a decision that is only mentioned as something settled earlier, before this meeting.
+- Do not report a decision that is only mentioned as something settled earlier, before this meeting. Telling
+  others about a choice is not making it.
