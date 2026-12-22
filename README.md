@@ -8,7 +8,7 @@ actions to a mock tracker, answer questions with citations and produce scheduled
 chat exports can be ingested (M1, M2), proposals can be reviewed and written to a mock tracker (M6, M7), and a scheduler
 makes daily digests of approved records (M10).
 Extraction (M3 to M5), question answering (M8) and chat classification (M9) are implemented, but the quality of the
-model's answers is not established: two live runs stayed incomplete because the free model was overloaded.** The adapter
+model's answers is not established: all three live runs stayed incomplete because the free models were overloaded.** The adapter
 passed a [live connection check](evaluation/results/llm_smoke_2026-12-22.md) on 2026-12-22, after an earlier attempt
 timed out while the model was overloaded.
 
@@ -18,9 +18,9 @@ timed out while the model was overloaded.
 |---|---|---|---|---|
 | M1 | Ingest and normalize a source | MUST | Done | Upload or seed command; text transcripts with JSON metadata only (no audio, VTT or JSON transcripts) |
 | M2 | Consent gate | MUST | Done | For meetings and chat exports, there also for each channel |
-| M3 | Extract action items | MUST | In progress | Implemented. The only live run covered 2 of 7 transcript parts, so quality is not established |
-| M4 | Extract decisions | MUST | In progress | Implemented. Same incomplete run |
-| M5 | Extract risks and blockers | SHOULD | In progress | Implemented. Same incomplete run |
+| M3 | Extract action items | MUST | In progress | Implemented. Two live runs with different models covered 2 and 4 of 7 transcript parts, so quality is not established |
+| M4 | Extract decisions | MUST | In progress | Implemented. Same incomplete runs |
+| M5 | Extract risks and blockers | SHOULD | In progress | Implemented. Same incomplete runs |
 | M6 | Review and approval queue | MUST | Done | In the interface and the API. Reviewer names are self-declared |
 | M7 | Write approved items to a tracker | MUST | Done | Actions only, to a local mock |
 | M8 | Cross-source question answering | MUST | Partial | Search measured: correct source ID in the top three for 5 of 5 questions, but only 3 sources exist. Live answers not measured |
@@ -310,6 +310,7 @@ Results so far:
 | Report | Outcome |
 |---|---|
 | [Extraction](evaluation/results/extraction_baseline.md) | **Incomplete:** 2 of 7 transcript parts were processed, 3 of 14 actions found. The report marks single figures as reached, but with this coverage no target counts as met |
+| [Extraction with Gemini Helium](evaluation/results/helium_run_2026-12-22.md) | **Incomplete:** 4 of 7 parts with another model. The meeting that was processed completely gave 7 of 7 actions, 2 of 2 decisions and its risk; the other one was not answered. No target counts as met |
 | [Chat classification](evaluation/results/chat_baseline.md) | **Incomplete:** 1 of 2 batches, because 3 of 4 requests failed. The 10 labelled messages in it have the right class, the other 10 have none. No target counts as met |
 | [Search with chat](evaluation/results/retrieval_with_chat.md) | Correct source ID in the top three for 5 of 5 questions, which is easy with only three sources. Counting single messages it is 4 of 5. All 8 required passages are among the best 20. Every message was kept, noise included |
 | [Search in meetings only](evaluation/results/retrieval_baseline.md) | Measured before chat existed |
