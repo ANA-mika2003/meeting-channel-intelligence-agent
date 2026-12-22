@@ -599,7 +599,7 @@ such as fabricated quotes are printed with the number of predictions checked, be
 | `qa` | Real | Chat classification and answers together. Evidence lost as noise counts as a failure |
 | `digest` | None | Whether the digest rules hold for given records. The golden labels stand in for what the models would find |
 
-Chat and answers have one complete result, [with Gemini 3.5 Flash Lite](../evaluation/results/flash_lite_run_2026-12-22.md). Extraction has none yet.
+Extraction, chat and answers have one complete result each, [with Gemini 3.5 Flash Lite](../evaluation/results/flash_lite_run_2026-12-22.md).
 
 ### Digest check
 

@@ -351,8 +351,13 @@ without a model. The rules became stricter, never easier.
 - **Incomplete live runs:** with Gemini 3.8 Flash, extraction processed 2 of 7 parts and chat classification 1 of
   2 batches. With Gemini Helium, extraction processed 4 of 7 parts. The free models were often overloaded (HTTP 503 or a
   timeout). [Two attempts with Gemini 4 Hydrogen](../evaluation/results/hydrogen_run_2026-12-22.md) got no answer at all.
-  [Gemini 3.5 Flash Lite](../evaluation/results/flash_lite_run_2026-12-22.md) completed chat and questions, but only 3 of 7 parts of
-  the extraction.
+  Only [Gemini 3.5 Flash Lite](../evaluation/results/flash_lite_run_2026-12-22.md) completed all suites, once and in two sessions. The
+  default model has no complete result.
+- **Commitments without an owner:** in that run, one of two was missed, and the other was found only through the closing recap. The
+  model tends to call "somebody needs to" a mere proposal, and the prompt does not say that a missing owner is no reason for
+  that. Such items are kept in the run as set aside, but not proposed.
+- **Repeats:** if the comparison of findings fails, repeated proposals reach the reviewer. A decision repeated in another
+  meeting is always proposed again, because each source is processed by itself.
 - **Incomplete citations:** in that run, two of three cross-source answers cite only one of their two sources. A claim needs
   one verified citation, and nothing checks that the citations cover every part of the claim.
 

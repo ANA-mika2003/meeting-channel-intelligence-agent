@@ -8,10 +8,11 @@ actions to a mock tracker, answer questions with citations and produce scheduled
 chat exports can be ingested (M1, M2), proposals can be reviewed and written to a mock tracker (M6, M7), and a scheduler
 makes daily digests of approved records (M10).
 Chat classification (M9) met its targets in a complete run with Gemini 3.5 Flash Lite, and so did question answering (M8), but
-two of its three cross-source answers cite only one of two sources. The quality of extraction (M3 to M5) is not established:
-every live run stayed incomplete because the free models were overloaded.** None of this was measured completely with the
-default model, Gemini 3.8 Flash. The adapter passed a [live connection check](evaluation/results/llm_smoke_2026-12-22.md) on 2026-12-22, after an earlier attempt
-timed out while the model was overloaded.
+two of its three cross-source answers cite only one of two sources. Extraction (M3 to M5) was completed with the same model and
+found 13 of 14 actions, all decisions and both risks, but missed one of the two actions without an owner.** None of this was
+measured completely with the default model, Gemini 3.8 Flash. The adapter passed a
+[live connection check](evaluation/results/llm_smoke_2026-12-22.md) on 2026-12-22, after an earlier attempt timed out
+while the model was overloaded.
 
 ## Capability status
 
@@ -19,9 +20,9 @@ timed out while the model was overloaded.
 |---|---|---|---|---|
 | M1 | Ingest and normalize a source | MUST | Done | Upload or seed command; text transcripts with JSON metadata only (no audio, VTT or JSON transcripts) |
 | M2 | Consent gate | MUST | Done | For meetings and chat exports, there also for each channel |
-| M3 | Extract action items | MUST | In progress | Implemented. Three live runs with different models covered 2, 4 and 3 of 7 transcript parts, so quality is not established |
-| M4 | Extract decisions | MUST | In progress | Implemented. Same incomplete runs |
-| M5 | Extract risks and blockers | SHOULD | In progress | Implemented. Same incomplete runs |
+| M3 | Extract action items | MUST | Partial | [With Gemini 3.5 Flash Lite](evaluation/results/flash_lite_run_2026-12-22.md): recall 0.93 (13 of 14), all owners right, no fabricated quote. But only 1 of 2 actions without an owner was found, and the target is 2 |
+| M4 | Extract decisions | MUST | Done | Same run: 3 of 3 decisions, and the deferred one is not recorded. Two decisions were proposed twice |
+| M5 | Extract risks and blockers | SHOULD | Partial | Same run: both risks found and fully grounded. But one was also proposed a second time with a lower severity, and 2 further risks are not in the labels |
 | M6 | Review and approval queue | MUST | Done | In the interface and the API. Reviewer names are self-declared |
 | M7 | Write approved items to a tracker | MUST | Done | Actions only, to a local mock |
 | M8 | Cross-source question answering | MUST | Partial | Workbook targets met [with Gemini 3.5 Flash Lite](evaluation/results/flash_lite_run_2026-12-22.md): correct source in the top three for 5 of 5 questions (only 3 sources exist), and the sixth is not found. But 2 of 3 cross-source answers cite only one of two sources |
@@ -318,7 +319,8 @@ Results so far:
 |---|---|
 | [Extraction](evaluation/results/extraction_baseline.md) | **Incomplete:** 2 of 7 transcript parts were processed, 3 of 14 actions found. The report marks single figures as reached, but with this coverage no target counts as met |
 | [Extraction with Gemini Helium](evaluation/results/helium_run_2026-12-22.md) | **Incomplete:** 4 of 7 parts with another model. The meeting that was processed completely gave 7 of 7 actions, 2 of 2 decisions and its risk; the other one was not answered. No target counts as met |
-| [All suites with Gemini 3.5 Flash Lite](evaluation/results/flash_lite_run_2026-12-22.md) | **Chat and answers complete, extraction incomplete:** all 20 labelled messages right; all 6 questions with the expected outcome, but 6 of 8 required passages cited; extraction covered 3 of 7 parts and found 6 of 14 actions, so no extraction target counts as met |
+| [All suites with Gemini 3.5 Flash Lite](evaluation/results/flash_lite_run_2026-12-22.md) | **Complete, in two sessions:** all 20 labelled messages right; all 6 questions with the expected outcome, but 6 of 8 required passages cited; 13 of 14 actions, 3 of 3 decisions and 2 of 2 risks, but 1 of 2 actions without an owner, and 9 of 28 proposals are repeats or not in the labels |
+| [Extraction, rescored](evaluation/results/extraction_rescored.md) | The saved proposals of all three models under the stricter rules, without a new model call. The only risk found with Gemini 3.8 Flash is not fully grounded |
 | [Chat and answers with Gemini 4 Hydrogen](evaluation/results/hydrogen_run_2026-12-22.md) | **Not executed:** two attempts, and all four requests were refused as overloaded (HTTP 503). Nothing was measured |
 | [Chat classification](evaluation/results/chat_baseline.md) | **Incomplete:** 1 of 2 batches, because 3 of 4 requests failed. The 10 labelled messages in it have the right class, the other 10 have none. No target counts as met |
 | [Search with chat](evaluation/results/retrieval_with_chat.md) | Correct source ID in the top three for 5 of 5 questions, which is easy with only three sources. Counting single messages it is 4 of 5. All 8 required passages are among the best 20. Every message was kept, noise included |
