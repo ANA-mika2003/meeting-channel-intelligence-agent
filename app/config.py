@@ -50,7 +50,7 @@ class Settings(BaseModel):
 
     llm_provider: Literal["gemini"] = "gemini"
     gemini_api_key: SecretStr | None = None
-    gemini_model: str = "gemini-3.8-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     gemini_thinking_level: Literal["minimal", "low", "medium", "high"] = "low"
     llm_timeout_seconds: float = Field(default=110, gt=0, le=600)
     llm_deadline_seconds: float = Field(default=240, gt=0, le=600)

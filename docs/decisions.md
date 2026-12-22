@@ -42,7 +42,7 @@ errors name the setting without echoing its value.
 **D10. `tzdata` added for Windows only.** Python on Windows has no time zone database, so
 `Asia/Kolkata` could not be loaded. APScheduler would install the same package. Approved by the owner.
 
-**D11. Gemini through the Interactions API, model `gemini-3.8-flash`.** Checked on 2026-12-22 in Google's
+**D11. Gemini through the Interactions API.** The first default model was `gemini-3.8-flash`; D73 replaced it. Checked on 2026-12-22 in Google's
 documentation: the model is listed as stable, free of charge for input and output on the free tier, and
 without a shutdown date. Google recommends the Interactions API for new projects and calls
 `generateContent` legacy. *Trade-offs:* it stores requests by default, so the adapter always sends
@@ -313,6 +313,13 @@ rest of the passage, so the reader sees where the date comes from, and a date se
 claim uses it as a deadline. Months, years and clock times alone, and "the first" to "the third" without a month, are not checked.
 The rule is tested offline only. It accepts all nine claims of the saved live answers.
 
+**D73. Gemini 3.5 Flash Lite is the default model.** It is the only model with a complete result for extraction, chat and answers
+([report](../evaluation/results/flash_lite_run_2026-12-22.md)). Gemini 3.8 Flash processed 2 of 7 transcript parts and 1 of 2 chat
+batches, and its free tier allows 20 requests a day, about two runs over the sample data. For Flash Lite the owner's dashboard
+shows 500 a day and 15 a minute. *Trade-offs:* the two models were never compared on the same complete task, so this does not say that
+Flash Lite is the better model. It was overloaded as well: two later runs were refused. Reports name the model that they
+measured and stay as they are. A `GEMINI_MODEL` in an existing `.env` file still wins, so it has to be changed or removed there.
+
 ## Interpretations of ambiguous requirements
 
 | # | Ambiguity | Interpretation |
@@ -347,9 +354,10 @@ The rule is tested offline only. It accepts all nine claims of the saved live an
   See [the recorded results](../evaluation/results/llm_smoke_2026-12-22.md). Later phases must expect this.
 - Google lists the model as free of charge, but the API does not reveal whether a key's project has billing
   enabled. The owner must confirm that in AI Studio.
-- The free tier allows **20 requests per day** for `gemini-3.8-flash`, according to the API's own error message on
-  2026-12-22. The daily count appears to include requests that were refused with HTTP 503. Processing both sample
-  meetings takes at least nine requests, so about two full runs fit into a day.
+- **Free-tier limits:** 500 requests a day and 15 a minute for the default model `gemini-3.5-flash-lite`, according to the owner's
+  dashboard on 2026-12-22, and 20 a day for `gemini-3.8-flash`, according to the API's own error message. The daily count
+  appears to include requests that were refused with HTTP 503. Both sample meetings take at least nine requests. Google can
+  change these limits.
 
 - A literal quote proves that the words were said, not that the model understood them. The owner and topic checks
   are simple word rules: "Send Hannah the plan" names Hannah without making her the owner. Human review stays
@@ -386,10 +394,10 @@ The rule is tested offline only. It accepts all nine claims of the saved live an
 - **Clock changes:** if `DIGEST_TIME` lies in the hour that is skipped in spring, APScheduler decides whether the job runs
   that day. The default time zone has no clock changes.
 - **Incomplete live runs:** with Gemini 3.8 Flash, extraction processed 2 of 7 parts and chat classification 1 of
-  2 batches. With Gemini Helium, extraction processed 4 of 7 parts. The free models were often overloaded (HTTP 503 or a
+  2 batches. It was the default model until D73. With Gemini Helium, extraction processed 4 of 7 parts. The free models were often overloaded (HTTP 503 or a
   timeout). [Two attempts with Gemini 4 Hydrogen](../evaluation/results/hydrogen_run_2026-12-22.md) got no answer at all.
-  Only [Gemini 3.5 Flash Lite](../evaluation/results/flash_lite_run_2026-12-22.md) completed all suites, once and in two sessions. The
-  default model has no complete result.
+  Only [Gemini 3.5 Flash Lite](../evaluation/results/flash_lite_run_2026-12-22.md) completed all suites, once and in two sessions. Two later
+  runs with it were refused as overloaded.
 - **Repeats:** if the comparison of findings fails, repeated proposals reach the reviewer, with a question (D69). Repeats in
   very different words get none. The comparison is not tried again later. A decision repeated in another
   meeting is always proposed again, because each source is processed by itself.

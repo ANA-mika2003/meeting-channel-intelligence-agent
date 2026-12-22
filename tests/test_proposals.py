@@ -72,7 +72,7 @@ def test_findings_are_stored_as_pending_with_evidence_and_original_output(databa
     run, is_new = process_source(database, GARDEN, client, SETTINGS)
 
     assert (run.status, run.proposals, run.model_calls, is_new) == (RunStatus.SUCCEEDED, 3, 1, True)
-    assert run.model == "gemini/gemini-3.8-flash"
+    assert run.model == "gemini/gemini-3.5-flash-lite"
     assert "actions-" in run.prompt_version
     stored = list_proposals(database, limit=10).items
     assert [(p.kind, p.status, p.revision) for p in stored] == [

@@ -113,7 +113,7 @@ def test_a_claim_gets_its_origin_from_storage(database: Path) -> None:  # noqa: 
     assert (citation.quote, citation.basis) == ("he'll paint the fence", Basis.DISCUSSION)
     assert response.passages[0].text == LINES[2][1]
     assert response.sources[0].source_id == GARDEN
-    assert (response.model, response.model_calls) == ("gemini/gemini-3.8-flash", 1)
+    assert (response.model, response.model_calls) == ("gemini/gemini-3.5-flash-lite", 1)
     assert response.prompt_version.startswith("qa-4 (")
     assert len(client.prompts) == 1
     assert business_state(database) == before

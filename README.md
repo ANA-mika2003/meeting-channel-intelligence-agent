@@ -9,10 +9,8 @@ chat exports can be ingested (M1, M2), proposals can be reviewed and written to 
 makes daily digests of approved records (M10).
 Chat classification (M9) met its targets in a complete run with Gemini 3.5 Flash Lite, and so did question answering (M8), but
 two of its three cross-source answers cite only one of two sources. Extraction (M3 to M5) was completed with the same model and
-found 13 of 14 actions, all decisions and both risks, but missed one of the two actions without an owner.** None of this was
-measured completely with the default model, Gemini 3.8 Flash. The adapter passed a
-[live connection check](evaluation/results/llm_smoke_2026-12-22.md) on 2026-12-22, after an earlier attempt timed out
-while the model was overloaded.
+found 13 of 14 actions, all decisions and both risks, but missed one of the two actions without an owner.** Gemini 3.5 Flash Lite
+is the default model.
 
 ## Capability status
 
@@ -26,7 +24,7 @@ while the model was overloaded.
 | M6 | Review and approval queue | MUST | Done | In the interface and the API. Reviewer names are self-declared |
 | M7 | Write approved items to a tracker | MUST | Done | Actions only, to a local mock |
 | M8 | Cross-source question answering | MUST | Partial | Workbook targets met [with Gemini 3.5 Flash Lite](evaluation/results/flash_lite_run_2026-12-22.md): correct source in the top three for 5 of 5 questions (only 3 sources exist), and the sixth is not found. But 2 of 3 cross-source answers cite only one of two sources. A fix exists, but is [not proven live](evaluation/results/flash_lite_run_2_2026-12-22.md) |
-| M9 | Classify chat-channel signals | SHOULD | Done | In the interface, API and command. Precision 1.00 on 20 labelled messages [with Gemini 3.5 Flash Lite](evaluation/results/flash_lite_run_2026-12-22.md), no direct message stored. Not measured completely with the default model |
+| M9 | Classify chat-channel signals | SHOULD | Done | In the interface, API and command. Precision 1.00 on 20 labelled messages [with Gemini 3.5 Flash Lite](evaluation/results/flash_lite_run_2026-12-22.md), no direct message stored |
 | M10 | Scheduled end-of-day digest | SHOULD | Done | Made while the application runs; shown in the interface and as a Markdown file |
 | M11 | Structured outcome record | SHOULD | Not built | Excluded from scope |
 | M12 | Follow-up message draft | COULD | Not built | Excluded from scope |
@@ -90,7 +88,7 @@ starts nothing.
 
 ## Model configuration
 
-The model is `gemini-3.8-flash` through the Gemini API's free tier. Create a key at
+The default model is `gemini-3.5-flash-lite` through the Gemini API's free tier. Create a key at
 <https://aistudio.google.com/apikey> in a project **without billing enabled** and set `GEMINI_API_KEY` in
 `.env`. Google may use free-tier content to improve its products, so send synthetic data only.
 
@@ -112,7 +110,7 @@ curl http://127.0.0.1:8000/proposals
 - Seeded meetings need this step. A newly uploaded meeting is extracted within the upload request, if an API key is
   configured. Its transcript is then **sent to Google**.
 - One request can take several minutes, because the free tier often answers slowly. Clients need a long timeout.
-- The free tier allows 20 model requests per day. Both sample meetings together need at least nine.
+- Both sample meetings together need at least nine model requests. See the [free-tier limits](#model-configuration).
 - Repeating the command after success returns the earlier result without calling the model. After a partial or failed
   run it processes only what is missing.
 - Results are stored as `pending` proposals and stay pending until a person decides.
@@ -212,7 +210,7 @@ uv run python seed.py --demo-day
 
 This only writes three files into `var/demo-day/`: a short synthetic meeting and chat, dated within the last hour. They
 contain no results. Upload them on the page Sources, review and approve the proposals, and then make a preview or wait
-for `DIGEST_TIME`. Extraction and classification use the real model, about 3 of the 20 free requests per day.
+for `DIGEST_TIME`. Extraction and classification use the real model, about 3 requests.
 
 The digest measured in the [evaluation](#evaluate-quality) uses simulated approvals instead. It runs in a database of its
 own, and the evaluation refuses to use the one of the application.
