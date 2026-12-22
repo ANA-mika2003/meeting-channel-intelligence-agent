@@ -51,15 +51,16 @@ class Settings(BaseModel):
     llm_provider: Literal["gemini"] = "gemini"
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.8-flash"
-    llm_timeout_seconds: float = Field(default=60, gt=0, le=600)
-    llm_deadline_seconds: float = Field(default=120, gt=0, le=600)
+    gemini_thinking_level: Literal["minimal", "low", "medium", "high"] = "low"
+    llm_timeout_seconds: float = Field(default=110, gt=0, le=600)
+    llm_deadline_seconds: float = Field(default=240, gt=0, le=600)
     llm_max_retries: int = Field(default=2, ge=0, le=5)
     llm_max_input_tokens: int = Field(default=8000, ge=2000, le=100_000)
 
     chunk_target_tokens: int = Field(default=1500, ge=200, le=8000)
     chunk_overlap_percent: int = Field(default=18, ge=0, le=50)
     extraction_max_attempts: int = Field(default=3, ge=1, le=5)
-    extraction_deadline_seconds: float = Field(default=600, gt=0, le=3600)
+    extraction_deadline_seconds: float = Field(default=1200, gt=0, le=3600)
 
     database_path: Path = Path("var/app.db")
     api_host: str = "127.0.0.1"

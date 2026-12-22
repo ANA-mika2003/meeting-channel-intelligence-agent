@@ -24,4 +24,5 @@ is a correct answer when the transcript contains nothing of that kind.
 7. **`confidence`** is `high` when the quote states the item outright, `medium` when it needs the
    surrounding conversation, and `low` when you are unsure that it belongs in the list at all.
 8. Ignore small talk, jokes, work that is already finished, and descriptions of how something works.
-9. Write descriptions in English, as one short, self-contained phrase. Use names instead of pronouns.
+9. Write each description as one short, self-contained phrase in the language of the transcript. Use names
+   instead of pronouns.

@@ -116,7 +116,9 @@ class GeminiClient:
         timeout_seconds: float,
         deadline_seconds: float,
         max_retries: int,
+        thinking_level: str,
     ) -> None:
+        self._thinking_level = thinking_level
         self._api_key = api_key
         self._model = model
         self._deadline_seconds = deadline_seconds
@@ -143,6 +145,7 @@ class GeminiClient:
                     "mime_type": "application/json",
                     "schema": response_schema.model_json_schema(),
                 },
+                generation_config={"thinking_level": self._thinking_level},
                 store=False,  # the API otherwise keeps prompts and answers on Google's servers
                 automatic_continuation=False,  # one call must not become several hidden requests
             )
@@ -235,6 +238,7 @@ def create_llm_client(settings: Settings) -> LLMClient:
         timeout_seconds=settings.llm_timeout_seconds,
         deadline_seconds=settings.llm_deadline_seconds,
         max_retries=settings.llm_max_retries,
+        thinking_level=settings.gemini_thinking_level,
     )
 
 

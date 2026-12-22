@@ -110,6 +110,8 @@ class SourceSummary(BaseModel):
 class Segment(BaseModel):
     """One spoken turn, exactly as it appears in the source."""
 
+    model_config = ConfigDict(frozen=True)
+
     segment_id: str
     ordinal: int
     timestamp: str
@@ -181,3 +183,74 @@ class ChunkFindings(StrictModel):
     actions: list[ModelAction]
     decisions: list[ModelDecision]
     risks: list[ModelRisk]
+
+
+class ChunkReport(StrictModel):
+    """What happened to one chunk. A failed chunk is never the same as one without findings."""
+
+    first_segment: int
+    last_segment: int
+    status: Literal["completed", "failed", "not_attempted"]
+    attempts: int
+    problem: str | None
+    dropped: list[str]  # items that never got valid evidence
+
+
+class CandidateLink(StrictModel):
+    """Says that one listed item repeats an earlier one, or was overturned by a later one."""
+
+    candidate: int
+    same_as: int | None
+    overturned_by: int | None
+
+
+class Reconciliation(StrictModel):
+    links: list[CandidateLink]
+
+
+# --- Verified proposals. A payload holds the values that a person may later edit. The quotes behind
+# --- them are stored separately and can never be changed.
+
+
+class OpenQuestion(StrictModel):
+    """Something the source does not say and a person has to settle."""
+
+    field: str
+    question: str
+
+
+class ActionPayload(StrictModel):
+    kind: Literal["action"] = "action"
+    description: Text
+    owner: str
+    due_date: str = Field(pattern=rf"^(\d{{4}}-\d{{2}}-\d{{2}}|{UNSPECIFIED})$")
+    due_text: str | None
+    speaker: str
+    confidence: Level
+    open_questions: list[OpenQuestion] = []
+
+
+class DecisionPayload(StrictModel):
+    kind: Literal["decision"] = "decision"
+    description: Text
+    stated_by: str
+    rationale: str
+    alternatives: list[str]
+    confidence: Level
+    open_questions: list[OpenQuestion] = []
+
+
+class RiskPayload(StrictModel):
+    kind: Literal["risk"] = "risk"
+    description: Text
+    affected_area: str
+    severity: Literal["low", "medium", "high", "UNSPECIFIED"]
+    severity_reason: str
+    owner: str
+    owner_named: bool
+    speaker: str
+    confidence: Level
+    open_questions: list[OpenQuestion] = []
+
+
+Payload = Annotated[ActionPayload | DecisionPayload | RiskPayload, Field(discriminator="kind")]

@@ -148,6 +148,7 @@ def gemini(max_retries: int = 0, deadline_seconds: float = 100) -> GeminiClient:
         timeout_seconds=7,
         deadline_seconds=deadline_seconds,
         max_retries=max_retries,
+        thinking_level="low",
     )
 
 
@@ -164,6 +165,7 @@ def test_gemini_sends_one_stateless_schema_constrained_request_without_tools(ser
     assert body["response_format"]["mime_type"] == "application/json"
     assert body["response_format"]["schema"] == Note.model_json_schema()
     assert body["store"] is False
+    assert body["generation_config"] == {"thinking_level": "low"}
     assert "tools" not in body
     assert requests[0].extensions["timeout"]["read"] == 7
 
