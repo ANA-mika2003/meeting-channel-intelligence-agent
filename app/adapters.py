@@ -1,14 +1,16 @@
 """Interfaces to external systems, their implementations and the factories that choose between them.
 
 Business code depends on the :class:`LLMClient` protocol, never on a provider. Model output is only
-ever returned as validated data: the interface has no way to pass tools to the model.
+ever returned as validated data: the interface has no way to pass tools to the model. Source
+files are read through :class:`FileSource`, so policy code never deals with paths or uploads.
 """
 
 import asyncio
 import itertools
 import time
 from email.utils import parsedate_to_datetime
-from typing import Any, Protocol
+from pathlib import Path
+from typing import Any, BinaryIO, Protocol
 
 from google import genai
 from google.genai import types
@@ -234,3 +236,56 @@ def create_llm_client(settings: Settings) -> LLMClient:
         deadline_seconds=settings.llm_deadline_seconds,
         max_retries=settings.llm_max_retries,
     )
+
+
+class SourceReadError(Exception):
+    """A source file could not be read. The message contains neither its path nor its content."""
+
+
+class SourceTooLargeError(SourceReadError):
+    """A source file is larger than the caller allows."""
+
+
+class FileSource(Protocol):
+    """One readable file. Holding a FileSource does not open it; only :meth:`read` does."""
+
+    def read(self, max_bytes: int) -> bytes:
+        """Return the whole content.
+
+        Raises:
+            SourceTooLargeError: there are more than ``max_bytes`` bytes.
+            SourceReadError: the content could not be read.
+        """
+        ...
+
+
+def _read_bounded(stream: BinaryIO, max_bytes: int) -> bytes:
+    """Read at most one byte beyond the limit, so an oversized file never fills memory."""
+    content = stream.read(max_bytes + 1)
+    if len(content) > max_bytes:
+        raise SourceTooLargeError(f"the file is larger than {max_bytes} bytes")
+    return content
+
+
+class LocalFileSource:
+    """:class:`FileSource` for a file on this machine. Only trusted code may choose the path."""
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+
+    def read(self, max_bytes: int) -> bytes:
+        try:
+            with self._path.open("rb") as stream:
+                return _read_bounded(stream, max_bytes)
+        except OSError:
+            raise SourceReadError("the file is missing or cannot be read") from None
+
+
+class StreamSource:
+    """:class:`FileSource` for an already open stream, such as an upload. The owner closes it."""
+
+    def __init__(self, stream: BinaryIO) -> None:
+        self._stream = stream
+
+    def read(self, max_bytes: int) -> bytes:
+        return _read_bounded(self._stream, max_bytes)

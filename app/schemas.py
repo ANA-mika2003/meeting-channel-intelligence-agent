@@ -1,0 +1,70 @@
+"""Pydantic models for domain records and API payloads."""
+
+from datetime import datetime
+from enum import StrEnum
+from typing import Annotated, Literal, Self
+from zoneinfo import ZoneInfo
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
+
+MAX_MEETING_SECONDS = 12 * 60 * 60
+
+Identifier = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{2,99}$")]
+
+
+class StrictModel(BaseModel):
+    """Base for untrusted input: no type coercion and no unknown fields."""
+
+    model_config = ConfigDict(strict=True, extra="forbid", frozen=True, hide_input_in_errors=True)
+
+
+class Participant(StrictModel):
+    # A colon ends the speaker label in a transcript line, so a name cannot contain one.
+    name: str = Field(pattern=r"^[^:\s]([^:\r\n]*[^:\s])?$", max_length=100)
+    role: str | None = Field(default=None, max_length=100)
+    organization: str | None = Field(default=None, max_length=100)
+
+
+class MeetingMetadata(StrictModel):
+    """Everything known about a meeting before its transcript is opened."""
+
+    source_id: Identifier
+    source_type: Literal["meeting"]
+    title: str = Field(min_length=1, max_length=200)
+    started_at: AwareDatetime
+    timezone: str
+    duration_seconds: int = Field(gt=0, le=MAX_MEETING_SECONDS)
+    channel_id: Identifier | None = None
+    consent: Literal[True]
+    participants: list[Participant] = Field(min_length=1, max_length=100)
+
+    @field_validator("timezone")
+    @classmethod
+    def _timezone_must_exist(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (KeyError, ValueError, OSError):
+            raise ValueError("must be an IANA timezone name such as Asia/Kolkata") from None
+        return value
+
+    @model_validator(mode="after")
+    def _values_must_agree(self) -> Self:
+        local: datetime = self.started_at.astimezone(ZoneInfo(self.timezone))
+        if local.utcoffset() != self.started_at.utcoffset():
+            raise ValueError("the UTC offset of started_at does not match the timezone")
+        names = [participant.name for participant in self.participants]
+        if len(names) != len(set(names)):
+            raise ValueError("participant names must be unique")
+        return self
+
+
+class IngestionOutcome(StrEnum):
+    """Result of one ingestion attempt."""
+
+    ACCEPTED = "accepted"
+    DUPLICATE = "duplicate"
+    REFUSED_WITHOUT_CONSENT = "refused_without_consent"
+    REJECTED_INVALID_METADATA = "rejected_invalid_metadata"
+    REJECTED_AS_MALFORMED = "rejected_as_malformed"
+    REJECTED_TOO_LARGE = "rejected_too_large"
+    REJECTED_CONFLICT = "rejected_conflict"
