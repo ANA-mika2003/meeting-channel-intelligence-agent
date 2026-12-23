@@ -1,0 +1,758 @@
+{
+ "title": "Independent control cases",
+ "name": "flash_lite_4",
+ "complete": true,
+ "notes": [
+  "Measured 2026-12-23T05:13:00+00:00 on two invented meetings that are not part of the sample data. The expectations were written by the AI assistant before the run and are not reviewed by a person."
+ ],
+ "metrics": [
+  {
+   "name": "Ownerless work proposed as UNSPECIFIED, with questions",
+   "value": "2 of 2",
+   "target": "2 of 2",
+   "met": true
+  },
+  {
+   "name": "Suggestions, deferrals and finished work proposed",
+   "value": "0 of 5",
+   "target": "0",
+   "met": true
+  },
+  {
+   "name": "Two similar actions kept apart",
+   "value": "True",
+   "target": "True",
+   "met": true
+  },
+  {
+   "name": "Decisions found",
+   "value": "1 of 1",
+   "target": "1 of 1",
+   "met": true
+  },
+  {
+   "name": "One risk told in two places",
+   "value": "high",
+   "target": "high",
+   "met": true
+  },
+  {
+   "name": "Answers that cite every necessary place",
+   "value": "2 of 2",
+   "target": "2 of 2",
+   "met": true
+  },
+  {
+   "name": "Answers that cite nothing else",
+   "value": "2 of 2",
+   "target": "2 of 2",
+   "met": true
+  }
+ ],
+ "sections": {
+  "Proposals": [
+   "- action \"Renew the fire certificate for the new reading room\" at 00:00:24",
+   "- action \"Shred the old membership cards\" at 00:00:50",
+   "- action \"Order the shelves for the children's corner\" at 00:01:24",
+   "- action \"Order the lamps for the children's corner\" at 00:01:33",
+   "- risk \"The lift could fail on moving day, leaving four thousand books on the ground floor and causing the opening to be cancelled.\" at 00:01:56",
+   "- decision \"Close the library to the public on Monday the fifteenth of February\" at 00:02:38"
+  ],
+  "Set aside": [
+   "- deferred: \"Postpone renaming the library until the summer\""
+  ],
+  "Answers": [
+   "- When does the library close to the public, and have the neighbours been told? answered: The library closes to the public on Monday the fifteenth of February. The neighbours have been told.",
+   "- Who orders the lamps for the children's corner? answered: Ines Moreau orders the lamps for the children's corner."
+  ]
+ },
+ "setup": {
+  "dataset_version": 1,
+  "golden_sha256": "da2b8a6072b270d482003d3a6b30c5f298200b1381807ef9279fdabed34acee1",
+  "golden_annotations_sha256": "3871b6459102b6da32d3d149f9179ffffd93ae7fe8a0292241abe3c86b398519",
+  "golden_human_reviewed": true,
+  "code": "784d619",
+  "provider_requests": "4 (all retries included; shared hard limit 25, 23 used so far)",
+  "request_results": "200, 200, 200, 200",
+  "model_named_in_answers": "gemini-3.5-flash-lite",
+  "model": "gemini/gemini-3.5-flash-lite",
+  "prompt_version": "extraction-2 actions-2 decisions-2 risks-1 reconciliation-1"
+ },
+ "run": {
+  "run_id": 1,
+  "source_id": "control-library-1",
+  "status": "succeeded",
+  "started_at": "2026-12-23T05:12:08+00:00",
+  "finished_at": "2026-12-23T05:12:34+00:00",
+  "duration_ms": 25079,
+  "model": "gemini/gemini-3.5-flash-lite",
+  "prompt_version": "extraction-2 actions-2 decisions-2 risks-1 reconciliation-1",
+  "prompt_sha256": "ee4ec9c9337f33cefbde49f7afeaee45a522e4b4fb752a5d49c805d5fa2ade41",
+  "model_calls": 2,
+  "proposals": 6,
+  "chunks": [
+   {
+    "first_segment": 1,
+    "last_segment": 20,
+    "status": "completed",
+    "attempts": 2,
+    "problem": null,
+    "dropped": []
+   }
+  ],
+  "problems": [],
+  "set_aside": [
+   {
+    "reason": "deferred",
+    "payload": {
+     "kind": "decision",
+     "description": "Postpone renaming the library until the summer",
+     "stated_by": "Nora Lind",
+     "rationale": "UNSPECIFIED",
+     "alternatives": [],
+     "confidence": "high",
+     "open_questions": [
+      {
+       "field": "rationale",
+       "question": "Why was this decided: Postpone renaming the library until the summer?"
+      }
+     ]
+    },
+    "evidence": [
+     {
+      "field": "evidence",
+      "segment_id": "control-library-1:00016",
+      "timestamp": "00:02:15",
+      "speaker": "Nora Lind",
+      "quote": "We put the new name off until the summer.",
+      "channel_id": null,
+      "message_id": null
+     }
+    ]
+   }
+  ]
+ },
+ "proposals": [
+  {
+   "proposal_id": 1,
+   "source_id": "control-library-1",
+   "run_id": 1,
+   "kind": "action",
+   "status": "pending",
+   "created_at": "2026-12-23T05:12:34+00:00",
+   "revision": 1,
+   "payload_sha256": "335ea3a8432fa4f7dd9d20bfc5e1d89f0df00d2aa2fc89e216982502f4fd7b2c",
+   "payload": {
+    "kind": "action",
+    "description": "Renew the fire certificate for the new reading room",
+    "owner": "UNSPECIFIED",
+    "due_date": "UNSPECIFIED",
+    "due_text": "before we open",
+    "speaker": "Nora Lind",
+    "confidence": "high",
+    "open_questions": [
+     {
+      "field": "owner",
+      "question": "Who will do this: Renew the fire certificate for the new reading room?"
+     },
+     {
+      "field": "due_date",
+      "question": "By what date: Renew the fire certificate for the new reading room? The source only says \"before we open\"."
+     }
+    ]
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "control-library-1:00003",
+     "timestamp": "00:00:24",
+     "speaker": "Nora Lind",
+     "quote": "The fire certificate for the new reading room must be renewed before we open.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "deadline",
+     "segment_id": "control-library-1:00003",
+     "timestamp": "00:00:24",
+     "speaker": "Nora Lind",
+     "quote": "before we open",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  },
+  {
+   "proposal_id": 2,
+   "source_id": "control-library-1",
+   "run_id": 1,
+   "kind": "action",
+   "status": "pending",
+   "created_at": "2026-12-23T05:12:34+00:00",
+   "revision": 1,
+   "payload_sha256": "0f36f9563e7ba20f5c153f03f6479457c2c4f6908dae20b9f7c7d0fe7cf8d17e",
+   "payload": {
+    "kind": "action",
+    "description": "Shred the old membership cards",
+    "owner": "UNSPECIFIED",
+    "due_date": "UNSPECIFIED",
+    "due_text": "before we leave",
+    "speaker": "Ines Moreau",
+    "confidence": "high",
+    "open_questions": [
+     {
+      "field": "owner",
+      "question": "Who will do this: Shred the old membership cards?"
+     },
+     {
+      "field": "due_date",
+      "question": "By what date: Shred the old membership cards? The source only says \"before we leave\"."
+     }
+    ]
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "control-library-1:00006",
+     "timestamp": "00:00:50",
+     "speaker": "Ines Moreau",
+     "quote": "Shredding those is a job for someone before we leave.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "deadline",
+     "segment_id": "control-library-1:00006",
+     "timestamp": "00:00:50",
+     "speaker": "Ines Moreau",
+     "quote": "before we leave",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  },
+  {
+   "proposal_id": 3,
+   "source_id": "control-library-1",
+   "run_id": 1,
+   "kind": "action",
+   "status": "pending",
+   "created_at": "2026-12-23T05:12:34+00:00",
+   "revision": 1,
+   "payload_sha256": "2419684822dc59f0275b12b6c1cfe73cbb4ca3b080c3e5e7ba0cec16c9fac82c",
+   "payload": {
+    "kind": "action",
+    "description": "Order the shelves for the children's corner",
+    "owner": "Ines Moreau",
+    "due_date": "2027-02-05",
+    "due_text": "by Friday",
+    "speaker": "Ines Moreau",
+    "confidence": "high",
+    "open_questions": []
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "control-library-1:00010",
+     "timestamp": "00:01:24",
+     "speaker": "Ines Moreau",
+     "quote": "I'll order the shelves for the children's corner by Friday.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "owner",
+     "segment_id": "control-library-1:00010",
+     "timestamp": "00:01:24",
+     "speaker": "Ines Moreau",
+     "quote": "I'll order the shelves for the children's corner by Friday.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "deadline",
+     "segment_id": "control-library-1:00010",
+     "timestamp": "00:01:24",
+     "speaker": "Ines Moreau",
+     "quote": "by Friday",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  },
+  {
+   "proposal_id": 4,
+   "source_id": "control-library-1",
+   "run_id": 1,
+   "kind": "action",
+   "status": "pending",
+   "created_at": "2026-12-23T05:12:34+00:00",
+   "revision": 1,
+   "payload_sha256": "5f28fd556f879370d3d370cba052b0e8e6a5a53ab83d9dd673a934669294ec07",
+   "payload": {
+    "kind": "action",
+    "description": "Order the lamps for the children's corner",
+    "owner": "Ines Moreau",
+    "due_date": "2027-02-05",
+    "due_text": "by Friday",
+    "speaker": "Ines Moreau",
+    "confidence": "high",
+    "open_questions": []
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "control-library-1:00011",
+     "timestamp": "00:01:33",
+     "speaker": "Ines Moreau",
+     "quote": "And I'll order the lamps for the children's corner by Friday.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "owner",
+     "segment_id": "control-library-1:00011",
+     "timestamp": "00:01:33",
+     "speaker": "Ines Moreau",
+     "quote": "I'll order the lamps for the children's corner by Friday.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "deadline",
+     "segment_id": "control-library-1:00011",
+     "timestamp": "00:01:33",
+     "speaker": "Ines Moreau",
+     "quote": "by Friday",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  },
+  {
+   "proposal_id": 5,
+   "source_id": "control-library-1",
+   "run_id": 1,
+   "kind": "risk",
+   "status": "pending",
+   "created_at": "2026-12-23T05:12:34+00:00",
+   "revision": 1,
+   "payload_sha256": "d7dc297a3a03ff67d7b5d7a7b1119a1fc869878a70352c1e7d1b7f063ca9c906",
+   "payload": {
+    "kind": "risk",
+    "description": "The lift could fail on moving day, leaving four thousand books on the ground floor and causing the opening to be cancelled.",
+    "affected_area": "Moving day and library opening",
+    "severity": "high",
+    "severity_reason": "It stops the opening milestone and there is no second lift or workaround mentioned.",
+    "owner": "UNSPECIFIED",
+    "owner_named": false,
+    "speaker": "Sam Okoro",
+    "confidence": "high",
+    "open_questions": [
+     {
+      "field": "owner",
+      "question": "Who will deal with this risk: The lift could fail on moving day, leaving four thousand books on the ground floor and causing the opening to be cancelled.?"
+     }
+    ]
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "control-library-1:00014",
+     "timestamp": "00:01:56",
+     "speaker": "Sam Okoro",
+     "quote": "Then four thousand books stay on the ground floor and the opening is off. There is no second lift.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "severity",
+     "segment_id": "control-library-1:00014",
+     "timestamp": "00:01:56",
+     "speaker": "Sam Okoro",
+     "quote": "the opening is off",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  },
+  {
+   "proposal_id": 6,
+   "source_id": "control-library-1",
+   "run_id": 1,
+   "kind": "decision",
+   "status": "pending",
+   "created_at": "2026-12-23T05:12:34+00:00",
+   "revision": 1,
+   "payload_sha256": "e62d88a16a9757060938b489b6da3c8c5bff70fccaae15bac404dc1f88dfbca0",
+   "payload": {
+    "kind": "decision",
+    "description": "Close the library to the public on Monday the fifteenth of February",
+    "stated_by": "Nora Lind",
+    "rationale": "Packing takes two weeks",
+    "alternatives": [],
+    "confidence": "high",
+    "open_questions": []
+   },
+   "human_corrected_fields": [],
+   "execution_status": null,
+   "evidence": [
+    {
+     "field": "evidence",
+     "segment_id": "control-library-1:00019",
+     "timestamp": "00:02:38",
+     "speaker": "Nora Lind",
+     "quote": "So it's decided, we close to the public on Monday the fifteenth of February, because packing takes two weeks.",
+     "channel_id": null,
+     "message_id": null
+    },
+    {
+     "field": "rationale",
+     "segment_id": "control-library-1:00019",
+     "timestamp": "00:02:38",
+     "speaker": "Nora Lind",
+     "quote": "packing takes two weeks",
+     "channel_id": null,
+     "message_id": null
+    }
+   ]
+  }
+ ],
+ "answers": {
+  "When does the library close to the public, and have the neighbours been told?": {
+   "status": "answered",
+   "answer": "The library closes to the public on Monday the fifteenth of February. The neighbours have been told.",
+   "claims": [
+    {
+     "text": "The library closes to the public on Monday the fifteenth of February.",
+     "citations": [
+      {
+       "basis": "discussion",
+       "source_id": "control-library-1",
+       "source_title": "Library move planning",
+       "segment_id": "control-library-1:00019",
+       "timestamp": "00:02:38",
+       "spoken_at": "2027-02-01T10:02:38+05:30",
+       "speaker": "Nora Lind",
+       "quote": "we close to the public on Monday the fifteenth of February",
+       "channel_id": null,
+       "message_id": null,
+       "approved_record": null,
+       "record_excerpt": null
+      }
+     ]
+    },
+    {
+     "text": "The neighbours have been told.",
+     "citations": [
+      {
+       "basis": "discussion",
+       "source_id": "control-library-2",
+       "source_title": "Library move check-in",
+       "segment_id": "control-library-2:00002",
+       "timestamp": "00:00:09",
+       "spoken_at": "2027-02-05T10:00:09+05:30",
+       "speaker": "Ines Moreau",
+       "quote": "I told all the neighbours yesterday that the library closes on the fifteenth of February.",
+       "channel_id": null,
+       "message_id": null,
+       "approved_record": null,
+       "record_excerpt": null
+      }
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "rank": 1,
+     "source_id": "control-library-2",
+     "title": "Library move check-in"
+    },
+    {
+     "rank": 2,
+     "source_id": "control-library-1",
+     "title": "Library move planning"
+    }
+   ],
+   "passages": [
+    {
+     "rank": 1,
+     "score": -6.0081,
+     "record_type": "segment",
+     "source_id": "control-library-2",
+     "source_title": "Library move check-in",
+     "segment_id": "control-library-2:00002",
+     "timestamp": "00:00:09",
+     "spoken_at": "2027-02-05T10:00:09+05:30",
+     "speaker": "Ines Moreau",
+     "text": "I told all the neighbours yesterday that the library closes on the fifteenth of February.",
+     "channel_id": null,
+     "message_id": null,
+     "approved_record": null
+    },
+    {
+     "rank": 2,
+     "score": -3.5124,
+     "record_type": "segment",
+     "source_id": "control-library-2",
+     "source_title": "Library move check-in",
+     "segment_id": "control-library-2:00001",
+     "timestamp": "00:00:03",
+     "spoken_at": "2027-02-05T10:00:03+05:30",
+     "speaker": "Nora Lind",
+     "text": "Quick one today. Ines, how did it go with the neighbours?",
+     "channel_id": null,
+     "message_id": null,
+     "approved_record": null
+    },
+    {
+     "rank": 3,
+     "score": -3.0574,
+     "record_type": "segment",
+     "source_id": "control-library-1",
+     "source_title": "Library move planning",
+     "segment_id": "control-library-1:00019",
+     "timestamp": "00:02:38",
+     "spoken_at": "2027-02-01T10:02:38+05:30",
+     "speaker": "Nora Lind",
+     "text": "So it's decided, we close to the public on Monday the fifteenth of February, because packing takes two weeks.",
+     "channel_id": null,
+     "message_id": null,
+     "approved_record": null
+    },
+    {
+     "rank": 4,
+     "score": -1.7368,
+     "record_type": "segment",
+     "source_id": "control-library-2",
+     "source_title": "Library move check-in",
+     "segment_id": "control-library-2:00003",
+     "timestamp": "00:00:19",
+     "spoken_at": "2027-02-05T10:00:19+05:30",
+     "speaker": "Nora Lind",
+     "text": "Were they annoyed?",
+     "channel_id": null,
+     "message_id": null,
+     "approved_record": null
+    },
+    {
+     "rank": 5,
+     "score": -1.1188,
+     "record_type": "segment",
+     "source_id": "control-library-1",
+     "source_title": "Library move planning",
+     "segment_id": "control-library-1:00020",
+     "timestamp": "00:02:52",
+     "spoken_at": "2027-02-01T10:02:52+05:30",
+     "speaker": "Ines Moreau",
+     "text": "Fine by me.",
+     "channel_id": null,
+     "message_id": null,
+     "approved_record": null
+    },
+    {
+     "rank": 6,
+     "score": -0.8902,
+     "record_type": "segment",
+     "source_id": "control-library-1",
+     "source_title": "Library move planning",
+     "segment_id": "control-library-1:00018",
+     "timestamp": "00:02:30",
+     "spoken_at": "2027-02-01T10:02:30+05:30",
+     "speaker": "Nora Lind",
+     "text": "Nice thought. Let's get moved first.",
+     "channel_id": null,
+     "message_id": null,
+     "approved_record": null
+    },
+    {
+     "rank": 7,
+     "score": -0.8098,
+     "record_type": "segment",
+     "source_id": "control-library-1",
+     "source_title": "Library move planning",
+     "segment_id": "control-library-1:00001",
+     "timestamp": "00:00:04",
+     "spoken_at": "2027-02-01T10:00:04+05:30",
+     "speaker": "Nora Lind",
+     "text": "Thanks for coming. The library moves in four weeks, so I want to go through what is open.",
+     "channel_id": null,
+     "message_id": null,
+     "approved_record": null
+    },
+    {
+     "rank": 8,
+     "score": -0.6907,
+     "record_type": "segment",
+     "source_id": "control-library-1",
+     "source_title": "Library move planning",
+     "segment_id": "control-library-1:00015",
+     "timestamp": "00:02:08",
+     "spoken_at": "2027-02-01T10:02:08+05:30",
+     "speaker": "Ines Moreau",
+     "text": "Can we rename the library while we're at it?",
+     "channel_id": null,
+     "message_id": null,
+     "approved_record": null
+    },
+    {
+     "rank": 9,
+     "score": -0.2552,
+     "record_type": "segment",
+     "source_id": "control-library-1",
+     "source_title": "Library move planning",
+     "segment_id": "control-library-1:00016",
+     "timestamp": "00:02:15",
+     "spoken_at": "2027-02-01T10:02:15+05:30",
+     "speaker": "Nora Lind",
+     "text": "Not now. We put the new name off until the summer.",
+     "channel_id": null,
+     "message_id": null,
+     "approved_record": null
+    },
+    {
+     "rank": 10,
+     "score": -0.2148,
+     "record_type": "segment",
+     "source_id": "control-library-1",
+     "source_title": "Library move planning",
+     "segment_id": "control-library-1:00014",
+     "timestamp": "00:01:56",
+     "spoken_at": "2027-02-01T10:01:56+05:30",
+     "speaker": "Sam Okoro",
+     "text": "Then four thousand books stay on the ground floor and the opening is off. There is no second lift.",
+     "channel_id": null,
+     "message_id": null,
+     "approved_record": null
+    },
+    {
+     "rank": 11,
+     "score": -0.1974,
+     "record_type": "segment",
+     "source_id": "control-library-1",
+     "source_title": "Library move planning",
+     "segment_id": "control-library-1:00002",
+     "timestamp": "00:00:15",
+     "spoken_at": "2027-02-01T10:00:15+05:30",
+     "speaker": "Sam Okoro",
+     "text": "The van is booked, I did that last Thursday.",
+     "channel_id": null,
+     "message_id": null,
+     "approved_record": null
+    }
+   ],
+   "problem": null,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "prompt_version": "qa-4 (5a8e9c4da5bd)",
+   "model_calls": 1
+  },
+  "Who orders the lamps for the children's corner?": {
+   "status": "answered",
+   "answer": "Ines Moreau orders the lamps for the children's corner.",
+   "claims": [
+    {
+     "text": "Ines Moreau orders the lamps for the children's corner.",
+     "citations": [
+      {
+       "basis": "discussion",
+       "source_id": "control-library-1",
+       "source_title": "Library move planning",
+       "segment_id": "control-library-1:00011",
+       "timestamp": "00:01:33",
+       "spoken_at": "2027-02-01T10:01:33+05:30",
+       "speaker": "Ines Moreau",
+       "quote": "And I'll order the lamps for the children's corner by Friday.",
+       "channel_id": null,
+       "message_id": null,
+       "approved_record": null,
+       "record_excerpt": null
+      }
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "rank": 1,
+     "source_id": "control-library-1",
+     "title": "Library move planning"
+    }
+   ],
+   "passages": [
+    {
+     "rank": 1,
+     "score": -6.8951,
+     "record_type": "segment",
+     "source_id": "control-library-1",
+     "source_title": "Library move planning",
+     "segment_id": "control-library-1:00011",
+     "timestamp": "00:01:33",
+     "spoken_at": "2027-02-01T10:01:33+05:30",
+     "speaker": "Ines Moreau",
+     "text": "And I'll order the lamps for the children's corner by Friday.",
+     "channel_id": null,
+     "message_id": null,
+     "approved_record": null
+    },
+    {
+     "rank": 2,
+     "score": -5.9182,
+     "record_type": "segment",
+     "source_id": "control-library-1",
+     "source_title": "Library move planning",
+     "segment_id": "control-library-1:00010",
+     "timestamp": "00:01:24",
+     "spoken_at": "2027-02-01T10:01:24+05:30",
+     "speaker": "Ines Moreau",
+     "text": "I'll order the shelves for the children's corner by Friday.",
+     "channel_id": null,
+     "message_id": null,
+     "approved_record": null
+    },
+    {
+     "rank": 3,
+     "score": -2.1208,
+     "record_type": "segment",
+     "source_id": "control-library-1",
+     "source_title": "Library move planning",
+     "segment_id": "control-library-1:00012",
+     "timestamp": "00:01:42",
+     "spoken_at": "2027-02-01T10:01:42+05:30",
+     "speaker": "Sam Okoro",
+     "text": "The lift worries me. It failed twice this month.",
+     "channel_id": null,
+     "message_id": null,
+     "approved_record": null
+    },
+    {
+     "rank": 4,
+     "score": -1.6184,
+     "record_type": "segment",
+     "source_id": "control-library-1",
+     "source_title": "Library move planning",
+     "segment_id": "control-library-1:00009",
+     "timestamp": "00:01:18",
+     "spoken_at": "2027-02-01T10:01:18+05:30",
+     "speaker": "Sam Okoro",
+     "text": "Ha, I'd watch that.",
+     "channel_id": null,
+     "message_id": null,
+     "approved_record": null
+    }
+   ],
+   "problem": null,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "prompt_version": "qa-4 (5a8e9c4da5bd)",
+   "model_calls": 1
+  }
+ }
+}
