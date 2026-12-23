@@ -54,7 +54,7 @@ scheduler) and one UI process.
 | Approval | `app/approval.py` | Edit, approve and reject; audit trail | **Implemented** |
 | Tracker | `app/tracker.py` | Execute approved actions once; log every attempt | **Implemented** |
 | Retrieval | `app/retrieval.py` | Read-only full-text search over eligible records | **Implemented** |
-| Questions | `app/qa.py` | Ask the model, verify every citation | **Implemented**, one complete live run of an earlier version |
+| Questions | `app/qa.py` | Ask the model, verify every citation | **Implemented**, two complete live runs |
 | Chat | `app/chat.py` | Consent per channel, exclude DMs, store signals only | **Implemented** |
 | Signals | `app/signals.py` | Batches, model calls, complete and valid classes | **Implemented**, one complete live run |
 | Prompt files | `app/prompts.py` | Load a prompt with its version | **Implemented** |
@@ -609,8 +609,9 @@ such as fabricated quotes are printed with the number of predictions checked, be
 | `control` | Real | Whether the fixes for ownerless work, repeats and citations also work on invented cases outside the sample data |
 | `digest` | None | Whether the digest rules hold for given records. The golden labels stand in for what the models would find |
 
-Extraction, chat and answers have one complete result each, [with Gemini 3.5 Flash Lite](../evaluation/results/flash_lite_run_2026-12-22.md).
-Those for extraction and answers are older than the fixes D68 to D72, and `control` has no result yet.
+With Gemini 3.5 Flash Lite, extraction and answers have two complete results: [before](../evaluation/results/flash_lite_run_2026-12-22.md) and
+[after](../evaluation/results/flash_lite_run_4_2026-12-23.md) the fixes D68 to D72. Chat has one, from before; its code has not changed. `control`
+has one, from after.
 
 **One database, one kind of record.** Every run gets a new database unless `--database` names one to continue. Before
 anything is stored or sent, the command refuses a database that holds the sources of the other data set (sample data or control

@@ -56,7 +56,7 @@ not propose too much there. No person has reviewed these cases.
 | Fix | What this run shows |
 |---|---|
 | D68, work without an owner | **Used.** The model called the translation of the driver instructions a mere suggestion. The backend rule proposed it anyway, and asks the reviewer whether it is wanted. The other action, the migration check, came from the model |
-| D69, hint about repeats | **Not used, and it missed a case.** Both comparisons were answered, but neither the model nor the word rule connected the two firewall risks |
+| D69, hint about repeats | **Not used, and that is a gap.** The hint is only added if the model's comparison fails. Here the model answered but did not connect the two firewall risks, so the word rule never ran. Checked afterwards, it does find their descriptions similar |
 | D70, a source for every part | The answers were complete at the first attempt. The prompt was enough, so the check in the backend had nothing to refuse |
 | D72, days in answers | Every day named in the answers passed. The model named no wrong day, so a refusal has only been seen in offline tests |
 
@@ -66,7 +66,7 @@ went back to the model and came back right.
 ## What went wrong
 
 - **The firewall risk is there twice.** One proposal quotes the consequence and is `high`, as labelled. The other quotes only the leave and
-  is `medium`. The reviewer has to notice that. The report lists the severity as wrong, because it pairs the label with the second one.
+  is `medium`. The reviewer has to notice that, because no hint is shown. The report lists the severity as wrong, because it pairs the label with the second one.
 - **A decision is repeated:** thirty-minute slots, made in one meeting and confirmed in the other. Each source is processed by itself.
 - **Three risks are not in the labels,** one more than before: duplicate bookings, drivers who do not read English, and no weekend support in Leeds.
   Each has a literal quote. The last one rests on a question of the client ("And if something breaks on a Saturday?"), so it is

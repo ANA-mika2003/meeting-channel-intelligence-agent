@@ -304,8 +304,10 @@ words, so it misses other wording, and in rare cases it can withhold a right ans
 labels, so a better score there proves little. The suite `control` uses two short meetings about another subject, with the
 same kinds of difficulty and with traps for overcorrection: suggestions, finished work, a deferral, two similar actions,
 and a question that needs only one source. The cases were written before the first run by the same AI assistant as the fixes. That run and the next one were refused by the overloaded
-model ([second](../evaluation/results/flash_lite_run_2_2026-12-22.md) and [third report](../evaluation/results/flash_lite_run_3_2026-12-22.md)), so
-D68 to D70 are tested offline only.
+model ([second](../evaluation/results/flash_lite_run_2_2026-12-22.md) and [third report](../evaluation/results/flash_lite_run_3_2026-12-22.md)), but
+the [fourth](../evaluation/results/flash_lite_run_4_2026-12-23.md) was complete: all control checks were met. On the sample data D68 and D70 reached
+their goal. D69 did not: one risk was still proposed twice without a hint. The model compared the findings but missed this pair, and the word rule
+only runs if that comparison fails, although it would have found the pair similar.
 
 **D72. A day in an answer has to come from the cited words.** The acceptance audit showed that an answer could name the 18th
 with a genuine quote that says the eleventh. Now every day named in a claim must be in a quote in any format ("11 January",
@@ -315,20 +317,20 @@ into a date. A wrong day goes back to the model once; if it stays, no answer is 
 rest of the passage, so the reader sees where the date comes from, and a date set by a reviewer is marked as such.
 *Trade-offs:* a right date is refused if the model quotes other words. The date of a conversation is accepted even where a
 claim uses it as a deadline. Months, years and clock times alone, and "the first" to "the third" without a month, are not checked.
-The rule is tested offline only. It accepts all nine claims of the saved live answers.
+In the [live run](../evaluation/results/flash_lite_run_4_2026-12-23.md) all days in the answers passed. The model named no wrong day,
+so a refusal has only been seen in offline tests.
 
 **D73. Gemini 3.5 Flash Lite is the default model.** It is the only model with a complete result for extraction, chat and answers
 ([report](../evaluation/results/flash_lite_run_2026-12-22.md)). Gemini 3.8 Flash processed 2 of 7 transcript parts and 1 of 2 chat
 batches, and its free tier allows 20 requests a day, about two runs over the sample data. For Flash Lite the owner's dashboard
 shows 500 a day and 15 a minute. *Trade-offs:* the two models were never compared on the same complete task, so this does not say that
-Flash Lite is the better model. It was overloaded as well: two later runs were refused. Reports name the model that they
+Flash Lite is the better model. It was overloaded as well: two later runs were refused before a [fourth](../evaluation/results/flash_lite_run_4_2026-12-23.md) was complete. Reports name the model that they
 measured and stay as they are. A `GEMINI_MODEL` in an existing `.env` file still wins, so it has to be changed or removed there.
 
 **D74. The work was compressed into one day instead of seven.** Phases 1 to 9, the measurements and the first fixes were made on
 22 December 2026, and the fixes after the acceptance audit in the night after it. The order of the suggested plan was kept
 in the main: the labels came before the extraction, and the path from transcript to tracker before questions, chat and digest. The
-history was never rewritten, so it shows the real times. *Trade-off:* live measurements could not be repeated on another day, when
-the model may be less busy.
+history was never rewritten, so it shows the real times. *Trade-off:* the fixes were measured in one live run only, on the next morning.
 
 ## Interpretations of ambiguous requirements
 
@@ -411,12 +413,13 @@ the model may be less busy.
   2 batches. It was the default model until D73. With Gemini Helium, extraction processed 4 of 7 parts. The free models were often overloaded (HTTP 503 or a
   timeout). [Two attempts with Gemini 4 Hydrogen](../evaluation/results/hydrogen_run_2026-12-22.md) got no answer at all.
   Only [Gemini 3.5 Flash Lite](../evaluation/results/flash_lite_run_2026-12-22.md) completed all suites, once and in two sessions. Two later
-  runs with it were refused as overloaded.
+  runs with it were refused as overloaded, and [a fourth](../evaluation/results/flash_lite_run_4_2026-12-23.md) was complete for all suites but chat.
 - **Repeats:** if the comparison of findings fails, repeated proposals reach the reviewer, with a question (D69). Repeats in
-  very different words get none. The comparison is not tried again later. A decision repeated in another
+  very different words get none. If the comparison is answered but misses a pair, there is no question either: in the latest live run the
+  same risk was proposed as `high` and as `medium`. The comparison is not tried again later. A decision repeated in another
   meeting is always proposed again, because each source is processed by itself.
-- **Incomplete citations:** in that run, two of three cross-source answers cited only one of their two sources. D70 describes the
-  check added since, which compares words and cannot judge meaning.
+- **Incomplete citations:** in the first complete run, two of three cross-source answers cited only one of their two sources. With the
+  changes of D70 all three were complete. The check behind it compares words and cannot judge meaning.
 
 - **Interface:** a session belongs to one browser tab. Reloading the page forgets the name, the answer to a question and
   the outcome of a request that is still running; the backend finishes that request all the same.

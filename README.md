@@ -4,11 +4,11 @@ Turns meeting transcripts and chat exports into traceable records. The agent ext
 verbatim evidence, holds them for human approval, writes approved actions to a mock tracker, answers questions with
 citations and makes a daily digest on a schedule.
 
-**Current status:** M1 to M10 run end to end on the sample data. M3, M5 and M8 are Partial because their quality is not good
-enough yet, and M11 to M13 are not built.
+**Current status:** M1 to M10 run end to end on the sample data. M5 is Partial, because one risk is still proposed twice. M11 to
+M13 are not built.
 
-**The figures below come from one complete run, on 2026-12-22.** The fixes for the weaknesses that it showed are
-[tested offline only](#what-changed-since): two later live runs were refused because the model was overloaded.
+**The figures below were measured with the real model** in one complete run on 2026-12-23, except for chat (M9), which was measured
+on 2026-12-22 and has not changed since. The samples are small, and another run can give other results.
 
 ## Capability status
 
@@ -16,12 +16,12 @@ enough yet, and M11 to M13 are not built.
 |---|---|---|---|---|
 | M1 | Ingest and normalize a source | MUST | Done | Upload or seed command. Text transcripts with JSON metadata only: no audio, VTT or JSON transcripts |
 | M2 | Consent gate | MUST | Done | Checked before a transcript is opened, for chat exports also for each channel. Withdrawing consent later is not supported |
-| M3 | Extract action items | MUST | Partial | 13 of 14 actions, all owners right, no invented quote or date. But only 1 of 2 actions without an owner was found. The fix is not proven live |
-| M4 | Extract decisions | MUST | Done | 3 of 3 decisions, and the deferred one is not recorded. Two were proposed twice. Measured before the last change to its prompt |
-| M5 | Extract risks and blockers | SHOULD | Partial | Both risks found and fully grounded. But one was proposed a second time with a lower severity, and 2 more are not in the labels |
+| M3 | Extract action items | MUST | Done | 14 of 14 actions, all owners and dates right, both actions without an owner as `UNSPECIFIED`, no invented quote or date. One vague extra action |
+| M4 | Extract decisions | MUST | Done | 3 of 3 decisions, and the deferred matter is not recorded. A decision that is repeated in another meeting is proposed twice |
+| M5 | Extract risks and blockers | SHOULD | Partial | Both risks found and fully grounded. But one is still proposed a second time with a lower severity and without a hint, and 3 more are not in the labels |
 | M6 | Review and approval queue | MUST | Done | In the interface and the API, enforced in the database too. Reviewer names are self-declared |
 | M7 | Write approved items to a tracker | MUST | Done | Actions only, each written once, to a local mock |
-| M8 | Cross-source question answering | MUST | Partial | The right source is in the top three for 5 of 5 questions, and the sixth is "not found". But 2 of 3 cross-source answers cite only one of two sources. The fix is not proven live |
+| M8 | Cross-source question answering | MUST | Done | 5 of 5 questions answered with every required passage cited, across sources too, and the sixth is "not found". Only 6 questions and 3 sources |
 | M9 | Classify chat-channel signals | SHOULD | Done | Precision 1.00 on 20 labelled messages, no direct message stored. A small sample |
 | M10 | Scheduled end-of-day digest | SHOULD | Done | Made by a scheduler while the application runs. Its rules were measured with simulated approvals |
 | M11 | Structured outcome record | SHOULD | Not built | Cut to finish the MUST rows. It needs a versioned schema and an export of approved items |
@@ -32,28 +32,29 @@ What each cut would take is in [docs/decisions.md](docs/decisions.md) (D8).
 
 ## Measured quality
 
-Gemini 3.5 Flash Lite, all parts processed, against labels that the project owner reviewed. Reports:
-[summary](evaluation/results/flash_lite_run_2026-12-22.md), [extraction](evaluation/results/extraction_flash_lite_resumed.md),
-[the same under the stricter rules](evaluation/results/extraction_rescored.md),
-[answers](evaluation/results/qa_flash_lite.md), [chat](evaluation/results/chat_flash_lite.md),
+Gemini 3.5 Flash Lite, all parts processed, against labels that the project owner reviewed. The baseline is the first complete run,
+before the [fixes](#what-the-evaluation-changed). Reports: [this run](evaluation/results/flash_lite_run_4_2026-12-23.md),
+[baseline](evaluation/results/flash_lite_run_2026-12-22.md), [chat](evaluation/results/chat_flash_lite.md),
 [digest](evaluation/results/digest_baseline.md).
 
-| Metric | Target | Measured | Met |
-|---|---|---|---|
-| M3 action recall | at least 0.70 | 0.93 (13 of 14) | yes |
-| M3 action false positives | reported | 4 of 17, of which 3 repeats | – |
-| M3 named owners right | at least 0.90 | 1.00 (12 of 12) | yes |
-| M3 actions without an owner as `UNSPECIFIED` | 2 of 2 | 1 of 2 | **no** |
-| M3 invented dates | 0 | 0 of 12 | yes |
-| M3 to M5 fabricated quotes | 0 | 0 of 77 | yes |
-| M4 decisions | 3 of 3 | 3 of 3 | yes |
-| M4 deferred matter recorded | 0 | 0 | yes |
-| M5 risks with a severity that the quote supports | 2 of 2 | 2 of 2, one also repeated with a lower severity | yes |
-| M8 right source in the top three | 5 of 5 | 5 of 5, with only 3 sources | yes |
-| M8 unanswerable question is "not found" | 1 of 1 | 1 of 1 | yes |
-| M8 required passages cited | 8 of 8 (own target) | 6 of 8 | **no** |
-| M9 precision, mean of 5 classes | at least 0.70 | 1.00 (20 messages) | yes |
-| M9 direct messages stored | 0 | 0 | yes |
+| Metric | Target | Baseline | Measured | Met |
+|---|---|---|---|---|
+| M3 action recall | at least 0.70 | 0.93 (13 of 14) | 1.00 (14 of 14) | yes |
+| M3 action false positives | reported | 4 of 17 | 1 of 15 | – |
+| M3 named owners right | at least 0.90 | 1.00 (12 of 12) | 1.00 (12 of 12) | yes |
+| M3 actions without an owner as `UNSPECIFIED` | 2 of 2 | 1 of 2 | 2 of 2 | yes |
+| M3 invented dates | 0 | 0 of 12 | 0 of 10 | yes |
+| M3 to M5 fabricated quotes | 0 | 0 of 77 | 0 of 95 | yes |
+| M4 decisions | 3 of 3 | 3 of 3 | 3 of 3 | yes |
+| M4 deferred matter recorded | 0 | 0 | 0 | yes |
+| M5 risks with a severity that the quote supports | 2 of 2 | 2 of 2 | 2 of 2, one also repeated with a lower severity | yes |
+| M5 risk false positives | reported | 3 of 5 | 4 of 6, of which 1 repeat | – |
+| M8 right source in the top three | 5 of 5 | 5 of 5 | 5 of 5, with only 3 sources | yes |
+| M8 unanswerable question is "not found" | 1 of 1 | 1 of 1 | 1 of 1 | yes |
+| M8 required passages cited | 8 of 8 (own target) | 6 of 8 | 8 of 8 | yes |
+| M9 precision, mean of 5 classes | at least 0.70 | 1.00 (20 messages) | not repeated | yes |
+| M9 direct messages stored | 0 | 0 | not repeated | yes |
+| [Control cases](evaluation/results/control_flash_lite_4.md) outside the sample data | 7 of 7 checks (own target) | – | 7 of 7 | yes |
 
 These do not depend on a model:
 
@@ -63,24 +64,27 @@ These do not depend on a model:
 | M7 items after 3 approvals and 2 repeated runs | 3 | 3 (9 attempts logged) | `tests/test_tracker.py` |
 | M10 digest for the golden day, sparse day, no unapproved item | 3/2/1, 0/0/1, 0 | 3/2/1, 0/0/1, 0, with **simulated** approvals | [report](evaluation/results/digest_baseline.md) |
 
-### What changed since
+### What the evaluation changed
 
-The run showed these weaknesses, and an audit found the last one. Each fix has regression tests with scripted answers, but **none has
-a live result**, so the table above still describes the older version.
+The baseline showed the first three weaknesses, and an audit found the last one:
 
-| Weakness | Fix |
-|---|---|
-| Work that nobody took on was treated as a mere idea | The prompt asks for it, and the backend proposes it if the quote calls it necessary (D68) |
-| 6 of 28 proposals repeated another one | A later similar proposal asks the reviewer about it (D69) |
-| Answers cited one source where two were needed | Each part of a claim needs a source, or the answer is withheld (D70) |
-| An answer could name a wrong date next to a genuine quote | Every day in a claim has to come from the quoted words (D72) |
+| Weakness | Fix | Seen in the live run |
+|---|---|---|
+| Work that nobody took on was treated as a mere idea | The prompt asks for it, and the backend proposes it if the quote calls it necessary (D68) | Yes. The backend rule saved one of the two actions |
+| 6 of 28 proposals repeated another one | A later similar proposal asks the reviewer about it (D69) | **Not solved for risks.** 2 of 26 repeat another one, both without a hint, because it is only added if the model's comparison fails |
+| Answers cited one source where two were needed | Each part of a claim needs a source, or the answer is withheld (D70) | Yes. All answers were complete at the first attempt |
+| An answer could name a wrong date next to a genuine quote | Every day in a claim has to come from the quoted words (D72) | Only that right dates pass. The model named no wrong one; refusals are tested offline |
 
-Two attempts to measure the first three were refused with HTTP 503, and the last one was made afterwards:
-[second run](evaluation/results/flash_lite_run_2_2026-12-22.md), [third run](evaluation/results/flash_lite_run_3_2026-12-22.md).
+The fixes were made after the mistakes on these same meetings were known, so better figures there prove less than the control cases, which use
+invented meetings about another subject. A part of the fall in repeats has another cause: in the baseline, the provider had refused one
+of the two calls that compare findings.
+
+**Weakest part:** risks. Of 6 proposed risks, only 2 are in the labels, and the most important one appears twice, as `high` and as
+`medium`. The reviewer has to notice that.
 
 ## Known limitations
 
-- **Small evidence.** One model run on synthetic data: two meetings, 20 labelled messages, 6 questions. Data and labels were written
+- **Small evidence.** One model run of the current version on synthetic data: two meetings, 20 labelled messages, 6 questions. Data and labels were written
   with the same AI assistant.
 - **Review stays necessary.** A genuine quote does not prove that a statement follows from it. A reversed meaning, or a wrong number
   that is not a date, is not noticed.
@@ -406,7 +410,8 @@ Results so far:
 |---|---|
 | [Extraction with Gemini 3.8 Flash](evaluation/results/extraction_baseline.md) | **Incomplete:** 2 of 7 transcript parts were processed, 3 of 14 actions found. The report marks single figures as reached, but with this coverage no target counts as met |
 | [Extraction with Gemini Helium](evaluation/results/helium_run_2026-12-22.md) | **Incomplete:** 4 of 7 parts with another model. The meeting that was processed completely gave 7 of 7 actions, 2 of 2 decisions and its risk; the other one was not answered. No target counts as met |
-| [All suites with Gemini 3.5 Flash Lite](evaluation/results/flash_lite_run_2026-12-22.md) | **Complete, in two sessions:** all 20 labelled messages right; all 6 questions with the expected outcome, but 6 of 8 required passages cited; 13 of 14 actions, 3 of 3 decisions and 2 of 2 risks, but 1 of 2 actions without an owner, and 9 of 28 proposals are repeats or not in the labels |
+| [Fourth run with Gemini 3.5 Flash Lite](evaluation/results/flash_lite_run_4_2026-12-23.md) | **Complete, with the current version:** all 7 transcript parts, 6 questions and the control cases. All targets of the workbook met, but one risk is proposed twice. Chat was not repeated |
+| [First run with Gemini 3.5 Flash Lite](evaluation/results/flash_lite_run_2026-12-22.md) | **Complete, in two sessions, before the fixes:** all 20 labelled messages right; all 6 questions with the expected outcome, but 6 of 8 required passages cited; 13 of 14 actions, 3 of 3 decisions and 2 of 2 risks, but 1 of 2 actions without an owner, and 9 of 28 proposals are repeats or not in the labels |
 | [Second run with Gemini 3.5 Flash Lite](evaluation/results/flash_lite_run_2_2026-12-22.md) | **Incomplete:** meant to check the fixes made after the first run. 1 of 7 transcript parts, then the model was overloaded. Chat, answers and control cases were not executed |
 | [Third run with Gemini 3.5 Flash Lite](evaluation/results/flash_lite_run_3_2026-12-22.md) | **Not executed:** both requests were refused as overloaded. Nothing was measured |
 | [Extraction, rescored](evaluation/results/extraction_rescored.md) | The saved proposals of all three models under the stricter rules, without a new model call. The only risk found with Gemini 3.8 Flash is not fully grounded |
